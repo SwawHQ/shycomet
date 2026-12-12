@@ -3,12 +3,10 @@
 {{ end }}
 
 {{ define "main" }}
-<article class="article">
-  <div class="column-panel">
-    {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
-    <div class="prose">{{ partial "feature-document/body.html" . }}</div>
-  </div>
-</article>
+<div class="column-panel">
+  {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
+  <div class="prose">{{ partial "feature-document/body.html" . }}</div>
+</div>
 {{ end }}
 {{ define "body-extra" }}
 {{ partial "system-assets/script.html" (dict "path" "js/pages/back.js") }}

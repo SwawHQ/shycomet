@@ -11,7 +11,8 @@
     overflow-wrap: break-word;
 }
 
-.article > .prose {
+.article > .prose,
+.prose.preferences-body {
     --prose-h2-before: calc(16rem / 15);
     --prose-h2-after: calc(16rem / 15);
     --prose-h3-after: calc(4rem / 15);
@@ -86,6 +87,7 @@
 }
 
 .article > .prose h4,
+.prose:is(.collection-body, .preferences-body) h4,
 .prose h5,
 .prose h6 {
     margin: calc(16rem / 15) 0 calc(4rem / 15);
