@@ -1,1 +1,1 @@
-<h1 class="column-heading">{{ . }}</h1>
+<h1 class="column-heading"{{ with .id }} id="{{ . }}"{{ end }}>{{ .title }}</h1>

@@ -1,5 +1,5 @@
 {{ define "head-extra" }}{{ partial "feature-browse/collection/styles.html" . }}{{ end }}
 {{ define "main" }}
-  {{ partial "feature-browse/collection/script.html" . }}
+  {{ partial "system-assets/script.html" (dict "path" "js/preferences/language-page.js" "beforeContent" true) }}
   {{ partial "feature-browse/collection/render-page.html" . }}
 {{ end }}

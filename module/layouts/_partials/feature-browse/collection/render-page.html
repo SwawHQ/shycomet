@@ -8,7 +8,7 @@
   {{- end -}}
   {{- with $content -}}
   <div class="prose {{ if eq $config.view "choice" }}preferences-body{{ else }}collection-body{{ end }}">
-    {{- if ne $config.view "choice" -}}{{ partial "system-ui/column-heading.html" $.Title }}{{- end -}}
+    {{- if ne $config.view "choice" -}}{{ partial "system-ui/column-heading.html" (dict "title" $.Title) }}{{- end -}}
     {{ . | safeHTML }}
   </div>
   {{- end -}}

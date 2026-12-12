@@ -15,7 +15,6 @@
   {{- errorf "Collection page %s uses %q and requires an ordinary section _index.md; regular pages cannot use collection layouts." ($page.File.Path | default $page.Path) $page.Layout -}}
 {{- end -}}
 {{- $provider := "" -}}
-{{- $script := "" -}}
 {{- $timeTree := false -}}
 {{- if isset $page.Params "time_range" -}}
   {{- if ne $page.Layout "page-collection-directory-all" -}}
@@ -35,7 +34,6 @@
   {{- $provider = "section" -}}
   {{- if eq $page.Layout "page-collection-language" -}}
     {{- $provider = "languages" -}}
-    {{- $script = "js/preferences/language-page.js" -}}
   {{- else if eq $page.Layout "page-collection-appearance" -}}
     {{- $provider = "appearance" -}}
   {{- else if hasSuffix $page.Layout "-all" -}}
@@ -72,4 +70,4 @@
     {{- $defaultSort = $value -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "view" $view "provider" $provider "script" $script "time_tree" $timeTree "sortable" (and (ne $view "") (ne $view "choice")) "sort_variant" $variant "default_sort" $defaultSort) -}}
+{{- return (dict "view" $view "provider" $provider "time_tree" $timeTree "sortable" (and (ne $view "") (ne $view "choice")) "sort_variant" $variant "default_sort" $defaultSort) -}}

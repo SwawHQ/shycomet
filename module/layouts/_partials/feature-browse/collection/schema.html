@@ -1,8 +1,7 @@
-{{- $entries := .entries | default (slice) -}}
-{{- if gt (len $entries) 0 -}}
+{{- with . -}}
 {{- $items := slice -}}
-{{- range $i, $e := $entries -}}
-  {{- $url := printf "%v" $e.url -}}
+{{- range $i, $row := . -}}
+  {{- $url := printf "%v" $row.href -}}
   {{- if and (not (hasPrefix $url "http://")) (not (hasPrefix $url "https://")) (not (hasPrefix $url "//")) -}}
     {{- $url = $url | absURL -}}
   {{- end -}}
@@ -10,7 +9,7 @@
       "@type" "ListItem"
       "position" (add $i 1)
       "url" $url
-      "name" $e.name
+      "name" $row.title
   ) -}}
 {{- end -}}
 <script type="application/ld+json">

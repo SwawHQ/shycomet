@@ -22,6 +22,4 @@
   "header" (partial "feature-browse/collection/sort/header.html" (dict "page" $page "config" $config))
   "items" $items
 ) -}}
-{{- $entries := slice -}}
-{{- range $rows -}}{{- $entries = $entries | append (dict "url" .href "name" .title) -}}{{- end -}}
-{{- partial "./schema.html" (dict "entries" $entries) -}}
+{{- partial "./schema.html" $rows -}}

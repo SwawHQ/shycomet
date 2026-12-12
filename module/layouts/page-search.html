@@ -11,7 +11,7 @@
   {{ end }}
 {{ end }}
 <section class="search-page" data-search-page data-search-bundle="{{ "pagefind/pagefind.js" | relURL }}" data-search-home="{{ .Site.Home.RelPermalink }}" data-search-copy="{{ .Params.labels | jsonify }}">
-  <h1 class="column-heading">{{ .Title }}</h1>
+  {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
   <p class="search-status" role="status" aria-live="polite">{{ .Params.labels.prompt }}</p>
   <div class="search-results"></div>
   <button class="item-control search-more" type="button" hidden>{{ .Params.labels.more }}</button>
