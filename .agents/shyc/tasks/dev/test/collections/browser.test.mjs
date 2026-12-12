@@ -244,6 +244,32 @@ test('navigation and chapter controls keep their text layout when exchanged betw
   } finally {await browser?.close();await server.stop();}
 });
 
+test('sorting keeps fixed controls in place and leaves their links and focus intact',async()=>{
+  const server=await createStaticSiteServer(output);await server.start();let browser;
+  try {
+    const chromium=loadChromium();browser=await chromium.launch({executablePath:chromium.executablePath()});
+    const page=await browser.newPage({serviceWorkers:'block'});
+    await page.goto(server.getBaseUrl()+'/d/sort-name-name-asc/');await waitForBrowse(page);
+    const list=page.locator('.slot-main [data-sortable]');
+    await list.evaluate(node=>{
+      const rows=node.querySelectorAll(':scope > [data-list-item]');
+      const link=document.querySelector('[data-root-navigation] [data-list-item]').cloneNode(true);
+      link.querySelector('a').setAttribute('href','/fixed/');
+      const button=document.createElement('button');button.textContent='Action';
+      rows[0].after(link);node.append(button);button.focus();
+    });
+    const snapshot=()=>list.evaluate(node=>[...node.children].map(child=>
+      child.dataset.sortName || child.querySelector('[data-list-entry]')?.getAttribute('href') ||
+      (child===document.activeElement?'focused':'header')));
+    const before=await snapshot();
+    assert.deepEqual(before,['header','1','/fixed/','2','3','focused']);
+    const toggle=()=>list.locator('[data-sort-field=name]').evaluate(link=>link.click());
+    await toggle();
+    assert.deepEqual(await snapshot(),['header','3','/fixed/','2','1','focused']);
+    await toggle();assert.deepEqual(await snapshot(),before);
+  } finally {await browser?.close();await server.stop();}
+});
+
 test('configured defaults agree before and after JS; child columns never inherit parent sorting',{timeout:90000},async()=>{
   const server=await createStaticSiteServer(output);await server.start();let browser;
   try {

@@ -4,7 +4,7 @@ import {
     parseSortToken,
     toggleSortOrder
 } from './sort-policy.js';
-import { readPageCollectionSource } from './collection-source.js';
+import { collectionRowSelector, readPageCollectionSource } from './collection-source.js';
 import { refreshCollectionNavigation } from './collection-navigation.js';
 import { readRequestedSortToken } from './collection-items.js';
 import { applyFromPathToUrl, readCurrentFromPath, applySortsTokensToUrl, buildCurrentPageSortsTokens } from './navigation-state.js';
@@ -51,11 +51,7 @@ function applySortableList(list) {
     const current = parseSortToken(currentToken);
     if (!variant.fields[current.field]) return;
 
-    const rows = Array.from(list.children).filter((child) => child.hasAttribute('data-list-item'));
-    if (!rows.length) {
-        refreshCollectionNavigation(list, variantName, currentToken, pageCollectionSource);
-        return;
-    }
+    const rows = Array.from(list.querySelectorAll(collectionRowSelector));
 
     const sortedRows = rows.slice().sort((left, right) => {
         return compareSortRecords(left, right, {
@@ -68,11 +64,20 @@ function applySortableList(list) {
         });
     });
 
-    const orderChanged = sortedRows.some((row, index) => row !== rows[index]);
-    if (orderChanged) {
-        const fragment = document.createDocumentFragment();
-        sortedRows.forEach((row) => fragment.appendChild(row));
-        list.appendChild(fragment);
+    if (sortedRows.some((row, index) => row !== rows[index])) {
+        // 从末尾回填原有数据行的位置。固定控件始终留在 DOM 中，保留焦点和自身状态。
+        const children = Array.from(list.children);
+        let next = null;
+        let index = rows.length - 1;
+        for (const child of children.reverse()) {
+            if (child === rows[index]) {
+                const row = sortedRows[index--];
+                if (row.nextElementSibling !== next) list.insertBefore(row, next);
+                next = row;
+            } else {
+                next = child;
+            }
+        }
     }
 
     refreshCollectionNavigation(list, variantName, currentToken, pageCollectionSource);
