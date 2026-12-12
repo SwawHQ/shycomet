@@ -124,8 +124,8 @@ try {
                         const borders = await page.evaluate(() => {
                             const fixture = document.createElement('div');
                             fixture.innerHTML = '<div class="prose"><h1>Heading</h1><h1 class="column-heading">Column heading</h1></div>'
-                                + '<div class="item-list"><div class="list-item list-header">List header</div></div>'
-                                + '<nav class="page-rail item-list"><div class="list-item">First navigation item</div></nav>'
+                                + '<div class="list-header">Standalone list header</div>'
+                                + '<nav class="page-rail item-list"><a data-list-item href="/">First navigation item</a></nav>'
                                 + '<span class="previous"></span>';
                             fixture.lastElementChild.style.borderBottom = '1px solid color-mix(in srgb,var(--fg) 20%,transparent)';
                             document.body.append(fixture);
@@ -133,11 +133,11 @@ try {
                                 const style=getComputedStyle(fixture.querySelector(selector));
                                 return {width:style.borderBottomWidth,style:style.borderBottomStyle,...(style.borderBottomStyle==='none'?{}:{color:style.borderBottomColor})};
                             };
-                            const state = {heading:border('h1'),columnHeading:border('.column-heading'),list:border('.list-header'),root:border('.page-rail .list-item'),previous:border('.previous')};
+                            const state = {heading:border('h1'),columnHeading:border('.column-heading'),list:border('.list-header'),root:border('.page-rail [data-list-item]'),previous:border('.previous')};
                             for (const value of ['1px solid color-mix(in srgb, var(--fg) 20%, transparent)','1px solid transparent','none']) {
-                                fixture.querySelectorAll('.item-list').forEach(list=>list.style.setProperty('--list-header-border',value));
+                                fixture.style.setProperty('--list-header-border',value);
                                 fixture.querySelector('.column-heading').style.setProperty('--prose-heading-border',value);
-                                state[value] = [border('.list-header'),border('.page-rail .list-item'),border('.column-heading')];
+                                state[value] = [border('.list-header'),border('.page-rail [data-list-item]'),border('.column-heading')];
                             }
                             fixture.remove();
                             return state;
@@ -149,12 +149,12 @@ try {
                             `${engine.name()} ${name} ${mode}: column titles inherit the h1 border unless overridden.`);
                         assert.deepEqual(borders.list, name === 'custom' ? {width:'2px',style:'dashed',color:'rgb(156, 51, 79)'} : none,
                             `${engine.name()} ${name} ${mode}: the list header uses its own palette role.`);
-                        assert.deepEqual(borders.root,borders.list,'The first navigation item follows the list border.');
+                        assert.deepEqual(borders.root,none,'The first navigation link has no header border.');
                         assert.deepEqual(borders['1px solid color-mix(in srgb, var(--fg) 20%, transparent)'],
-                            [borders.previous,borders.previous,borders.previous],'The documented value restores lines in either mode.');
+                            [borders.previous,none,borders.previous],'The documented value restores lines in either mode.');
                         assert.deepEqual(borders['none'],[none,none,none],'None removes both the border and its space.');
                         const transparent = {width:'1px',style:'solid',color:'rgba(0, 0, 0, 0)'};
-                        assert.deepEqual(borders['1px solid transparent'],[transparent,transparent,transparent],'A transparent border retains its space.');
+                        assert.deepEqual(borders['1px solid transparent'],[transparent,none,transparent],'A transparent border retains its space.');
                         await page.screenshot({ path: path.join(work, `${engine.name()}-${name}-${mode}.png`), animations: 'disabled' });
                     }
                     const article='/zh/p/layout-slots/#from=articles-all';

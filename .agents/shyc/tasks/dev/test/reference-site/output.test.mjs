@@ -128,11 +128,11 @@ function fragment({logicalPath='/shared/',href='/shared/',label='Shared',sortVar
   return '<div class="item-list item-list--breadcrumb-column" role="group" aria-label="'+escape(label)+'" data-collection-href="'+escape(href)+'" data-breadcrumb-column-path="'+escape(logicalPath)+'" data-sort-variant="'+sortVariant+'" data-default-sort="'+defaultSort+'">'+
     '<div class="list-item list-header list-header--breadcrumb" data-list-header>'+
     (sortVariant?'<a class="breadcrumb-column-sort" data-breadcrumb-sort-toggle="true" href="'+escape(href)+'"><span class="breadcrumb-sort-label">Date</span><span data-sort-indicator>↑</span></a>':'')+'</div>'+
-    rows.map(row=>'<div class="list-item" data-list-item data-kind="'+escape(row.kind||'page')+'"'+
-      Object.entries(row).filter(([key])=>key.startsWith('sort_')).map(([key,value])=>' data-'+key.replaceAll('_','-')+'="'+escape(value)+'"').join('')+'>'+
-      '<a class="item-control item-field item-field--name" data-list-entry href="'+escape(row.href)+'"'+(row.title?' title="'+escape(row.title)+'"':'')+'>'+
+    rows.map(row=>'<a data-list-item data-kind="'+escape(row.kind||'page')+'"'+
+      Object.entries(row).filter(([key])=>key.startsWith('sort_')).map(([key,value])=>' data-'+key.replaceAll('_','-')+'="'+escape(value)+'"').join('')+
+      ' class="item-control item-field item-field--name" data-list-entry href="'+escape(row.href)+'"'+(row.title?' title="'+escape(row.title)+'"':'')+'>'+
       (row.icon?row.icon:'<span class="item-icon"><svg class="icon icon-file"><use href="#icon-file"></use></svg></span>')+
-      '<span class="item-title"><bdi>'+escape(row.text)+'</bdi></span></a></div>').join('')+'</div>';
+      '<span class="item-title"><bdi>'+escape(row.text)+'</bdi></span></a>').join('')+'</div>';
 }
 
 test('empty navigation needs no resource directory while referenced columns still do',async()=>{
@@ -257,9 +257,13 @@ test('navigation fragments reject malformed roots, active markup and unsafe link
     valid.replace('<span class="breadcrumb-sort-label">Date</span>',''),valid.replace('data-sort-indicator',''),
     valid.replace('href="#icon-file"','href="/same-origin.svg#file"'),
     valid.replace('data-kind="page"',''),valid.replace('<bdi>One</bdi>',''),
-    valid.replace('<bdi>One</bdi>','<script>alert(1)</script><bdi>One</bdi>'),valid.replace('<a class="item-control','<a onclick="alert(1)" class="item-control'),
-    valid.replace('href="/one/"','href="javascript:alert(1)"'),valid.replace('href="/one/"','href="https://outside.test/"')])
+    valid.replace('<bdi>One</bdi>','<script>alert(1)</script><bdi>One</bdi>'),valid.replace('data-list-entry','onclick="alert(1)" data-list-entry'),
+    valid.replace('data-list-item',''),valid.replace('data-list-entry',''),
+    valid.replace('<bdi>One</bdi>','<span data-list-item>Extra</span><bdi>One</bdi>'),
+    valid.replace('href="/one/"','href="javascript:alert(1)"'),valid.replace('href="/one/"','href="https://outside.test/"')]) {
+    assert.notEqual(content,valid,'The malformed fixture must change the valid fragment.');
     assert.throws(()=>readNavigationFragment(content));
+  }
   assert.throws(()=>readNavigationFragment(fragment({rows:[{href:'/one/',text:'One'},{href:'/one/',text:'Again'}]})),/duplicate/);
   assert.throws(()=>readNavigationFragment(valid.replace('</div>','')),/Unclosed|Unexpected/);
 });

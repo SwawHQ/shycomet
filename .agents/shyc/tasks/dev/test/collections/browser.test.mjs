@@ -168,10 +168,12 @@ test('style checks actual links and choice buttons in both themes and widths',{t
 
 test('layout accepts hidden, transparent and custom theme borders',{timeout:20000},()=>{
   for(const [name,value,width] of [['none','none',0],['transparent','1px solid transparent',1],['custom','2px dashed #9c334f',2]]) {
-    const directory=fixture('border-'+name),rule='.item-list{--list-header-border:'+value+'}';
+    const directory=fixture('border-'+name),rule=':root{--list-header-border:'+value+'}';
     for(const route of ['all','d/collection-fixture/one'])css(directory,route,rule);
     const state=report(cli('layout',['--page','/all/','--article',article,'--widths','390,1440','--out',path.join(work,'reports')],directory));
-    for(const result of state.details.cases)for(const list of [result.main,result.breadcrumb])assert.equal(list.separatorWidth,width);
+    for(const result of state.details.cases)for(const list of [result.main,result.breadcrumb]) {
+      assert.equal(list.separatorWidth,width);
+    }
   }
 });
 
@@ -254,12 +256,12 @@ test('sorting keeps fixed controls in place and leaves their links and focus int
     await list.evaluate(node=>{
       const rows=node.querySelectorAll(':scope > [data-list-item]');
       const link=document.querySelector('[data-root-navigation] [data-list-item]').cloneNode(true);
-      link.querySelector('a').setAttribute('href','/fixed/');
+      link.setAttribute('href','/fixed/');
       const button=document.createElement('button');button.textContent='Action';
       rows[0].after(link);node.append(button);button.focus();
     });
     const snapshot=()=>list.evaluate(node=>[...node.children].map(child=>
-      child.dataset.sortName || child.querySelector('[data-list-entry]')?.getAttribute('href') ||
+      child.dataset.sortName || child.getAttribute('href') ||
       (child===document.activeElement?'focused':'header')));
     const before=await snapshot();
     assert.deepEqual(before,['header','1','/fixed/','2','3','focused']);
@@ -280,7 +282,7 @@ test('configured defaults agree before and after JS; child columns never inherit
     const snapshot=p=>p.locator('.slot-main [data-sortable]').evaluate(list=>({
       token:list.dataset.defaultSort,
       active:list.querySelector('[data-sort-active=true]').dataset.sortField,
-      rows:[...list.querySelectorAll('[data-list-item]')].map(row=>({name:row.querySelector('[data-list-entry]').textContent.trim(),kind:row.dataset.kind,value:row.dataset['sort'+list.dataset.defaultSort.split('-')[0].replace(/^./,c=>c.toUpperCase())]}))
+      rows:[...list.querySelectorAll('[data-list-item]')].map(row=>({name:(row.matches('[data-list-entry]')?row:row.querySelector('[data-list-entry]')).textContent.trim(),kind:row.dataset.kind,value:row.dataset['sort'+list.dataset.defaultSort.split('-')[0].replace(/^./,c=>c.toUpperCase())]}))
     }));
     for(const {view,field,order,route} of sortCases) {
       const url=server.getBaseUrl()+route;
@@ -293,7 +295,7 @@ test('configured defaults agree before and after JS; child columns never inherit
       await page.locator('.slot-main [data-sort-active=true]').click();
       await page.locator('.slot-main [data-sort-active=true]').click();
       assert.equal(new URL(page.url()).hash,'','Restoring the default omits its URL state');
-      await page.locator('.slot-main [data-list-item][data-kind=page] [data-list-entry]').first().click();
+      await page.locator('.slot-main [data-list-item][data-kind=page][data-list-entry], .slot-main [data-list-item][data-kind=page] > [data-list-entry]').first().click();
       await waitForBrowse(page);await afterPaint(page);
       const column=(await readColumns(page)).find(c=>c.href===route);
       assert.ok(column,route);assert.equal(columnSort(column),field+'-'+order);

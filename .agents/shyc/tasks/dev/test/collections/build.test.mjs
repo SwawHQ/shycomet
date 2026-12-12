@@ -167,8 +167,8 @@ try {
         const html = fs.readFileSync(path.join(output, lang === 'en' ? '' : lang, ...decodeURI(logical).split('/').filter(Boolean), 'index.html'), 'utf8');
         const main = extractBlocks(html, 'main')[0];
         assert(main, `${logical} renders its main list`);
-        const rows = extractBlocks(main.inner, 'div', tag => /\bdata-list-item(?:\s|=|>)/.test(tag)).map(block => {
-            const link = extractStartTags(block.inner, 'a').find(tag => /\bdata-list-entry(?:\s|=|>)/.test(tag));
+        const rows = extractBlocks(main.inner, main.inner.includes('item-list--name') ? 'a' : 'div', tag => /\bdata-list-item(?:\s|=|>)/.test(tag)).map(block => {
+            const link = extractStartTags(block.html, 'a').find(tag => /\bdata-list-entry(?:\s|=|>)/.test(tag));
             assert(link, `${logical} list row links to its entry`);
             const fields = Object.fromEntries(extractBlocks(block.inner, 'span', tag => /\bdata-item-field(?:\s|=|>)/.test(tag))
                 .map(field => [extractTagAttribute(field.open, 'data-item-field'), decodeHtmlAttribute(field.inner.replace(/<[^>]*>/g, '')).trim()]));
@@ -530,7 +530,10 @@ try {
                 assert.deepEqual(staticRows, {fields: ['name'], items: expected, nonNameCells: 0, action: descendingAction, oldCopy: false}, 'SSR renders name cells, canonical order and the shared action without per-control copy');
                 assert.deepEqual(await paths(mainLinks), expected, 'Hydration preserves SSR order');
                 assert.equal(await namesPage.locator(nameGrid).getAttribute('data-sort-columns'), null);
-                assert.ok(await namesPage.locator(nameGrid).evaluate(grid => [...grid.children].every(row=>getComputedStyle(row).display==='grid'&&getComputedStyle(row).gridTemplateColumns==='225px')));
+                assert.ok(await namesPage.locator(nameGrid).evaluate(grid => [...grid.children].every(row =>
+                    row.getBoundingClientRect().width === 225 && (row.matches('[data-list-header]')
+                        ? getComputedStyle(row).gridTemplateColumns === '225px'
+                        : row.matches('a[data-list-item][data-list-entry]') && getComputedStyle(row).display === 'flex'))));
                 await namesPage.locator(`${nameGrid} [data-sort-field="name"]`).click();
                 await namesPage.waitForURL(url => new URLSearchParams(url.hash.slice(1)).get('sorts')?.split(',')[list.split('/').length-1] === 'name-desc');
                 assert.equal(await namesPage.locator(`${nameGrid} [data-sort-field="name"]`).getAttribute('aria-label'), ascendingAction);

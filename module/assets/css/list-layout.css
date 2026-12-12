@@ -89,6 +89,7 @@
     }
 }
 
+[data-list-item]:focus-visible,
 .list-item :is(a, button):focus-visible {
     outline-offset: -2px;
 }
@@ -97,15 +98,11 @@
     color: var(--muted);
     font-size: 1rem;
     line-height: var(--column-line-height);
+    border-bottom: var(--list-header-border, none);
 }
 
 .list-header > .item-field--name {
     padding-inline-start: 0.3em;
-}
-
-.list-item.list-header,
-.page-rail > .list-item:first-child {
-    border-bottom: var(--list-header-border);
 }
 
 .list-header a {

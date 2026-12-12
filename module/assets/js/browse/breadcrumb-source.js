@@ -51,12 +51,10 @@ function readColumnFragment(text, logicalPath) {
     if (sortVariant && (!toggle?.querySelector('.breadcrumb-sort-label')
         || !toggle.querySelector('[data-sort-indicator]'))) invalid();
     const rows = [...list.children].slice(1).map((node, index) => {
-        const link = node.firstElementChild;
-        if (!node.matches('div[data-list-item]') || node.children.length !== 1
-            || !link?.matches('a[data-list-entry][href]') || !node.dataset.kind
-            || !link.querySelector('.item-title > bdi')?.textContent.trim()
-            || !isLocalLink(link.getAttribute('href'))) invalid();
-        const row = { kind: node.dataset.kind, href: link.getAttribute('href'), _originalIndex: index };
+        if (!node.matches('a[data-list-item][data-list-entry][href]') || !node.dataset.kind
+            || !node.querySelector('.item-title > bdi')?.textContent.trim()
+            || !isLocalLink(node.getAttribute('href'))) invalid();
+        const row = { kind: node.dataset.kind, href: node.getAttribute('href'), _originalIndex: index };
         const childVariant = node.dataset.sortVariant || '';
         const childDefault = node.dataset.defaultSort || '';
         if (childVariant ? (!SORT_VARIANTS[childVariant]?.fields[childDefault.split('-')[0]]

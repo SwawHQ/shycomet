@@ -19,6 +19,9 @@
     --accent-text: color-mix(in srgb, var(--accent) 72%, var(--fg));
     --link-hover: var(--accent-text);
     --focus-ring: var(--accent);
+    --list-header-border: none;
+    /* Uncomment to show a line below list headers. */
+    /* --list-header-border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); */
 }
 
 :root[data-theme="dark"] {
@@ -73,12 +76,6 @@
 /* Keep a visible inner focus ring even when the outer outline is clipped. */
 .item-control:is(.is-current, [aria-expanded="true"]):focus-visible {
     --item-current-ring: var(--item-current-text);
-}
-
-.item-list {
-    --list-header-border: none;
-    /* Uncomment to restore lines below list headers and the first root entry. */
-    /* --list-header-border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); */
 }
 
 [data-sort-active="false"] .list-sort-indicator {

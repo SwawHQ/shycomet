@@ -29,7 +29,7 @@ function inspect(page,basePath) {
   const logicalPath=attr(root,'data-collection-path'),rawNavigation=attr(root,'data-navigation');
   const navigation=rawNavigation?JSON.parse(rawNavigation):null;
   const rootHref=logicalPath&&navigation?.home?(logicalPath==='/'?navigation.home:navigation.home+logicalPath.replace(/^\/+/, '').split('/')[0]+'/'):'';
-  const names=extractStartTags(text,'div').filter(tag=>has(tag,'data-list-item'))
+  const names=extractStartTags(text).filter(tag=>has(tag,'data-list-item'))
     .map(tag=>({name:attr(tag,'data-sort-name'),group:attr(tag,'data-sort-group')||'0'})).filter(row=>row.name);
   // This leaf checks selected visible roots; hidden collections are valid sites.
   const sortable=Boolean(logicalPath&&rootHref&&roots.includes(localPath(rootHref,route,canonical))&&has(text,'data-sortable')&&

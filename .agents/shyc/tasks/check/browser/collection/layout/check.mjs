@@ -13,7 +13,7 @@ async function readList(list) {
     const heading=node.querySelector(':scope > [data-list-header]');
     const header=heading?.querySelector('[data-item-field="name"]'),label=header?.querySelector('a');
     const items=[...node.querySelectorAll(':scope > [data-list-item]')];
-    const rows=items.map(item=>item.querySelector(':scope > [data-list-entry]'));
+    const rows=items.map(item=>item.matches('[data-list-entry]')?item:item.querySelector(':scope > [data-list-entry]'));
     const link=rows[0],icon=link?.querySelector('.item-icon'),title=link?.querySelector('.item-title');
     if(!header||!label?.textContent.trim()||!link||!icon||!title)return null;
     const box=node.getBoundingClientRect(),row=link.getBoundingClientRect(),mark=icon.getBoundingClientRect();
@@ -27,7 +27,7 @@ async function readList(list) {
       // Chromium resolves an unadopted subgrid to none under a flex parent.
       columnDefinition:row.computedStyleMap?.().get('grid-template-columns')?.toString(),
       template:getComputedStyle(row).getPropertyValue('--list-field-tracks'),
-      fields:[...row.children].map(cell=>({field:cell.dataset.itemField,x:cell.getBoundingClientRect().left-box.left,width:cell.getBoundingClientRect().width,contentWidth:cell.scrollWidth}))});
+      fields:(row.matches('[data-list-entry]')?[row]:[...row.children]).map(cell=>({field:cell.dataset.itemField,x:cell.getBoundingClientRect().left-box.left,width:cell.getBoundingClientRect().width,contentWidth:cell.scrollWidth}))});
     return {top:box.top,nameWidth:header.getBoundingClientRect().width,headerX:header.getBoundingClientRect().left-box.left,declaredWidth,
       fields,heading:readFields(heading),items:items.map(readFields),headerTrack:heading.getBoundingClientRect().height,
       rowY:row.top-box.top,rowHeight:row.height,rowWidth:row.width,
@@ -40,7 +40,7 @@ async function readList(list) {
       breadcrumbScrollbar:breadcrumbColumn?breadcrumbColumn.offsetWidth-breadcrumbColumn.clientWidth:0,
       completeRows:children.length===items.length+1&&children.every(child=>child===heading||child.hasAttribute('data-list-item')),
       breadcrumbGrid:node.matches('.item-list.item-list--breadcrumb-column'),
-      nameOnly:fields.length===1&&fields[0]==='name'&&items.every(item=>item.children.length===1&&item.firstElementChild.dataset.itemField==='name'),
+      nameOnly:fields.length===1&&fields[0]==='name'&&items.every(item=>item.matches('a[data-list-entry][data-item-field=name]')),
       documentWidth:document.scrollingElement.clientWidth,documentScrollWidth:document.scrollingElement.scrollWidth};
   });
 }
@@ -52,7 +52,11 @@ function checkList(state) {
   assert.ok(state.declaredWidth>0&&Math.abs(state.nameWidth+state.breadcrumbScrollbar-state.declaredWidth)<=1,
     'Name column must match --navigation-column-inline after scrollbar space.');
   for(const row of [state.heading,...state.items]) {
-    assert.ok(row.display==='grid'&&!(row.columnDefinition??row.columns).includes('subgrid'),'Each collection row must use an independent Grid.');
+    if(row!==state.heading&&state.fields.length===1) {
+      assert.equal(row.display,'flex','Single-field entries must be direct flex controls.');
+    } else {
+      assert.ok(row.display==='grid'&&!(row.columnDefinition??row.columns).includes('subgrid'),'Each collection row must use an independent Grid.');
+    }
     assert.ok(row.template.trim()&&!/max-content|min-content|subgrid|\bauto\b|[\d.]fr\b/.test(row.template),'Collection field tracks must have determined widths.');
     assert.deepEqual(row.fields.map(cell=>cell.field),state.fields,'Each row must contain every declared field in order.');
     assert.ok(row.fields.every((cell,index)=>cell.width>0&&Math.abs(cell.x-state.heading.fields[index].x)<=.1&&Math.abs(cell.width-state.heading.fields[index].width)<=.1),

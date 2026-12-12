@@ -31,6 +31,17 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     assert(!normal.headers()['content-security-policy'].includes('wasm-unsafe-eval'));
     await page.locator('[data-root-href$="/search/"]').click();
     const input=page.locator('[data-search-input]');await input.waitFor();
+    const borders=await input.evaluate(field=>{
+      const rail=field.closest('[data-root-navigation]'),probe=field.cloneNode();
+      rail.prepend(probe);
+      const values=['none','2px dashed #9c334f'].map(value=>{
+        probe.style.setProperty('--list-header-border',value);
+        return getComputedStyle(probe).borderBottomWidth;
+      });
+      probe.remove();
+      return values;
+    });
+    assert.deepEqual(borders,['1px','1px'],'A search field in the first navigation slot keeps its own border.');
     const historyLength=await page.evaluate(()=>history.length);
     assert.equal((await page.locator('.page-content').boundingBox()).width,originalWidth);
     await input.fill('配置');await page.locator('.search-result').first().waitFor();

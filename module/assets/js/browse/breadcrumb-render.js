@@ -23,7 +23,11 @@ export function updateBreadcrumbColumnHeader(header, source, state, lineageLogic
 
 export function renderBreadcrumbColumn(column, payload, { selectedPathname = '', lineageLogicalPath = '' } = {}) {
     if (!(column instanceof Element) || !payload?.template) return;
-    const list = payload.template.content.firstElementChild.cloneNode(true);
+    // Clone only the validated contents. Keep the live scroll column and the cached source intact.
+    const source = payload.template.content.firstElementChild;
+    const range = source.ownerDocument.createRange();
+    range.selectNodeContents(source);
+    const list = range.cloneContents();
     const elements = [...list.querySelectorAll('[data-list-item]')];
     const state = getBreadcrumbSortState(payload);
     const linkState = state || readRequestedSortState(payload, '', '');
@@ -33,14 +37,13 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
         ? sortItemsRows(payload.rows, payload.sortVariant, payload.logicalPath, payload.defaultSort).rows : payload.rows;
     const ordered = reordered ? document.createDocumentFragment() : null;
     for (const row of rows) {
-        const element = elements[row._originalIndex];
-        const link = element.querySelector('a[data-list-entry]');
+        const link = elements[row._originalIndex];
         link.href = buildBreadcrumbRowHref(row, payload, linkState);
         const current = selectedPathname && normalizePathname(new URL(row.href, window.location.origin).pathname) === selectedPathname;
         link.classList.toggle('is-current', !!current);
         if (current) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
-        ordered?.appendChild(element);
+        ordered?.appendChild(link);
     }
     if (ordered) list.appendChild(ordered);
     if (state) updateBreadcrumbColumnHeader(list.querySelector('[data-list-header]'), payload, state, lineageLogicalPath);
@@ -51,13 +54,10 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
     column.dataset.breadcrumbCollectionHref = payload.href;
     column.tabIndex = 0;
     column.setAttribute('role', 'group');
-    column.setAttribute('aria-label', list.getAttribute('aria-label'));
+    column.setAttribute('aria-label', source.getAttribute('aria-label'));
     initAutoScrollbar(column);
-    // Keep the original scroll column. The validated fragment supplies its rows.
     column.classList.add('item-list', 'item-list--breadcrumb-column');
-    const content = document.createDocumentFragment();
-    while (list.firstChild) content.appendChild(list.firstChild);
-    column.replaceChildren(content);
+    column.replaceChildren(list);
 }
 
 export function fillBreadcrumbColumn(column, model, error = '', lineageLogicalPath = '') {

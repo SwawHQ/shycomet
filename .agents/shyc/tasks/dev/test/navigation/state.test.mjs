@@ -573,12 +573,12 @@ try {
             URL.revokeObjectURL(imported);
             const esc = value => String(value).replace(/[&<>"]/g, character =>
                 ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]));
-            const rowHTML = row => '<div class="list-item" data-list-item data-kind="' + esc(row.kind || 'page')
-                + '" data-sort-name="' + esc(row.rank || '1') + '" data-sort-date="20261001000000" data-sort-count="1">'
-                + '<a class="item-control item-field item-field--name" data-item-field="name" data-list-entry href="'
+            const rowHTML = row => '<a data-list-item data-kind="' + esc(row.kind || 'page')
+                + '" data-sort-name="' + esc(row.rank || '1') + '" data-sort-date="20261001000000" data-sort-count="1"'
+                + ' class="item-control item-field item-field--name" data-item-field="name" data-list-entry href="'
                 + esc(row.href) + '" title="' + esc(row.title || row.text) + '">'
                 + (row.icon || '<span class="item-icon"><svg class="icon icon-file" aria-hidden="true" focusable="false"><use href="#icon-file"></use></svg></span>')
-                + '<span class="item-title"><bdi>' + esc(row.text) + '</bdi></span></a></div>';
+                + '<span class="item-title"><bdi>' + esc(row.text) + '</bdi></span></a>';
             const columnHTML = (logicalPath, label, href, rows, sortable = true) =>
                 '<div class="item-list item-list--breadcrumb-column" data-breadcrumb-column-path="' + esc(logicalPath)
                 + '" role="group" aria-label="' + esc(label) + '" data-collection-href="' + esc(href)

@@ -52,15 +52,15 @@ export function refreshBreadcrumbColumns(changedLogicalPath = '') {
         const linkState = state || readRequestedSortState(payload, '', '');
         const header = wrapper.querySelector('[data-list-header]');
         if (!header) return;
-        const links = [...wrapper.querySelectorAll('[data-list-item] > a[data-list-entry][href]')];
+        const links = [...wrapper.querySelectorAll(':scope > a[data-list-item][data-list-entry][href]')];
         const pathname = href => normalizePathname(new URL(href, window.location.origin).pathname);
-        const elementsByPath = new Map(links.map(link => [pathname(link.href), link.parentElement]));
+        const elementsByPath = new Map(links.map(link => [pathname(link.href), link]));
         const rows = state && state.sortToken !== payload.defaultSort
             ? sortItemsRows(payload.rows, state.sortVariant, payload.logicalPath, state.defaultSort).rows : payload.rows;
         const rowElements = rows.map(row => elementsByPath.get(pathname(row.href)));
         if (rowElements.length !== links.length || rowElements.some(row => !row)) return;
         rows.forEach((row, i) => {
-            const link = rowElements[i].querySelector('a[data-list-entry]');
+            const link = rowElements[i];
             const url = new URL(link.href);
             // Preserve the existing from, fragment and unrelated query fields.
             applyBreadcrumbRowSort(url, linkState);
@@ -71,7 +71,7 @@ export function refreshBreadcrumbColumns(changedLogicalPath = '') {
             if (current) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         });
-        if (rowElements.some((row, i) => row !== links[i].parentElement)) {
+        if (rowElements.some((row, i) => row !== links[i])) {
             const scrollTop = wrapper.scrollTop;
             const focused = wrapper.contains(document.activeElement) ? document.activeElement : null;
             const fragment = document.createDocumentFragment();

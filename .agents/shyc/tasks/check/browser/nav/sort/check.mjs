@@ -16,7 +16,7 @@ export async function check({page,baseUrl,options}) {
   const readRows = () => grid.evaluate(node=>{
     const fields=[...node.querySelector(':scope > [data-list-header]').children].map(cell=>cell.dataset.itemField);
     const rows = [...node.querySelectorAll(':scope > [data-list-item]')].map(row=>{
-      const cells=[...row.children],entry=row.querySelector(':scope > [data-list-entry]');
+      const single=row.matches('[data-list-entry]'),cells=single?[row]:[...row.children],entry=single?row:row.querySelector(':scope > [data-list-entry]');
       if(!entry||cells.length!==fields.length||cells.some((cell,index)=>cell.dataset.itemField!==fields[index]))throw new Error('Collection has incomplete rows.');
       return {key:new URL(entry.href).pathname,name:row.dataset.sortName,date:row.dataset.sortDate||'',group:row.dataset.sortGroup||'0',cells:cells.map(cell=>cell.textContent.trim())};
     });

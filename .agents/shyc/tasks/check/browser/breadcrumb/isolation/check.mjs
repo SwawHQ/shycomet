@@ -8,7 +8,7 @@ const readMain=page=>page.evaluate(()=>{
   const control=grid.querySelector('[data-sort-active="true"]');
   return {source:{logicalPath:document.documentElement.dataset.collectionPath,defaultSort:grid.dataset.defaultSort},
     field:control?.dataset.sortField,indicator:control?.querySelector('[data-sort-indicator]')?.textContent.trim(),
-    rows:[...grid.querySelectorAll('[data-list-entry]')].map(link=>({kind:link.parentElement.dataset.kind,key:new URL(link.href).pathname,href:link.href,text:link.textContent.trim()}))};
+    rows:[...grid.querySelectorAll('[data-list-entry]')].map(link=>({kind:link.closest('[data-list-item]').dataset.kind,key:new URL(link.href).pathname,href:link.href,text:link.textContent.trim()}))};
 });
 const order=column=>({href:column.href,field:column.field,indicator:column.indicator,rows:column.rows.map(({key,text})=>({key,text}))});
 

@@ -8,7 +8,7 @@ import {
     buildCurrentPageSortsTokens,
 } from './navigation-state.js';
 import { readRequestedSortToken } from './collection-items.js';
-import { collectionRowSelector, readPageCollectionSource } from './collection-source.js';
+import { collectionEntry, collectionRowSelector, readPageCollectionSource } from './collection-source.js';
 import { readCollectionSortCopy, formatSortAction } from './collection-sort-copy.js';
 
 function buildSortHref(token, defaultToken) {
@@ -34,7 +34,9 @@ function updateCollectionEntryLinks(list, variantName, currentToken, pageCollect
         ? buildCurrentPageSortsTokens(pageCollectionSource.logicalPath, currentToken, pageCollectionSource?.defaultSort || variant.defaultToken)
         : [];
 
-    list.querySelectorAll(`${collectionRowSelector} > [data-list-entry][href]`).forEach((link) => {
+    list.querySelectorAll(collectionRowSelector).forEach((row) => {
+        const link = collectionEntry(row);
+        if (!link) return;
         const rawHref = link.getAttribute('href') || '';
         if (!rawHref) return;
 

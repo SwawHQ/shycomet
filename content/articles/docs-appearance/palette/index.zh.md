@@ -1,7 +1,7 @@
 ---
 title: 06 怎么修改配色？
 date: 2026-11-17
-lastmod: 2026-11-17
+lastmod: 2026-12-12
 url: p/palette/
 description: 选择配色文件，修改颜色并检查两种外观模式。
 ---
@@ -29,14 +29,17 @@ Module 在 `assets/site/` 提供三套完整配色。
 同路径文件整体替换，不按 CSS 声明合并。配色文件维护颜色角色及其浅色、深色值，条目圆角使用 `--item-radius`，表头线可指定颜色及是否占位；列表结构、动画和交互规则保留在组件中。
 `--item-current-marker` 控制当前项起始边线的颜色，设为 `transparent` 隐藏；保留标记宽度。
 
-`.item-list` 的 `--list-header-border` 和 `.prose` 的 `--prose-heading-border` 使用完整边框声明：`none` 取消线条和占位，`1px solid transparent` 隐藏线条并保留占位，`1px solid #888` 显示线条。单独定制正文栏标题线时，有目录按钮的页面在 `.document-heading` 中设置该变量，其余页面在 `.prose > h1.column-heading` 中设置。
+在 `:root` 中设置 `--list-header-border`，控制所有列表的表头下边框。默认值为 `none`。要单独调整某个表头，可在对应的 `.list-header` 上设置该变量。
+
+正文标题线由 `.prose` 中的 `--prose-heading-border` 控制。单独定制正文栏标题线时，有目录按钮的页面在 `.document-heading` 中设置该变量，其余页面在 `.prose > h1.column-heading` 中设置。
+
+两个变量都使用完整的边框声明。`none` 取消线条和占位，`1px solid transparent` 隐藏线条并保留占位，`1px solid #888` 显示线条。
 
 | 作用域 | 颜色用途 |
 | --- | --- |
-| `:root` | 页面背景、正文、弱化文字、边框、强调色、链接和焦点 |
+| `:root` | 页面背景、正文、弱化文字、边框、表头线、强调色、链接和焦点 |
 | `.icon` | 彩色图标的强调色和阴影；线条图标仍使用 `currentColor` |
 | `.item-control` | 普通、已访问、悬停、焦点和当前项的文字、背景及边框 |
-| `.item-list` | 列表标题和第一列首项的表头线 |
 | `.prose` | 标题、分隔线、删除文字、代码、引用、图片、表格和语法高亮 |
 | `.home-art-wind` | 风场短代码中的锚点、地平线、信号和风向袋 |
 

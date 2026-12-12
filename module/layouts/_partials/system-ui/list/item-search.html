@@ -1,1 +1,1 @@
-<input class="search-input" data-search-input type="search" aria-label="{{ .title }}" placeholder="{{ .title }}…" autocomplete="off">
+<input class="search-input" data-search-input{{ if not .fields }} data-list-item{{ end }} type="search" aria-label="{{ .title }}" placeholder="{{ .title }}…" autocomplete="off">

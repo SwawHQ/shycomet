@@ -135,12 +135,12 @@ test('rendered default collection links omit sorting fragments and declare child
   const resource=fs.readFileSync(path.join(output,column),'utf8');
   const fragment=JSON.parse(resource.slice(resource.indexOf('document.currentScript.src,')+'document.currentScript.src,'.length,-2));
   for(const markup of [main,fragment]){
-    const rows=extractBlocks(markup,'div',tag=>/\sdata-list-item(?:\s|=|>)/.test(tag));
-    const names=rows.find(row=>extractStartTags(row.inner,'a').some(tag=>extractTagAttribute(tag,'href')==='/plain/names/'));
+    const rows=extractBlocks(markup,markup===fragment?'a':'div',tag=>/\sdata-list-item(?:\s|=|>)/.test(tag));
+    const names=rows.find(row=>extractStartTags(row.html,'a').some(tag=>extractTagAttribute(tag,'href')==='/plain/names/'));
     assert.ok(names,'The rendered child URL must already be free of sorting fragments.');
     assert.equal(extractTagAttribute(names.open,'data-sort-variant'),'name');
     assert.equal(extractTagAttribute(names.open,'data-default-sort'),'name-asc');
-    for(const row of rows)for(const tag of extractStartTags(row.inner,'a')){
+    for(const row of rows)for(const tag of extractStartTags(row.html,'a')){
       const href=extractTagAttribute(tag,'href');
       assert.equal(new URL(href,'https://fixture.test').hash,'','Default fixture links must not contain even an empty #.');
       assert.equal(href.includes('#'),false);
@@ -568,7 +568,7 @@ test('external navigation handles slow, stale, failed and offline column request
     await page.goto(baseUrl+'/articles/product-info/#sorts=_,name-asc',{waitUntil:'load'});
     await waitForBrowse(page);
     const links=await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(link=>({
-      kind:link.parentElement.dataset.kind,href:link.href
+      kind:link.closest('[data-list-item]').dataset.kind,href:link.href
     })));
     const entry=new URL(links.find(link=>new URL(link.href).pathname==='/p/shycomet/').href);
     const child=new URL(links.find(link=>link.kind==='section').href);
@@ -591,7 +591,7 @@ test('external navigation handles slow, stale, failed and offline column request
       await page.goto(baseUrl+pathname,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
       assert.equal(page.url(),baseUrl+pathname);
       const links=await page.locator('main [data-list-entry], [data-slot=breadcrumb] [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>({
-        href:node.href,kind:node.parentElement.dataset.kind
+        href:node.href,kind:node.closest('[data-list-item]').dataset.kind
       })));
       for(const {href,kind} of links){
         const url=new URL(href);

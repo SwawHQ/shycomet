@@ -99,7 +99,7 @@ function buildGuardrailIssues(rowsByPath) {
         for (const row of matchingRows) {
             const main = guardrail.rootCollectionSlug && extractBlocks(row.text, 'main')[0];
             const publishedRows = main
-                ? extractStartTags(main.inner, 'div').filter(tag => /\sdata-list-item(?:\s|=|>)/.test(tag)).length
+                ? extractStartTags(main.inner).filter(tag => /\sdata-list-item(?:\s|=|>)/.test(tag)).length
                 : 0;
             const maxRawBytes = Number.isFinite(guardrail.maxRawBytes)
                 ? guardrail.maxRawBytes

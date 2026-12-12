@@ -13,6 +13,9 @@
     --accent-text: color-mix(in srgb, var(--accent) 72%, var(--fg));
     --link-hover: var(--accent-text);
     --focus-ring: var(--accent);
+    --list-header-border: none;
+    /* Uncomment to show a line below list headers. */
+    /* --list-header-border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); */
 }
 
 :root[data-theme="dark"] {
@@ -38,12 +41,6 @@
     --item-hover-ring: transparent;
     --item-current-bg: color-mix(in srgb, var(--accent) 14%, transparent);
     --item-current-ring: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.item-list {
-    --list-header-border: none;
-    /* Uncomment to restore lines below list headers and the first root entry. */
-    /* --list-header-border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); */
 }
 
 .prose {

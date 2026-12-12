@@ -4,7 +4,7 @@ import {
     parseSortToken,
     toggleSortOrder
 } from './sort-policy.js';
-import { collectionRowSelector, readPageCollectionSource } from './collection-source.js';
+import { collectionEntry, collectionRowSelector, readPageCollectionSource } from './collection-source.js';
 import { refreshCollectionNavigation } from './collection-navigation.js';
 import { readRequestedSortToken } from './collection-items.js';
 import { applyFromPathToUrl, readCurrentFromPath, applySortsTokensToUrl, buildCurrentPageSortsTokens } from './navigation-state.js';
@@ -27,9 +27,7 @@ function readRowGroup(row) {
 }
 
 function readRowStableKey(row) {
-    const href = row
-        ?.querySelector('[data-list-entry][href]')
-        ?.getAttribute('href') || '';
+    const href = collectionEntry(row)?.getAttribute('href') || '';
     if (!href) {
         return '';
     }
