@@ -125,7 +125,7 @@ try {
                             const fixture = document.createElement('div');
                             fixture.innerHTML = '<div class="prose"><h1>Heading</h1><h1 class="column-heading">Column heading</h1></div>'
                                 + '<div class="item-list"><div class="list-item list-header">List header</div></div>'
-                                + '<div class="page-rail"><div class="item-list"><div class="list-item">First navigation item</div></div></div>'
+                                + '<nav class="page-rail item-list"><div class="list-item">First navigation item</div></nav>'
                                 + '<span class="previous"></span>';
                             fixture.lastElementChild.style.borderBottom = '1px solid color-mix(in srgb,var(--fg) 20%,transparent)';
                             document.body.append(fixture);

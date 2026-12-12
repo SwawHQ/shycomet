@@ -1,5 +1,5 @@
 {{- $page := .page -}}
-<div class="column-panel"{{ if eq .provider "languages" }} data-language-settings data-language-missing="{{ $page.Params.labels.missing_translation }}"{{ else }} data-appearance-home="{{ $page.Site.Home.RelPermalink }}"{{ end }}>
+<div class="item-list" data-list-view="choice"{{ if eq .provider "languages" }} data-language-settings data-language-missing="{{ $page.Params.labels.missing_translation }}"{{ else }} data-appearance-home="{{ $page.Site.Home.RelPermalink }}"{{ end }}>
   {{- $items := partial "./choice-items.html" . -}}
-  {{ partial "system-ui/list/render.html" (dict "title" $page.Title "dataAttrs" (dict "list-view" "choice") "items" $items) }}
+  {{- partial "system-ui/list/items.html" (dict "title" $page.Title "items" $items) -}}
 </div>

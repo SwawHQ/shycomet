@@ -3,12 +3,6 @@
     display: contents;
 }
 
-.breadcrumb-column {
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 0;
-}
-
 .breadcrumb-column-sort:hover,
 .breadcrumb-column-sort:focus-visible {
     color: var(--link-hover);

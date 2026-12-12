@@ -3,9 +3,9 @@ import {afterPaint} from '../../_shared/viewport.mjs';
 
 async function readChoices(page) {
   return page.evaluate(()=>{
-    const picker=document.querySelector('[data-language-settings]'),list=picker?.querySelector('[data-list-view]');
-    return {language:document.documentElement.lang,missingMessage:picker?.dataset.languageMissing,view:list?.dataset.listView,
-      sortable:Boolean(list?.hasAttribute('data-sortable')||list?.querySelector('[data-sortable]')),
+    const picker=document.querySelector('[data-language-settings][data-list-view]');
+    return {language:document.documentElement.lang,missingMessage:picker?.dataset.languageMissing,view:picker?.dataset.listView,
+      sortable:Boolean(picker?.hasAttribute('data-sortable')||picker?.querySelector('[data-sortable]')),
       choices:[...(picker?.querySelectorAll('[data-language-choice]')||[])].map(link=>({
         code:link.dataset.languageChoice,href:link.getAttribute('href'),tag:link.tagName,
         disabled:link.hasAttribute('disabled')||link.getAttribute('aria-disabled')==='true',

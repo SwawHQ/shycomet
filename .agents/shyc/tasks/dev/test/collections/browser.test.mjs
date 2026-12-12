@@ -231,7 +231,7 @@ test('navigation and chapter controls keep their text layout when exchanged betw
     await page.goto(server.getBaseUrl()+article);await waitForBrowse(page);
     await page.locator('#document-aside-toggle').click();
     const [entry,chapter]=await page.evaluate(()=>{
-      const nav=document.querySelector('[data-root-navigation] .item-list'),aside=document.querySelector('#document-aside');
+      const nav=document.querySelector('[data-root-navigation].item-list'),aside=document.querySelector('#document-aside');
       const row=nav.querySelector('[data-list-item]'),link=aside.querySelector('a.document-toc');
       nav.append(link);aside.prepend(row);
       return [row,link].map(control=>{

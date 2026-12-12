@@ -20,13 +20,10 @@
     --list-field-tracks: var(--navigation-column-inline);
     --list-inline-size: var(--navigation-column-inline);
     inline-size: var(--list-inline-size);
-    overflow: visible;
 }
 
-.page-rail .item-list,
-.breadcrumb-column .item-list {
+.page-column.item-list {
     --list-field-tracks: 100%;
-    inline-size: 100%;
 }
 
 .item-list--directory,
@@ -107,7 +104,7 @@
 }
 
 .list-item.list-header,
-.page-rail .item-list > .list-item:first-child {
+.page-rail > .list-item:first-child {
     border-bottom: var(--list-header-border);
 }
 

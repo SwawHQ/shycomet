@@ -1,6 +1,3 @@
 <div class="item-list{{ with .class }} {{ . }}{{ end }}"{{ range $name, $value := .dataAttrs | default dict }} {{ printf "data-%s=%q" $name $value | safeHTMLAttr }}{{ end }}>
-  {{- partial "./header.html" . -}}
-  {{- range .items -}}
-    {{- partial "./item.html" . -}}
-  {{- end -}}
+  {{- partial "./items.html" . -}}
 </div>

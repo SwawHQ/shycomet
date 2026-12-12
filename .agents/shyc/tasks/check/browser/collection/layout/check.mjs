@@ -77,7 +77,7 @@ export async function check({page,baseUrl,options}) {
     if(options.article) {
       await visit(page,baseUrl+options.article);
       const href=new URL(options.page,baseUrl).pathname;
-      breadcrumb=await readList(page.locator('[data-slot=breadcrumb] [data-breadcrumb-collection-href='+JSON.stringify(href)+'] > .item-list'));checkList(breadcrumb);
+      breadcrumb=await readList(page.locator('[data-slot=breadcrumb] [data-breadcrumb-collection-href='+JSON.stringify(href)+'].item-list'));checkList(breadcrumb);
       assert.ok(breadcrumb.breadcrumbGrid&&breadcrumb.nameOnly,'Breadcrumb collections must contain name fields only.');
       for(const metric of ['top','headerTrack','rowY','rowHeight','iconX','titleGap','separatorY']) {
         assert.ok(Math.abs(main[metric]-breadcrumb[metric])<=.1,'Main and breadcrumb lists must align: '+metric+'.');

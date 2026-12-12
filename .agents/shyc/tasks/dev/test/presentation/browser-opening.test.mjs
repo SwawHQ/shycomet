@@ -278,7 +278,7 @@ test(name+' opening rejects wrong roots, sibling order, ancestor selection and s
   const args=['--from','/discover/tooling/devtools/#sorts=_,_,name-desc','--page','/d/canvas-first/','--widths','1440'];
   for(const [id,code,message] of [
     ['root',"document.querySelectorAll('[data-root-href]').forEach(link=>{const current=link.dataset.rootHref==='/all/';link.classList.toggle('is-current',current);if(current)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});",/Root selection must match/],
-    ['siblings',"const list=document.querySelector('.breadcrumb-column .item-list');list.append(list.querySelector('[data-list-item]'));",/retain every source column/],
+    ['siblings',"const list=document.querySelector('.breadcrumb-column.item-list');list.append(list.querySelector('[data-list-item]'));",/retain every source column/],
     ['ancestor',"const link=document.querySelector('.breadcrumb-column [data-list-entry].is-current');link.classList.remove('is-current');link.removeAttribute('aria-current');",/Each source column must select/],
     ['sort',"const indicator=[...document.querySelectorAll('.breadcrumb-column [data-sort-indicator]')].at(-1);indicator.textContent=indicator.textContent==='↑'?'↓':'↑';",/retain the collection sort/],
     ['home-prefix',"const navigation=JSON.parse(document.documentElement.dataset.navigation);navigation.home='/wrong/';document.documentElement.dataset.navigation=JSON.stringify(navigation);",/root|source column|ancestor/i]
@@ -395,11 +395,11 @@ test(name+' rejects inconsistent root markers, wrong expectations and replaced r
   const incoherent=cli('first-paint'+suffix,['--page',route,'--root','/all/','--widths','390'],markers);
   assert.equal(incoherent.status,1);assert.match(incoherent.stderr,/selection and aria-current must agree/);
   const repeated=fixture('root-repeated-'+name);
-  script(repeated,"const list=document.querySelector('[data-root-navigation] .item-list');list.append(list.firstElementChild.cloneNode(true));");
+  script(repeated,"const list=document.querySelector('[data-root-navigation].item-list');list.append(list.firstElementChild.cloneNode(true));");
   const duplicate=cli('first-paint'+suffix,['--page',route,'--widths','390'],repeated);
   assert.equal(duplicate.status,1);assert.match(duplicate.stderr,/Root entries must be unique/);
   const replaced=fixture('root-replaced-'+name);
-  script(replaced,"const list=document.querySelector('[data-root-navigation] .item-list');list.append(list.firstElementChild);");
+  script(replaced,"const list=document.querySelector('[data-root-navigation].item-list');list.append(list.firstElementChild);");
   const moved=cli('first-paint'+suffix,['--page',route,'--root','/all/','--widths','390'],replaced);
   assert.equal(moved.status,1);assert.match(moved.stderr,/retain the complete root list/);
 });

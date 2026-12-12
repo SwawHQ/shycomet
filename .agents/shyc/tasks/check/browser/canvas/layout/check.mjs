@@ -139,7 +139,7 @@ export async function check({page,baseUrl,options}) {
         readingInlineSpace:content.offsetWidth-content.clientWidth+inlineSpace(content,['paddingLeft','paddingRight'])+inlineSpace(main,['marginLeft','marginRight']),
         mainInlineSpace:inlineSpace(main,['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth']),
         list:list?{...rect(list),margins:inlineSpace(list,['marginLeft','marginRight'])}:null,
-        plainColumns:columns.every(node=>node.querySelector(':scope > .item-list.item-list--breadcrumb-column')&&!node.querySelector('[aria-expanded],[role="menu"],[hidden]')),
+        plainColumns:columns.every(node=>node.matches('.item-list.item-list--breadcrumb-column')&&!node.querySelector('[aria-expanded],[role="menu"],[hidden]')),
         sharedColumns:scrollColumns.every(node=>node.classList.contains('page-column')),
         rootNavigationCount:document.querySelectorAll('[data-root-navigation]').length,
         rootCount:nav?.querySelectorAll('[data-root-href]').length??0,

@@ -40,7 +40,7 @@ export async function check({page,baseUrl,options}) {
   assert.ok(response?.ok(),'Page must return a successful response.');
   await waitForBrowse(page);
   const order = await page.evaluate(()=>{
-    const rail=document.querySelector('.page-rail'),nav=rail?.querySelector('[data-root-navigation]');
+    const nav=document.querySelector('nav.page-rail.item-list[data-root-navigation]');
     const nextColumn=document.querySelector('[data-slot=breadcrumb]')||document.querySelector('#main');
     const links=[...(nav?.querySelectorAll('a[href]')||[])];
     if (!links.length||!nextColumn) throw new Error('Page needs root links and a next column.');

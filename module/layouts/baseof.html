@@ -89,12 +89,10 @@
         <a class="skip-link" href="#main">{{ i18n "skip_to_content" | default "Skip to content" }}</a>
         <div class="page-shell"{{ if $navigationOnly }} role="main" id="main" tabindex="-1"{{ end }}>
             {{- if $showHomeNavigation -}}
-            <div class="page-column page-rail" tabindex="0" role="group" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
-                {{- partial "feature-browse/navigation/root/render.html" . -}}
-                {{- if and (not $navigation.has_breadcrumb_columns) $navigation.has_sources -}}
-                <script>{{ index $inlineScripts "root_navigation" | safeJS }}</script>
-                {{- end -}}
-            </div>
+            {{- partial "feature-browse/navigation/root/render.html" . -}}
+            {{- if and (not $navigation.has_breadcrumb_columns) $navigation.has_sources -}}
+            <script>{{ index $inlineScripts "root_navigation" | safeJS }}</script>
+            {{- end -}}
             {{- end -}}
             {{- if $navigation.has_breadcrumb_columns -}}
             <nav class="slot breadcrumb-navigation" data-slot="breadcrumb" aria-label="Breadcrumb" aria-hidden="true"></nav>

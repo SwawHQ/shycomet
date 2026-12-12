@@ -53,13 +53,18 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
     column.setAttribute('role', 'group');
     column.setAttribute('aria-label', list.getAttribute('aria-label'));
     initAutoScrollbar(column);
-    column.replaceChildren(list);
+    // Keep the original scroll column. The validated fragment supplies its rows.
+    column.classList.add('item-list', 'item-list--breadcrumb-column');
+    const content = document.createDocumentFragment();
+    while (list.firstChild) content.appendChild(list.firstChild);
+    column.replaceChildren(content);
 }
 
 export function fillBreadcrumbColumn(column, model, error = '', lineageLogicalPath = '') {
     column.dataset.breadcrumbColumnPath = model.key;
     column.toggleAttribute('data-breadcrumb-failed', !model.payload);
     if (!model.payload) {
+        column.classList.remove('item-list', 'item-list--breadcrumb-column');
         delete column.dataset.breadcrumbCollectionHref;
         delete column.dataset.sortVariant;
         delete column.dataset.defaultSort;
@@ -88,6 +93,7 @@ export function prepareBreadcrumbColumns(models) {
             nav.appendChild(column);
         }
         if (column.dataset.breadcrumbColumnPath !== model.key) {
+            column.classList.remove('item-list', 'item-list--breadcrumb-column');
             column.replaceChildren();
             column.removeAttribute('tabindex');
             column.removeAttribute('aria-label');
