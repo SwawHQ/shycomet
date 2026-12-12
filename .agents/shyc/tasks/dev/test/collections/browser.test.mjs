@@ -223,6 +223,27 @@ test('checks reject unsuitable pages and mismatched source collections',{timeout
 });
 
 
+test('navigation and chapter controls keep their text layout when exchanged between columns',async()=>{
+  const server=await createStaticSiteServer(output);await server.start();let browser;
+  try {
+    const chromium=loadChromium();browser=await chromium.launch({executablePath:chromium.executablePath()});
+    const page=await browser.newPage({serviceWorkers:'block'});
+    await page.goto(server.getBaseUrl()+article);await waitForBrowse(page);
+    await page.locator('#document-aside-toggle').click();
+    const [entry,chapter]=await page.evaluate(()=>{
+      const nav=document.querySelector('[data-root-navigation] .item-list'),aside=document.querySelector('#document-aside');
+      const row=nav.querySelector('[data-list-item]'),link=aside.querySelector('a.document-toc');
+      nav.append(link);aside.prepend(row);
+      return [row,link].map(control=>{
+        const title=control.querySelector('.item-title');title.textContent='Long title '.repeat(60);
+        return {height:title.clientHeight,overflow:title.scrollWidth>title.clientWidth,ellipsis:getComputedStyle(title).textOverflow};
+      });
+    });
+    assert.ok(entry.height>0&&entry.overflow&&entry.ellipsis==='ellipsis');
+    assert.ok(chapter.height>entry.height&&!chapter.overflow);
+  } finally {await browser?.close();await server.stop();}
+});
+
 test('configured defaults agree before and after JS; child columns never inherit parent sorting',{timeout:90000},async()=>{
   const server=await createStaticSiteServer(output);await server.start();let browser;
   try {

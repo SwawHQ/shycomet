@@ -8,6 +8,10 @@
 {{- range $roots -}}
   {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
   {{- $href := (urls.Parse .Permalink).EscapedPath -}}
+  {{- if and (eq $ctx.Layout "page-search") (eq $href $ctx.RelPermalink) -}}
+    {{- $items = $items | append (dict "control" "search" "title" $ctx.Title) -}}
+    {{- continue -}}
+  {{- end -}}
   {{- $attrs := dict "root-href" $href -}}
   {{- if eq .Layout "page-collection-language" -}}{{- $attrs = merge $attrs (dict "language-entry" "") -}}{{- end -}}
   {{- $items = $items | append (dict

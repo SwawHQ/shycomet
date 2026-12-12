@@ -52,17 +52,6 @@
     color: var(--muted);
 }
 
-.document-aside .item-control {
-    inline-size: 100%;
-    align-items: baseline;
-    padding: 0;
-}
-
-.document-aside .item-title {
-    overflow: visible;
-    white-space: normal;
-}
-
 .document-toc-heading {
     margin: 0;
     font: inherit;

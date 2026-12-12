@@ -1,8 +1,6 @@
 {{ $href := .href }}
 {{ $title := .title }}
-{{ $text := .text | default $title }}
 {{ $tooltip := .tooltip | default $title }}
-{{ $icon := .icon | default "file" }}
 {{ $label := .label }}
 {{ $target := .target }}
 {{ $rel := .rel }}
@@ -12,5 +10,5 @@
 {{ if $isCurrent }}{{ $linkClass = printf "%s is-current" $linkClass }}{{ end }}
 {{ $ariaCurrent := .ariaCurrent | default (cond $isCurrent "page" "") }}
   <a class="{{ $linkClass }}" data-item-field="name" data-list-entry href="{{ $href }}"{{ with $tooltip }} title="{{ . }}"{{ end }}{{ with $label }} aria-label="{{ . }}"{{ end }}{{ with $ariaCurrent }} aria-current="{{ . }}"{{ end }}{{ with $target }} target="{{ . }}"{{ end }}{{ with $rel }} rel="{{ . }}"{{ end }}{{ with $dataAttrs }}{{ range $name, $value := . }} {{ printf "data-%s" $name | safeHTMLAttr }}="{{ $value }}"{{ end }}{{ end }}>
-    {{ partial "./item-content.html" (dict "text" $text "icon" $icon "skipIconRegistration" .skipIconRegistration) }}
+    {{ partial "./item-content.html" . }}
   </a>

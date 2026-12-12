@@ -41,7 +41,7 @@
 /* 表头和条目共用轨道，让截断文字与排序字段保持对齐。 */
 .list-item {
     display: grid;
-    grid-template-columns: var(--list-field-tracks);
+    grid-template-columns: var(--list-field-tracks, minmax(0, 1fr));
     column-gap: var(--item-field-gap);
     align-items: end;
     min-inline-size: 0;
@@ -73,11 +73,11 @@
     text-align: start;
 }
 
-.item-list a {
+.list-item a {
     word-break: normal;
 }
 
-.item-list a:where(:not(.item-control)) {
+.list-item a:where(:not(.item-control)) {
     text-decoration: none;
 }
 
@@ -92,7 +92,7 @@
     }
 }
 
-.item-list :is(a, button):focus-visible {
+.list-item :is(a, button):focus-visible {
     outline-offset: -2px;
 }
 
@@ -112,6 +112,9 @@
 }
 
 .list-header a {
+    display: block;
+    width: 100%;
+    margin: 0;
     color: inherit;
 }
 
@@ -126,25 +129,12 @@
     text-align: center;
 }
 
-.item-list .list-header a {
-    display: block;
-    width: 100%;
-    margin: 0;
-}
-
-.item-list h1.list-header {
+h1.list-header {
     margin: 0;
     color: var(--fg);
     font-weight: 600;
 }
 
-.item-list .list-header a[data-sort-active="true"] {
+.list-header a[data-sort-active="true"] {
     font-weight: 700;
-}
-
-.item-list .item-control {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0;
-    line-height: inherit;
 }

@@ -53,6 +53,24 @@ button.item-control {
     text-overflow: ellipsis;
 }
 
+.item-control.item-field,
+.item-control--wrap {
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 0;
+    line-height: inherit;
+}
+
+.item-control--wrap {
+    align-items: baseline;
+}
+
+.item-control--wrap .item-title {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .item-control:hover,
 .item-control:focus-visible {
     color: var(--item-hover-text);
