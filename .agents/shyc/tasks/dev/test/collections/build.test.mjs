@@ -172,10 +172,32 @@ try {
             assert(link, `${logical} list row links to its entry`);
             const fields = Object.fromEntries(extractBlocks(block.inner, 'span', tag => /\bdata-item-field(?:\s|=|>)/.test(tag))
                 .map(field => [extractTagAttribute(field.open, 'data-item-field'), decodeHtmlAttribute(field.inner.replace(/<[^>]*>/g, '')).trim()]));
-            return {href: new URL(extractTagAttribute(link, 'href'), 'https://example.test').pathname, fields};
+            return {href: new URL(extractTagAttribute(link, 'href'), 'https://example.test').pathname, fields,
+                kind: extractTagAttribute(block.open, 'data-kind'), sort_name: extractTagAttribute(block.open, 'data-sort-name'),
+                sort_date: extractTagAttribute(block.open, 'data-sort-date'), sort_count: extractTagAttribute(block.open, 'data-sort-count')};
         });
         displayedRowsCache.set(cacheKey, rows);
         return rows;
+    }
+    function assertSharedOrder(output, lang, list) {
+        const {rows, sortVariant} = payload(output, lang, list);
+        const main = displayedRows(output, lang, list);
+        const identity = row => [row.href, row.kind, row.sort_name];
+        assert.deepEqual(rows.map(identity), main.map(identity), `${list}: default order and name keys agree`);
+        // Directories group folders separately. Product lists compare folders and pages together.
+        const grouped = sortVariant === 'section';
+        const ranked = row => !grouped || row.kind === 'section';
+        for (const field of grouped ? ['sort_count', 'sort_date'] : ['sort_date']) {
+            for (const [i, row] of rows.entries()) {
+                if (ranked(row)) assert.match(row[field], /^\d+$/, `${list}: navigation has a numeric ${field} key`);
+                else assert.equal(row[field], main[i][field], `${list}: page rows retain ${field}`);
+            }
+            for (const direction of [1, -1]) {
+                const order = items => items.filter(ranked).sort((a, b) =>
+                    direction * (a[field] - b[field] || a.sort_name - b.sort_name)).map(row => row.href);
+                assert.deepEqual(order(rows), order(main), `${list}: ${field} order and name tie-break agree in direction ${direction}`);
+            }
+        }
     }
     const builds = {};
     const directoryMembers = new Map();
@@ -205,19 +227,25 @@ try {
                 assert.deepEqual(rows, payload(output, lang, 'all').rows.map(row => row.href),
                     `build.list: ${list} must retain every aggregate row in SSR`);
             }
+            for (const list of ['products', 'topics', 'topics/contract-dates', ...(['directory','products'].includes(view) ? ['d'] : [])])
+                assertSharedOrder(output, lang, list);
             const assertUpdated = (list, href, text, key) => {
-                const row = payload(output, lang, list).rows.find(row => row.href === `${prefixes[index]}${href}`);
+                const {rows} = payload(output, lang, list);
+                const row = rows.find(row => row.href === `${prefixes[index]}${href}`);
                 assert(row, `${list} contains ${href}`);
                 const displayed = displayedRows(output, lang, list).find(row => row.href === `${prefixes[index]}${href}`);
                 assert.equal(displayed?.fields.date, text, `${list}: display uses Lastmod`);
-                assert.equal(row.sort_date, key, `${list}: sorting uses the displayed time`);
+                assert.equal(displayed.sort_date, key, `${list}: sorting uses the displayed time`);
+                if (rows.every(item => item.kind === 'page')) assert.equal(row.sort_date, key, `${list}: article-only columns retain the time`);
             };
             for (const list of ['all', 'products/contract-dates', 'products/free', 'products-all', ...(view === 'name' ? [] : ['d'])]) {
                 assertUpdated(list, '/p/contract-priced/', '2026-08-01', '20260801000000');
                 assertUpdated(list, '/p/contract-missing/', '2026-08-02', '20260802000000');
                 const dated = payload(output, lang, list).rows.filter(row => /\/p\/contract-(priced|missing)\//.test(row.href));
-                assert.deepEqual(dated.map(row => row.sort_date), ['20260802000000', '20260801000000'], 'default order uses Lastmod, not publication date or name');
+                assert.equal(dated.length, 2);
+                assert.ok(Number(dated[0].sort_date) > Number(dated[1].sort_date), 'default order uses Lastmod, not publication date or name');
                 const displayed = displayedRows(output, lang, list).filter(row => /\/p\/contract-(priced|missing)\//.test(row.href));
+                assert.deepEqual(dated.map(row => row.href), displayed.map(row => row.href));
                 assert.deepEqual(displayed.map(row => row.fields.date), ['2026-08-02', '2026-08-01'], 'SSR date order agrees with the navigation order');
             }
             assertUpdated('all', '/p/contract-no-offer/', '2026-01-01', '20260101000000'); // Explicit date fallback when lastmod is absent.
@@ -238,9 +266,9 @@ try {
             assert.equal(referenceRows.length,3,'Every explicit reference has its own metadata row.');
             for(const directory of ['contract-tree','contract-tree/shallow','contract-tree/deep/leaf'])
                 assert(referenceRows.some(row=>row.includes(`${prefixes[index]}/topics/${directory}/`)),'Metadata retains each reference path.');
-            const ancestor=payload(output,lang,'topics').rows.find(row=>row.href===`${prefixes[index]}/topics/contract-tree/`);
-            assert.equal(ancestor.sort_count,'1','An ancestor counts one canonical article across overlapping references.');
-            assert.equal(displayedRows(output,lang,'topics').find(row=>row.href===ancestor.href)?.fields.count,'1','The ancestor displays its unique article count.');
+            const ancestor=displayedRows(output,lang,'topics').find(row=>row.href===`${prefixes[index]}/topics/contract-tree/`);
+            assert.equal(ancestor?.sort_count,'1','An ancestor counts one canonical article across overlapping references.');
+            assert.equal(ancestor.fields.count,'1','The ancestor displays its unique article count.');
             const unfiled=payload(output,lang,'topics/unfiled').rows.find(row=>row.href===`${prefixes[index]}/p/contract-unclassified/`);
             assert(unfiled,'An explicit directory reference lists an otherwise unfiled article.');
             assert.equal('key' in unfiled,false,'Referenced articles use href without a duplicate serialized key.');
@@ -301,8 +329,9 @@ try {
             assert.equal(free.rows.find(row => row.href.includes('contract-zero')).sort_price, '0');
             const categories = payload(output, lang, 'products');
             assert.equal(categories.sortVariant, 'section');
-            assert(categories.rows.some(row => row.href === `${prefixes[index]}/products/contract-empty/` && row.sort_count === '0'));
-            assert.equal(displayedRows(output,lang,'products').find(row=>row.href===`${prefixes[index]}/products/contract-empty/`)?.fields.count,'0','Empty directories display their zero count.');
+            const empty=displayedRows(output,lang,'products').find(row=>row.href===`${prefixes[index]}/products/contract-empty/`);
+            assert.equal(empty?.sort_count,'0');
+            assert.equal(empty.fields.count,'0','Empty directories display their zero count.');
             for (const label of ['Special Products', '$5~$50']) {
                 const term = categories.rows.find(row => row.text === label);
                 assert(term, `Explicit directory ${label}`);

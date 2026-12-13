@@ -30,4 +30,4 @@
     "entryHrefs" $model.entryHrefs
   ) -}}
 {{- end -}}
-{{- return (dict "models" $models "columns_by_href" $columnsByHref) -}}
+{{- return (dict "sources_by_href" (partial "./browser-models.html" $models) "columns_by_href" $columnsByHref) -}}

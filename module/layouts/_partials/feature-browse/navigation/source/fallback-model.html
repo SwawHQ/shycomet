@@ -12,5 +12,4 @@
   "href" $page.RelPermalink "label" ($page.LinkTitle | default $page.Title)
   "sortVariant" "" "defaultSort" "" -}}
 {{- $config := dict "view" "name" "sort_variant" "" "sort_fields" (slice "name") "default_sort" "" -}}
-{{- $payloadUrl := partial "./publish.html" (dict "page" $page "source" $source "config" $config "rows" $decorated) -}}
-{{- return (dict "source" $source "payloadUrl" $payloadUrl "config" $config "rows" $decorated) -}}
+{{- return (partial "./publish.html" (dict "page" $page "source" $source "config" $config "rows" $decorated)) -}}

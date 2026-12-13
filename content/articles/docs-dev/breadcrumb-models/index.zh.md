@@ -1,7 +1,7 @@
 ---
 title: 导航：面包屑模型
 date: 2026-11-06
-lastmod: 2026-11-14
+lastmod: 2026-12-13
 url: p/breadcrumb-models/
 description: 说明内容归属、构建模型与共享导航片段的边界。
 ---
@@ -24,12 +24,15 @@ description: 说明内容归属、构建模型与共享导航片段的边界。
 
 根导航、主列表与正文保留在页面 HTML 中。面包屑内容生成共享 HTML 片段，页面只携带所需列索引。共享片段提供内容和默认排序，不保存用户状态。
 
+主列表保留实际数量和日期。面包屑按子栏目的数量或日期排序时，片段记录排序名次，同值按名称决定先后。产品列按日期混排栏目和产品时，两者共用一组名次。只要各项排序结果和显示内容保持不变，下级数量或日期的变化就不会改变上层片段的指纹。
+
 以下路径相对 `module/`。
 
 | 修改内容 | 入口 |
 | --- | --- |
 | 真实路径与结构面包屑 | `layouts/_partials/feature-browse/navigation/breadcrumb/model.html` |
 | 列模型与共享片段 | `layouts/_partials/feature-browse/navigation/source/models.html`、`fragment.html` |
+| 面包屑排序名次 | `layouts/_partials/feature-browse/navigation/source/sort-ranks.html` |
 | 片段发布与页面索引 | `layouts/_partials/feature-browse/navigation/source/publish.html`、`pack.html` |
 | 索引读取与来源选择 | `assets/js/browse/navigation-source.js` |
 | 片段校验、加载与显示 | `assets/js/browse/breadcrumb-source.js`、`breadcrumb-controller.js`、`breadcrumb-render.js` |

@@ -1,10 +1,6 @@
-{{- $page := .page -}}
-{{- $pageCollectionSource := .page_collection_source | default dict -}}
-{{- $browserSources := slice -}}
-{{- range $model := .source_models -}}
-  {{- if and (ne $model.logicalPath ($pageCollectionSource.logicalPath | default "")) (not (in $model.entryHrefs $page.RelPermalink)) -}}
-    {{- continue -}}
-  {{- end -}}
+{{- /* Index once per language. Preserve the source order and each page's exact RelPermalink. */ -}}
+{{- $sources := newScratch -}}
+{{- range $model := . -}}
   {{- $current := $model.currentColumn -}}
   {{- if or (not $current.payloadUrl) (ne $current.source.logicalPath $model.logicalPath) -}}
     {{- errorf "Build failed: browser navigation source %q requires matching current collection data; column path is %q." $model.logicalPath ($current.source.logicalPath | default "") -}}
@@ -14,10 +10,9 @@
       {{- errorf "Build failed: browser navigation column %q requires a source path and shared fragment." ($column.source.logicalPath | default "") -}}
     {{- end -}}
   {{- end -}}
-  {{- $browserSources = $browserSources | append (dict
-    "logicalPath" $model.logicalPath
-    "columns" $model.columns
-    "currentColumn" $current
-  ) -}}
+  {{- $source := dict "logicalPath" $model.logicalPath "columns" $model.columns "currentColumn" $current -}}
+  {{- range $href := uniq ($model.entryHrefs | append $current.source.href) -}}
+    {{- $sources.Set $href (($sources.Get $href | default slice) | append $source) -}}
+  {{- end -}}
 {{- end -}}
-{{- return $browserSources -}}
+{{- return $sources.Values -}}

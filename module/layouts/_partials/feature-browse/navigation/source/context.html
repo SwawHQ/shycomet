@@ -10,13 +10,8 @@
   {{- $config := partial "feature-browse/collection/config.html" (dict "page" $ctx) -}}
   {{- $pageCollectionSource = partial "feature-browse/collection/source.html" (dict "page" $ctx "config" $config) -}}
 {{- end -}}
-{{- $browserSources := partial "./browser-models.html" (dict
-  "page" $ctx
-  "source_models" $registry.models
-  "page_collection_source" $pageCollectionSource
-) -}}
 {{- return (dict
   "page_collection_source" $pageCollectionSource
   "columns_by_href" $columnsByHref
-  "browser_sources" $browserSources
+  "browser_sources" (index $registry.sources_by_href $ctx.RelPermalink | default slice)
 ) -}}

@@ -1,0 +1,29 @@
+{{- /* A breadcrumb shows only the label and icon. Keep its fingerprint stable
+      when descendant counts or dates change without changing the sort order.
+      The main list keeps the actual values in the original rows. */ -}}
+{{- $ranks := newScratch -}}
+{{- $variant := .config.sort_variant -}}
+{{- if or (eq $variant "section") (eq $variant "products") -}}
+  {{- $sections := where .rows "kind" "section" -}}
+  {{- if $sections -}}
+    {{- /* sort-policy.js groups directory rows by kind. Products compare
+          dates across the whole column, including individual products. */ -}}
+    {{- $rows := cond (eq $variant "section") $sections .rows -}}
+    {{- $values := slice -}}
+    {{- range $rows -}}
+      {{- $values = $values | append (dict "key" .key "name" (int .sort_name)
+        "date" (float (.sort_date | default "0")) "count" (int .sort_count)) -}}
+    {{- end -}}
+    {{- /* The existing name rank breaks numeric ties in both directions. */ -}}
+    {{- $byName := sort $values "name" "asc" -}}
+    {{- range $i, $row := sort $byName "date" "asc" -}}
+      {{- $ranks.SetInMap $row.key "sort_date" (printf "%d" (add $i 1)) -}}
+    {{- end -}}
+    {{- if eq $variant "section" -}}
+      {{- range $i, $row := sort $byName "count" "asc" -}}
+        {{- $ranks.SetInMap $row.key "sort_count" (printf "%d" (add $i 1)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $ranks.Values -}}

@@ -6,9 +6,7 @@
   {{- $columns = $columns | append .currentColumn -}}
 {{- end -}}
 {{- range $columns -}}
-  {{- range .rows -}}
-    {{- if and .icon (not (reflect.IsMap .icon)) -}}
-      {{- $page.Store.SetInMap "used_icons" .icon true -}}
-    {{- end -}}
+  {{- range $name, $_ := .iconNames -}}
+    {{- $page.Store.SetInMap "used_icons" $name true -}}
   {{- end -}}
 {{- end -}}

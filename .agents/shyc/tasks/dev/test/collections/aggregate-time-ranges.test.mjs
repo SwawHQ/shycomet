@@ -63,14 +63,25 @@ function collectionRows(html,route,directory=output){
 }
 function rows(route,prefix='',directory=output){return collectionRows(read(route,prefix,directory),route,directory);}
 function mainRows(route,prefix='',directory=output){
-  const html=extractBlocks(read(route,prefix,directory),'main')[0].html;
+  return parseMainRows(read(route,prefix,directory));
+}
+function parseMainRows(document){
+  const html=extractBlocks(document,'main')[0].html;
   return extractBlocks(html,'div',tag=>/\bdata-list-item(?:\s|=|>)/.test(tag)).flatMap(block=>{
     const link=extractStartTags(block.html,'a').find(tag=>/\bdata-list-entry(?:\s|=|>)/.test(tag));
     if(!link)return [];
     const fields=Object.fromEntries(extractBlocks(block.html,'span',tag=>/\bdata-item-field(?:\s|=|>)/.test(tag))
       .map(field=>[extractTagAttribute(field.open,'data-item-field'),decodeHtmlAttribute(field.inner.replace(/<[^>]*>/g,'')).replace(/\s/g,'')]));
-    return [{href:extractTagAttribute(link,'href'),fields}];
+    return [{href:extractTagAttribute(link,'href'),fields,sort_count:extractTagAttribute(block.open,'data-sort-count')}];
   });
+}
+function assertFolderCount(main,fragment,href,count){
+  const visible=main.find(row=>new URL(row.href,'https://example.test').pathname===href);
+  assert.equal(visible?.fields.count,String(count),href+' displays the unique descendant count.');
+  assert.equal(visible.sort_count,String(count),href+' sorts the main list by the displayed count.');
+  const row=fragment.find(row=>row.href===href);
+  assert.equal(row?.kind,'section');
+  assert.match(row.sort_count,/^\d+$/,href+' has a numeric navigation sort key.');
 }
 function hrefs(route,prefix='',directory=output){return rows(route,prefix,directory).rows.map(row=>row.href).sort();}
 function articleHrefs(names,prefix=''){return names.map(name=>prefix+'/p/range-'+name+'/').sort();}
@@ -170,11 +181,10 @@ test('time-tree rows share directory counts, navigation and ItemList without des
     assert.equal(root.source.sortVariant,'section');assert.equal(a.source.sortVariant,'section');
     for(const [route,href,count] of [['archive','/archive/a/','5'],['archive','/archive/c/','1'],
       ['archive','/archive/empty/','0'],['archive/a','/archive/a/b/','4']]){
-      const row=rows(route,prefix).rows.find(row=>row.href===prefix+href);
-      assert.equal(row.kind,'section');assert.equal(row.sort_count,count);
-      const visible=mainRows(route,prefix).find(row=>row.href.split('#')[0]===prefix+href);
-      assert.equal(visible.fields.count,count,'Folder counts include descendants without listing them.');
+      assertFolderCount(mainRows(route,prefix),rows(route,prefix).rows,prefix+href,count);
     }
+    const byCount=root.rows.filter(row=>row.kind==='section').sort((a,b)=>a.sort_count-b.sort_count);
+    assert.deepEqual(byCount.map(row=>row.href),['empty','c','a'].map(name=>prefix+'/archive/'+name+'/'));
     for(const route of ['archive','archive/a','archive/a/b','archive/c','archive/empty']){
       const html=read(route,prefix),visible=mainRows(route,prefix),current=rows(route,prefix);
       assert.deepEqual(visible.map(row=>row.href.split('#')[0]).sort(),current.rows.map(row=>row.href).sort());
@@ -364,8 +374,7 @@ test('ordinary ancestors include a nested time tree in counts and feeds without 
     passed(build(destination));
     for(const [,prefix] of locales){
       for(const [route,child] of [['top','top/hub'],['top/hub','top/hub/archive']]){
-        const row=rows(route,prefix,destination).rows.find(row=>row.href===prefix+'/'+child+'/');
-        assert.equal(row.sort_count,String(articles.length),route+' counts unique articles in the nested time tree.');
+        assertFolderCount(mainRows(route,prefix,destination),rows(route,prefix,destination).rows,prefix+'/'+child+'/',articles.length);
         assert.equal((read(route,prefix,destination,'index.xml').match(/<item>/g)||[]).length,articles.length,
           route+' RSS includes the nested time tree once.');
       }
@@ -421,7 +430,7 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
   }
   async function state(direct,leaf,count){
     const parentRows=await liveRows('archive/a'),childRows=await liveRows('archive/a/b');
-    assert.equal(parentRows.find(row=>row.href==='/archive/a/b/').sort_count,String(count));
+    assertFolderCount(parseMainRows(await html('archive/a/')),parentRows,'/archive/a/b/',count);
     assert.equal(parentRows.some(row=>row.href==='/p/range-override/'),direct,'Article membership in archive/a for '+leaf);
     assert.equal(childRows.some(row=>row.href==='/p/range-override/'),leaf==='archive/a/b','Article membership in archive/a/b for '+leaf);
     const articleHTML=await html('p/range-override/'),navigation=readBreadcrumbData(articleHTML);

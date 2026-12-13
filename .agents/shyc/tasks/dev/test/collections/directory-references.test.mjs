@@ -191,12 +191,52 @@ test('meta controls article metadata, chapters and schema independently of bread
   } finally {write(file,original);}
 });
 
+test('ancestor fragments change only when descendant counts or dates reorder the column',()=>{
+  const root=path.join(source,'content/rank-catalog'),column='/rank-catalog/';
+  const add=(section,id,date)=>write(path.join(root,section,id+'.md'),article('Rank '+id,
+    'url: p/rank-'+id+'/\nlastmod: '+date));
+  const snapshot=(step,count,date,first)=>{
+    const directory=path.join(work,'rank-'+step);
+    passed(build(source,directory));
+    const html=read('p/rank-b1','index.html',directory),data=readBreadcrumbData(html,{directory});
+    assert.equal(data.error,'');
+    const rows=data.columns[column].rows;
+    for(const field of ['sort_count','sort_date']){
+      const ordered=rows.toSorted((a,b)=>Number(a[field])-Number(b[field]));
+      assert.equal(ordered[0].href,column+first+'/',field);
+      assert.ok(Number(ordered[0][field])<Number(ordered[1][field]),field+' includes the name tie-break');
+    }
+    const main=extractBlocks(read('rank-catalog','index.html',directory),'main')[0];
+    const row=extractBlocks(main.inner,'div',tag=>/\bdata-list-item\b/.test(tag))
+      .find(block=>extractStartTags(block.inner,'a').some(tag=>extractTagAttribute(tag,'href')===column+'a/')).open;
+    assert.equal(extractTagAttribute(row,'data-sort-count'),String(count));
+    assert.equal(extractTagAttribute(row,'data-sort-date'),date+'000000');
+    return {html,url:data.columnURLs[column]};
+  };
+  try {
+    write(path.join(root,'_index.md'),directoryPage('Catalog','','default_sort: name-asc'));
+    for(const name of ['a','b'])write(path.join(root,name,'_index.md'),directoryPage(name));
+    add('a','a1','2026-02-01');
+    add('b','b1','2026-03-01');
+    add('b','b2','2026-01-01');
+    const initial=snapshot('initial',1,'20260201','a');
+    add('a','a2','2026-03-01');
+    const tie=snapshot('tie',2,'20260301','a');
+    assert.equal(tie.url,initial.url);
+    assert.equal(tie.html,initial.html,'A sibling detail page must stay byte-identical.');
+    add('a','a3','2026-04-01');
+    const changed=snapshot('reorder',3,'20260401','b');
+    assert.notEqual(changed.url,tie.url);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('non-sortable ancestors publish shared path rows without inline sibling lists',()=>{
   const directory=path.join(source,'content/library/plain'),destination=path.join(work,'plain-path');
   try {
-    write(path.join(directory,'_index.md'),'---\ntitle: Plain directory\nlayout: page-article-norss\nparams:\n  slots: [breadcrumb]\n---\nA plain directory page.');
+    // Only the fallback column gives the second article this icon. The aggregate uses its own defaults.
+    write(path.join(directory,'_index.md'),'---\ntitle: Plain directory\nlayout: page-article-norss\nparams:\n  slots: [breadcrumb]\n  list_icon_file: tag\n---\nA plain directory page.');
     for(const name of ['first','second'])write(path.join(directory,name,'index.md'),article('Plain '+name,
-      'url: p/plain-'+name+'/\nlayout: page-article-rss\nparams:\n  slots: [breadcrumb]'));
+      'url: p/plain-'+name+'/\nlayout: page-article-rss\nparams:\n  slots: [breadcrumb]'+(name==='first'?'\n  icon: file':'')));
     passed(build(source,destination));
     const html=read('p/plain-first','index.html',destination),data=readBreadcrumbData(html,{directory:destination});
     assert.equal(data.error,'');
@@ -204,9 +244,13 @@ test('non-sortable ancestors publish shared path rows without inline sibling lis
     assert.ok(column,'A non-sortable ancestor remains in the default route.');
     assert.equal(column.selected.href,'/p/plain-first/');assert.equal(column.selected.kind,'page');
     assert.equal(column.payload.sortVariant,'');assert.equal(column.payload.rows.length,2);
+    assert.equal(column.payload.rows.find(row=>row.href==='/p/plain-second/').icon,'tag');
+    assert.ok(!data.columns['/all/'].rows.some(row=>row.icon==='tag'));
+    assert.ok(extractStartTags(html,'symbol').some(tag=>extractTagAttribute(tag,'id')==='icon-tag'),
+      'An article must register the SVG used by its sibling in a non-sortable ancestor.');
     assert.equal(extractTagAttribute(extractStartTags(html,'html')[0],'data-has-breadcrumb-columns'),'true');
     assert.ok(!extractStartTags(html,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')));
-    const manifest=JSON.parse(extractTagAttribute(html.match(/<html\b[^>]*>/)[0],'data-navigation'));
+    const manifest=data.navigation;
     assert.equal(manifest.default,'/library/plain/');
     assert.ok(!['routes','from','paths'].some(key=>Object.hasOwn(manifest,key)));
   } finally {
@@ -868,6 +912,15 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
   }
   async function state() {const response=await fetch(base+'/directory.json',{signal:AbortSignal.timeout(1000),headers:{Connection:'close'}});assert.equal(response.status,200);return response.json();}
   async function text(route) {const response=await fetch(base+route,{signal:AbortSignal.timeout(1000),headers:{Connection:'close'}});assert.equal(response.status,200,route);return response.text();}
+  async function navigationMatches(target,first='/p/item/') {
+    for(const route of [first,'/p/second/']) {
+      const data=readBreadcrumbData(await text(route));
+      assert.equal(data.error,'',route);
+      assert.equal(Object.hasOwn(data.navigation.columns,'/library/second/'),route===target,
+        route+' must track the current /library/second/ reference.');
+    }
+    return true;
+  }
   function referenceGroup(content) {
     return content.split(/^## /m).find(group=>group.includes('](<'+base+'/library/second/>)'))||'';
   }
@@ -881,14 +934,16 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
     await until(async()=>(await translatedMembers()).length===0);
     write(translatedMap,refs(['/library/original/item']));
     await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
-    await until(async()=>((await state()).direct['/library/second']||[]).some(item=>item.path==='/library/original/item'));
+    await until(async()=>((await state()).direct['/library/second']||[]).some(item=>item.path==='/library/original/item')
+      &&navigationMatches('/p/item/'));
     write(file,refs(['/library/original/second']));
     // The directory model can finish before deferred discovery output.
     await until(async()=>{
       const items=(await state()).direct['/library/second']||[];
       llms=await text('/llms.txt');const group=referenceGroup(llms);
       return items.length===1&&items[0].path==='/library/original/second'&&llms.startsWith('# ')
-        &&group.includes('](<'+base+'/p/second/>)')&&!group.includes('](<'+base+'/p/item/>)');
+        &&group.includes('](<'+base+'/p/second/>)')&&!group.includes('](<'+base+'/p/item/>)')
+        &&navigationMatches('/p/second/');
     });
     const main=extractBlocks(stripRawText(await text('/library/second/')),'main')[0].inner;
     assert.ok(main.includes('/p/second/#from=library/second'));
@@ -902,7 +957,7 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
       const items=(await state()).direct['/library/second']||[];
       llms=await text('/llms.txt');
       return items.length===0&&llms.startsWith('# ')&&llms.includes('](<'+base+'/p/second/>)')
-        &&!referenceGroup(llms).includes('](<'+base+'/p/second/>)');
+        &&!referenceGroup(llms).includes('](<'+base+'/p/second/>)')&&navigationMatches(null);
     });
     assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/second/>)'),'Removing a map removes only that group occurrence.');
     assert.ok(llms.includes('](<'+base+'/p/second/>)'),'The physical group retains the page.');
@@ -910,7 +965,7 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
       const items=(await state()).direct['/library/second']||[];
       llms=await text('/llms.txt');
       return items.some(item=>item.path==='/library/original/item')&&llms.startsWith('# ')
-        &&referenceGroup(llms).includes('](<'+base+'/p/item/>)');
+        &&referenceGroup(llms).includes('](<'+base+'/p/item/>)')&&navigationMatches('/p/item/');
     });
     assert.ok(referenceGroup(llms).includes('](<'+base+'/p/item/>)'),'Restoring a map restores its group occurrence.');
     write(target,originalTarget.replace('url: p/item/','url: p/renamed-item/'));
@@ -919,7 +974,8 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
       const items=(await state()).direct['/library/second']||[];
       discovery=await Promise.all(['/en/sitemap.xml','/llms.txt'].map(text));
       return items.some(item=>item.url==='/p/renamed-item/')&&discovery.every(content=>
-        content.includes(base+'/p/renamed-item/')&&!content.includes(base+'/p/item/'));
+        content.includes(base+'/p/renamed-item/')&&!content.includes(base+'/p/item/'))
+        &&navigationMatches('/p/renamed-item/','/p/renamed-item/');
     });
     for(const content of discovery) {
       assert.ok(content.includes(base+'/p/renamed-item/'));
