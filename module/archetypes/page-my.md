@@ -2,7 +2,7 @@
 title: My
 draft: true
 url: my/ #Keep this route when renaming the content directory.
-layout: page-my #Render the Markdown body with back-button behavior.
+layout: page-my #Show the page title and Markdown body.
 weight: 20
 
 params:

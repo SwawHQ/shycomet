@@ -1,10 +1,14 @@
 {{- $leftHref := .Get "left_href" -}}
 {{- $leftLabel := .Get "left_label" -}}
+{{- $leftAction := .Get "left_action" -}}
 {{- $rightHref := .Get "right_href" -}}
 {{- $rightLabel := .Get "right_label" -}}
 {{- if and $leftHref $leftLabel -}}
+{{- with $leftAction -}}
+  {{- $.Page.Store.SetInMap "page_actions" (printf "%v" .) true -}}
+{{- end -}}
 <p data-page-actions>
-  <a href="{{ $leftHref }}"{{ with .Get "left_action" }} data-page-action="{{ . }}"{{ end }}>{{ $leftLabel }}</a>
+  <a href="{{ $leftHref }}"{{ with $leftAction }} data-page-action="{{ . }}"{{ end }}>{{ $leftLabel }}</a>
   {{- if and $rightHref $rightLabel -}}
     / <a href="{{ $rightHref }}">{{ $rightLabel }}</a>
   {{- end -}}

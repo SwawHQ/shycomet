@@ -36,7 +36,7 @@ test('script controllers follow declared page capabilities and stay out of share
     return directory;
   }
   const cases=[['preferences/language-page','<div data-language-settings></div>'],
-    ['pages/back','<a data-page-action=back href=/>Back</a>'],['site-status/page',updatePanel],
+    ['pages/back','<p data-page-actions><a data-page-action=back href=/>Back</a></p>'],['site-status/page',updatePanel],
     ['pages/reload','<p data-page-actions><a data-page-action=reload href=/>Retry</a></p>']];
   for(const [family,marker] of cases) {
     const src='/js/'+family+'.0123456789abcdef.js',script='<script src="'+src+'"></script>';
@@ -50,10 +50,12 @@ test('script controllers follow declared page capabilities and stay out of share
     write(directory,'index.html',html.replace('</body>',script+'</body>'));
     checked(directory,/Controller loading boundary.*expected 0/);
   }
-  const independent=cases.filter(([family])=>family!=='preferences/language-page');
-  const combined=output('combined-controllers',html.replace('</body>',independent.map(([family,marker])=>
+  const plain=output('plain-links',html.replace('</body>','<p data-page-actions><a href="/">Home</a></p>'+
+    '<!-- <a data-page-action="back">Back</a> --><script>const sample=\'<a data-page-action="reload">Retry</a>\';</script></body>'));
+  assert.equal(run(plain).status,0,'Plain links need no action scripts.');
+  const combined=output('combined-controllers',html.replace('</body>',cases.map(([family,marker])=>
     marker+'<script src="/js/'+family+'.0123456789abcdef.js"></script>').join('')+'</body>'));
-  for(const [family] of independent)write(combined,'js/'+family+'.0123456789abcdef.js','void 0;');
+  for(const [family] of cases)write(combined,'js/'+family+'.0123456789abcdef.js','void 0;');
   assert.equal(run(combined).status,0,'Page capabilities must load their controllers independently.');
   const global=output('shared-sw-controller');write(global,'js/sw-manager.enable.0123456789abcdef.js','document.querySelector("[data-site-status-panel]");');
   write(global,'index.html',html.replace('</body>','<script src=/js/sw-manager.enable.0123456789abcdef.js></script></body>'));

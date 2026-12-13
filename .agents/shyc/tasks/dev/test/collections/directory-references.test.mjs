@@ -215,21 +215,33 @@ test('non-sortable ancestors publish shared path rows without inline sibling lis
   }
 });
 
-test('shortcodes load their scripts once on a plain article and each retry reloads its current URL',async()=>{
+test('shortcodes load their scripts once per action and each retry reloads its current URL',async()=>{
   const directory=path.join(source,'content/shortcodes'),destination=path.join(work,'shortcodes');
   let server,browser;
   try {
     const panel=fs.readFileSync(path.join(repository,'content/powered-by/index.md'),'utf8')
       .replace(/^url:.*$/m,'url: p/shortcodes/');
     const retry='\n{{< page-actions left_href="/wrong-retry-target/" left_label="Retry" left_action="reload" >}}\n';
-    write(path.join(directory,'index.md'),panel+retry+retry);
+    const back='\n{{< page-actions left_href="/p/item/" left_label="Back" left_action="back" >}}\n';
+    write(path.join(directory,'_index.md'),directoryPage('Actions'));
+    write(path.join(directory,'panel.md'),panel+'\n\n[Open article](/p/back/)\n'+retry+retry);
+    write(path.join(directory,'back.md'),article('Back')+'\n[Jump](#details)\n\n## Details\n'+back+back);
+    write(path.join(directory,'mixed.md'),article('Mixed')+retry+back);
+    write(path.join(directory,'links.md'),article('Links','layout: page-my\nparams: {slots: []}')+
+      '\n{{< page-actions left_href="/" left_label="Home" >}}\n{{< page-actions left_action="reload" >}}\n');
     passed(build(source,destination));
     assert.deepEqual((await inspectScripts(destination)).issues,[]);
     const scripts=extractExternalScriptSrcs(read('p/shortcodes','index.html',destination));
-    for(const family of ['site-status/page','pages/reload','prefetch/debug-page'])
+    for(const family of ['site-status/page','prefetch/debug-page'])
       assert.equal(scripts.filter(src=>src.includes('/js/'+family+'.')).length,1,family+' loads once per page.');
-    const plain=extractExternalScriptSrcs(read('p/item','index.html',destination));
-    assert.ok(!plain.some(src=>src.includes('/js/site-status/page.')||src.includes('/js/pages/reload.')),'Pages without these shortcodes do not load their scripts.');
+    for(const [route,expected] of [
+      ['item',[]],['links',[]],['back',['back']],['mixed',['back','reload']],['shortcodes',['reload']]
+    ]) {
+      const sources=extractExternalScriptSrcs(read('p/'+route,'index.html',destination));
+      for(const action of ['back','reload'])
+        assert.equal(sources.filter(src=>src.includes('/js/pages/'+action+'.')).length,
+          expected.includes(action)?1:0,route+' must load only the required '+action+' script.');
+    }
     server=await createStaticSiteServer(destination);await server.start();
     const chromium=loadChromium();browser=await chromium.launch({headless:true,executablePath:chromium.executablePath()});
     const page=await browser.newPage({serviceWorkers:'block'}),url=server.getBaseUrl()+'/p/shortcodes/?retry=1';
@@ -240,6 +252,27 @@ test('shortcodes load their scripts once on a plain article and each retry reloa
       assert.equal(page.url(),url,'Retry must reload the current URL, including its query.');
       assert.equal(await page.evaluate(()=>performance.getEntriesByType('navigation')[0].type),'reload');
     }
+    const articleURL=server.getBaseUrl()+'/p/back/';
+    await gotoAndWait(page,articleURL);
+    await Promise.all([page.waitForURL(url),page.locator('a[data-page-action="back"]').last().click()]);
+
+    // Returning to the first entry leaves a forward entry in history.length.
+    const [direct]=await Promise.all([page.context().waitForEvent('page'),
+      page.getByRole('link',{name:'Open article'}).click({button:'middle'})]);
+    await direct.waitForURL(articleURL);
+    assert.equal(await direct.evaluate(()=>history.length),1);
+    await direct.getByRole('link',{name:'Jump'}).click();
+    await direct.waitForURL(articleURL+'#details');
+    await direct.goBack();
+    assert.equal(direct.url(),articleURL);
+    assert.equal(await direct.evaluate(()=>history.length),2);
+    await direct.locator('a[data-page-action="back"]').first().click();
+    await direct.waitForURL(server.getBaseUrl()+'/p/item/',{timeout:5000});
+
+    await page.addInitScript(()=>Object.defineProperty(window,'navigation',{value:undefined}));
+    await page.goto(articleURL);
+    await page.locator('a[data-page-action="back"]').first().click();
+    await page.waitForURL(server.getBaseUrl()+'/p/item/',{timeout:5000});
   } finally {
     await browser?.close();await server?.stop();fs.rmSync(directory,{recursive:true,force:true});
   }

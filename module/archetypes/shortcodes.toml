@@ -48,7 +48,7 @@ inner = "链接文字"
 examples = ['{{< new-tab href="/docs/" >}}Documentation{{< /new-tab >}}']
 
 [page-actions]
-description = "在正文中显示一至两个操作链接；左侧可刷新页面（reload），在 page-my 布局中还可返回上一页（back）。"
+description = "在正文中显示一至两个链接。左侧链接可返回上一页（back）或刷新当前页（reload）。"
 named = ["left_href", "left_label", "left_action?", "right_href?", "right_label?"]
 requires = ["添加第二个链接时，同时填写 right_href 和 right_label。"]
 examples = ['{{< page-actions left_href="/" left_label="Back" left_action="back" >}}']

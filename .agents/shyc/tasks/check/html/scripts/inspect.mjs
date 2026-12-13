@@ -1,5 +1,6 @@
 import {readPages,pageState,publishedURL} from '../../../_shared/html/read.mjs';
-import {extractExternalScriptSrcs,extractStartTags} from '../../../_shared/html/markup.mjs';
+import {stripRawText} from '../../../_shared/html/blocks.mjs';
+import {extractExternalScriptSrcs,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 import {localReference,insideOutput,isFile,readOptional} from '../../../_shared/output.mjs';
 import {inspectDocumentControls} from './controls.mjs';
 
@@ -33,8 +34,9 @@ export async function inspect(directory) {
     const expected=[];
     if(hasMarker(page.text,'language-settings'))expected.push('preferences/language-page');
     if(['site-status-panel','site-content-status','site-build-version','site-content-interval','site-sw-policy'].some(marker=>hasMarker(page.text,marker)))expected.push('site-status/page');
-    if(hasMarker(page.text,'page-actions'))expected.push('pages/reload');
-    if(!hasMarker(page.text,'language-settings')&&/\sdata-page-action=(?:"back"|'back'|back(?:\s|>))/.test(page.text))expected.push('pages/back');
+    const actions=extractStartTags(stripRawText(page.text),'a').map(tag=>extractTagAttribute(tag,'data-page-action'));
+    if(actions.includes('back'))expected.push('pages/back');
+    if(actions.includes('reload'))expected.push('pages/reload');
     for(const family of controllers) {
       const count=references.filter(ref=>belongsTo(ref,family)).length;
       if(count!==(expected.includes(family)?1:0))issues.push(`Controller loading boundary ${family}: expected ${expected.includes(family)?1:0}, found ${count} on ${page.relativePath}`);

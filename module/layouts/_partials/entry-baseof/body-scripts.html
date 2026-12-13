@@ -1,6 +1,10 @@
-{{- $page := .page -}}
-{{- if $page.HasShortcode "page-actions" -}}
-  {{- partial "system-assets/script.html" (dict "path" "js/pages/reload.js") -}}
+{{- with .page.Store.Get "page_actions" -}}
+  {{- if .back -}}
+    {{- partial "system-assets/script.html" (dict "path" "js/pages/back.js") -}}
+  {{- end -}}
+  {{- if .reload -}}
+    {{- partial "system-assets/script.html" (dict "path" "js/pages/reload.js") -}}
+  {{- end -}}
 {{- end -}}
 {{- if or .prefetch.enabled .powered_by -}}
   {{- partial "system-delivery/prefetch/runtime/embed.html" (dict
