@@ -52,12 +52,12 @@ function checkList(state) {
   assert.ok(state.declaredWidth>0&&Math.abs(state.nameWidth+state.breadcrumbScrollbar-state.declaredWidth)<=1,
     'Name column must match --navigation-column-inline after scrollbar space.');
   for(const row of [state.heading,...state.items]) {
-    if(row!==state.heading&&state.fields.length===1) {
-      assert.equal(row.display,'flex','Single-field entries must be direct flex controls.');
+    if(state.fields.length===1) {
+      assert.equal(row.display,row===state.heading?'block':'flex','Single-field lists use a block header and direct flex controls.');
     } else {
-      assert.ok(row.display==='grid'&&!(row.columnDefinition??row.columns).includes('subgrid'),'Each collection row must use an independent Grid.');
+      assert.ok(row.display==='grid'&&!(row.columnDefinition??row.columns).includes('subgrid'),'Each multi-field row must use an independent Grid.');
+      assert.ok(row.template.trim()&&!/max-content|min-content|subgrid|\bauto\b|[\d.]fr\b/.test(row.template),'Collection field tracks must have determined widths.');
     }
-    assert.ok(row.template.trim()&&!/max-content|min-content|subgrid|\bauto\b|[\d.]fr\b/.test(row.template),'Collection field tracks must have determined widths.');
     assert.deepEqual(row.fields.map(cell=>cell.field),state.fields,'Each row must contain every declared field in order.');
     assert.ok(row.fields.every((cell,index)=>cell.width>0&&Math.abs(cell.x-state.heading.fields[index].x)<=.1&&Math.abs(cell.width-state.heading.fields[index].width)<=.1),
       'Every row field must match its header width and column start.');

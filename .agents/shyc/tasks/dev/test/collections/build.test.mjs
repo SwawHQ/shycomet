@@ -532,7 +532,7 @@ try {
                 assert.equal(await namesPage.locator(nameGrid).getAttribute('data-sort-columns'), null);
                 assert.ok(await namesPage.locator(nameGrid).evaluate(grid => [...grid.children].every(row =>
                     row.getBoundingClientRect().width === 225 && (row.matches('[data-list-header]')
-                        ? getComputedStyle(row).gridTemplateColumns === '225px'
+                        ? getComputedStyle(row).display === 'block' && row.firstElementChild.getBoundingClientRect().width === 225
                         : row.matches('a[data-list-item][data-list-entry]') && getComputedStyle(row).display === 'flex'))));
                 await namesPage.locator(`${nameGrid} [data-sort-field="name"]`).click();
                 await namesPage.waitForURL(url => new URLSearchParams(url.hash.slice(1)).get('sorts')?.split(',')[list.split('/').length-1] === 'name-desc');

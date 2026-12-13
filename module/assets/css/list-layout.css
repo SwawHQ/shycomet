@@ -17,31 +17,28 @@
 }
 
 .item-list {
-    --list-field-tracks: var(--navigation-column-inline);
     --list-inline-size: var(--navigation-column-inline);
     inline-size: var(--list-inline-size);
 }
 
-.page-column.item-list {
-    --list-field-tracks: 100%;
-}
-
 .item-list--directory,
 .item-list--all,
-.item-list--products,
-.slot-main--collection:has(.item-list--directory, .item-list--all, .item-list--products) {
+.item-list--products {
     --item-field-gap: 0.25rem;
     --list-field-tracks: var(--navigation-column-inline) var(--item-date-inline) var(--item-count-inline);
     --list-inline-size: calc(var(--navigation-column-inline) + var(--item-date-inline) + var(--item-count-inline) + 2 * var(--item-field-gap));
 }
 
-/* 表头和条目共用轨道，让截断文字与排序字段保持对齐。 */
 .list-item {
+    min-inline-size: 0;
+}
+
+/* 多字段表头和条目共用轨道。 */
+.list-item:has(> .item-field + .item-field) {
     display: grid;
     grid-template-columns: var(--list-field-tracks, minmax(0, 1fr));
     column-gap: var(--item-field-gap);
     align-items: end;
-    min-inline-size: 0;
 }
 
 .item-field {
@@ -80,7 +77,6 @@
 
 @media print {
     .item-list {
-        --list-field-tracks: minmax(0, 1fr);
         max-inline-size: 100%;
     }
 
@@ -102,6 +98,7 @@
 }
 
 .list-header > .item-field--name {
+    display: block;
     padding-inline-start: 0.3em;
 }
 
