@@ -10,6 +10,7 @@
 {{- $swMode := index $pwaConfig "sw_mode" -}}
 {{- $prefetch := partialCached "system-delivery/prefetch/config.html" (dict "delivery" $delivery) "prefetch" -}}
 {{- $isPoweredBy := eq .Layout "page-powered-by" -}}
+{{- $isArticle := in (slice "page-article-rss" "page-article-norss") .Layout -}}
 {{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
 {{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
 {{- $defaultSite := hugo.Sites.Default -}}
@@ -85,8 +86,14 @@
     ) -}}
 </head>
 <body{{ if .IsHome }} data-home-navigation="{{ $showHomeNavigation }}"{{ end }}{{ if or $navigation.has_breadcrumb_columns $navigation.sortable }} data-collection-sort-copy="{{ partial "feature-browse/collection/sort/copy.html" . | jsonify }}"{{ end }}{{ if $isPoweredBy }} data-prefetch-debug{{ end }}>
-    <div class="page">
+    <div class="page{{ if $isArticle }} page--article{{ end }}">
         <a class="skip-link" href="#main">{{ i18n "skip_to_content" | default "Skip to content" }}</a>
+        {{- if $isArticle -}}
+        <div class="document-print-path">
+            <bdi>{{ partial "system-metadata/site/title.html" .Site }}</bdi>
+            {{- with .Parent }}{{ if eq .Kind "section" }} / <bdi>{{ .LinkTitle }}</bdi>{{ end }}{{ end -}}
+        </div>
+        {{- end -}}
         <div class="page-shell"{{ if $navigationOnly }} role="main" id="main" tabindex="-1"{{ end }}>
             {{- if $showHomeNavigation -}}
             {{- partial "feature-browse/navigation/root/render.html" . -}}
@@ -114,6 +121,9 @@
             {{- partial "feature-document/aside.html" (partialCached "feature-document/aside-model.html" . .RelPermalink) -}}
             {{- end -}}
         </div>
+        {{- if $isArticle -}}
+        <a class="document-print-source" href="{{ .Permalink }}"><bdi dir="ltr">{{ .Permalink }}</bdi></a>
+        {{- end -}}
     </div>
     <div data-canvas-wheel-status role="status">{{ i18n "canvas_wheel_help" }}</div>
     {{- block "body-extra" . -}}{{- end -}}

@@ -111,6 +111,15 @@ test(name+' rejects an invisible expanded menu icon',()=>{
   assert.equal(result.status,1);assert.match(result.stderr,/expanded icon must remain visible/);
 });
 
+test(name+' rejects navigation and a constrained reading width in print',{timeout:20000},()=>{
+  const rail=fixture('print-rail-'+name);css(rail,'@media print{.page-rail{display:flex!important}}');
+  const visible=cli('aside/print'+suffix,['--page',route],rail);
+  assert.equal(visible.status,1);assert.match(visible.stderr,/hide screen-only controls: \.page-rail/);
+  const narrow=fixture('print-width-'+name);css(narrow,'@media print{article.prose{max-inline-size:300px!important}}');
+  const printed=cli('aside/print'+suffix,['--page',route],narrow);
+  assert.equal(printed.status,1);assert.match(printed.stderr,/full page width/);
+});
+
 test(name+' rejects divergent canvas widths and accepts translated paths',{timeout:15000},()=>{
   const broken=fixture('canvas-'+name);css(broken,'.breadcrumb-column{inline-size:100px!important}');
   const canvas=cli('canvas/layout'+suffix,['--page',route,'--widths','390'],broken);assert.equal(canvas.status,1);assert.match(canvas.stderr,/share a width/);
