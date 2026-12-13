@@ -1,3 +1,3 @@
 {{- $selector := printf ":not(:has(%s))" .selector -}}
-{{- if gt .count 0 -}}{{- $selector = printf ":has(%s:nth-child(%d):last-child)" .selector .count -}}{{- end -}}
+{{- if gt .count 0 -}}{{- $selector = printf ":has(:nth-child(%d of %s):nth-last-child(1 of %s))" .count .selector .selector -}}{{- end -}}
 {{- return $selector -}}

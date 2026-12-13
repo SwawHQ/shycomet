@@ -1,3 +1,4 @@
+import { setCurrentPage } from '../item.js';
 import { readActiveNavigationRoute } from './navigation-source.js';
 
 export function renderRootSelection(rootHref) {
@@ -5,10 +6,7 @@ export function renderRootSelection(rootHref) {
     if (!navigation) return;
     const href = rootHref || navigation.dataset.defaultRootHref || '';
     navigation.querySelectorAll('[data-root-href]').forEach((link) => {
-        const current = link.dataset.rootHref === href;
-        link.classList.toggle('is-current', current);
-        if (current) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
+        setCurrentPage(link, link.dataset.rootHref === href);
     });
 }
 

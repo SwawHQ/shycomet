@@ -3,10 +3,11 @@ import {outputFixture} from '../../../_shared/_tests/output-fixture.mjs';
 import assert from 'node:assert/strict';
 import {breadcrumbRows} from '../inspect.mjs';
 
-test('breadcrumb checks count merged navigation anchors and reject legacy slot markers',t => {
+test('breadcrumb checks count anchors across columns and reject legacy slot markers',t => {
   const {write,check} = outputFixture(t,new URL('../entry.mjs',import.meta.url));
   const html = '<html data-navigation=\'{"columns":{},"home":"/","resources":"","default":""}\'><head><link rel=canonical href="https://example.test/"></head><body></body></html>';
-  const nav = '<nav class="slot breadcrumb-navigation" data-slot=breadcrumb aria-label=Breadcrumb><div class=page-column><a href=/one/>One</a><div><a href=/two/>Two</a></div></div></nav>';
+  const nav = '<nav class="page-column breadcrumb-column" data-breadcrumb-column=1><a href=/one/>One</a></nav>'
+    + '<nav class="page-column breadcrumb-column" data-breadcrumb-column=2><div><a href=/two/>Two</a></div></nav>';
   const text = html.replace('</body>',nav+'<a href=/outside/>Outside</a></body>');
   const row = breadcrumbRows([{text}])[0];
   assert.equal(row.breadcrumbAnchorCount,2);

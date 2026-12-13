@@ -1,3 +1,0 @@
-<div{{ if .main }} id="main" tabindex="-1"{{ end }} class="item-list{{ with .class }} {{ . }}{{ end }}"{{ range $name, $value := .dataAttrs | default dict }} {{ printf "data-%s=%q" $name $value | safeHTMLAttr }}{{ end }}>
-  {{- partial "./items.html" . -}}
-</div>

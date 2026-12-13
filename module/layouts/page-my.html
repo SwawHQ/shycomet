@@ -5,7 +5,7 @@
 {{ define "main-root" }}
 <div id="main" tabindex="-1" class="column-panel">
   {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
-  <div class="prose">{{ partial "feature-document/body.html" . }}</div>
+  <div class="prose">{{ .Content }}</div>
 </div>
 {{ end }}
 {{ define "body-extra" }}

@@ -39,6 +39,7 @@ if (toc && content) {
     window.addEventListener('hashchange', schedule);
     content.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    new ResizeObserver(schedule).observe(content.querySelector('.article'));
+    const observer = new ResizeObserver(schedule);
+    for (const block of content.querySelectorAll('.document-heading, .article')) observer.observe(block);
     schedule();
 }

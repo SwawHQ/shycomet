@@ -7,7 +7,7 @@ function inspectBreadcrumbPrefetchContract(text) {
     const issues = [];
     let breadcrumbAnchorCount = 0;
 
-    const navigation = extractBlocks(text, 'nav', tag => extractTagAttribute(tag, 'data-slot') === 'breadcrumb');
+    const navigation = extractBlocks(text, 'nav', tag => extractTagAttribute(tag, 'data-breadcrumb-column'));
     for (const tag of navigation.flatMap(node => extractStartTags(node.inner, 'a'))) {
         breadcrumbAnchorCount += 1;
         const slot = extractTagAttribute(tag, 'data-prefetch-slot');

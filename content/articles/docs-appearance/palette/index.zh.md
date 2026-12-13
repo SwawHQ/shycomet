@@ -27,11 +27,11 @@ Module 在 `assets/site/` 提供三套完整配色。
 
 复制完整配色文件后修改颜色，并将 `palette` 指向该文件。
 同路径文件整体替换，不按 CSS 声明合并。配色文件维护颜色角色及其浅色、深色值，条目圆角使用 `--item-radius`，表头线可指定颜色及是否占位；列表结构、动画和交互规则保留在组件中。
-`--item-current-marker` 控制当前项起始边线的颜色，设为 `transparent` 隐藏；保留标记宽度。
+默认配色在 `.item-control--navigation` 中设置 `--item-current-marker`，控制导航和栏目当前项的起始边线颜色。设为 `transparent` 可隐藏边线并保留宽度。
 
 在 `:root` 中设置 `--list-header-border`，控制所有列表的表头下边框。默认值为 `none`。要单独调整某个表头，可在对应的 `.list-header` 上设置该变量。
 
-正文标题线由 `.prose` 中的 `--prose-heading-border` 控制。单独定制正文栏标题线时，有目录按钮的页面在 `.document-heading` 中设置该变量，其余页面在 `.prose > h1.column-heading` 中设置。
+在 `.prose, .document-heading` 中设置 `--prose-heading-border`，统一调整正文一级标题和文章标题的下边框。单独调整文章标题时，使用 `.document-heading`。单独调整正文内的列标题时，使用 `.prose > h1.column-heading`。
 
 两个变量都使用完整的边框声明。`none` 取消线条和占位，`1px solid transparent` 隐藏线条并保留占位，`1px solid #888` 显示线条。
 

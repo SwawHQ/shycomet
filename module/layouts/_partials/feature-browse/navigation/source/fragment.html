@@ -1,14 +1,6 @@
 {{- $page := .page -}}
 {{- $source := .source -}}
-{{- $config := .config -}}
-{{- $fields := slice "name" -}}
-{{- if eq $config.view "products" -}}
-  {{- $fields = $fields | append "date" "price" -}}
-{{- else if eq $config.sort_variant "all" -}}
-  {{- $fields = $fields | append "date" "size" -}}
-{{- else if eq $config.sort_variant "section" -}}
-  {{- $fields = $fields | append "date" "count" -}}
-{{- end -}}
+{{- $fields := .config.sort_fields -}}
 <div class="item-list item-list--breadcrumb-column" role="group" aria-label="{{ $source.label }}" data-collection-href="{{ $source.href }}" data-breadcrumb-column-path="{{ $source.logicalPath }}" data-sort-variant="{{ $source.sortVariant }}" data-default-sort="{{ $source.defaultSort }}">
   {{- partial "system-ui/list/header.html" (dict "headerClass" "list-header--breadcrumb" "header" (partial "./header-field.html" .)) -}}
   {{- $seenKeys := dict -}}

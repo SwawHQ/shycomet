@@ -1,6 +1,6 @@
-<div class="document-heading">
-  {{ partial "system-ui/column-heading.html" (dict "title" .page.Title "id" (.page.Title | anchorize)) }}
+<header id="main" tabindex="-1" class="document-heading">
+  {{ partial "system-ui/column-heading.html" . }}
   {{- if .aside.collapsible -}}
     <button id="document-aside-toggle" class="item-control" type="button" aria-expanded="false" aria-controls="document-aside" aria-label="{{ i18n .aside.label }}" title="{{ i18n .aside.label }}"><span class="item-icon">{{ partial "system-ui/icon/render.html" (dict "name" "menu") }}</span></button>
   {{- end -}}
-</div>
+</header>

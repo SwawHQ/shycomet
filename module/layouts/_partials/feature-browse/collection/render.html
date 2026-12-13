@@ -11,16 +11,11 @@
 {{- $config := $column.config -}}
 {{- $rows := $column.rows -}}
 {{- $source := $column.source -}}
-{{- $items := slice -}}
+{{- partial "system-ui/list/header.html" (dict "main" true "header" (partial "./sort/header.html" (dict "page" $page "config" $config))) -}}
+{{- $fields := (slice "group") | append $config.sort_fields -}}
 {{- range $row := $rows -}}
-  {{- $item := partial "./row-item.html" (dict "row" $row "source" $source "sortFields" (slice "group" "name" "date" "count" "size" "price")) -}}
-  {{- $items = $items | append (merge $item (dict "fields" (partial "./item-fields.html" (dict "row" $row "view" $config.view)))) -}}
+  {{- $item := partial "./row-item.html" (dict "row" $row "source" $source "sortFields" $fields) -}}
+  {{- $cells := partial "./item-fields.html" (dict "row" $row "view" $config.view) -}}
+  {{- partial "system-ui/list/item.html" (merge $item (dict "fields" $cells)) -}}
 {{- end -}}
-{{- partial "system-ui/list/render.html" (dict
-  "main" true
-  "class" (printf "item-list--%s" $config.view)
-  "dataAttrs" (dict "sortable" "true" "sort-variant" $config.sort_variant "default-sort" $config.default_sort)
-  "header" (partial "feature-browse/collection/sort/header.html" (dict "page" $page "config" $config))
-  "items" $items
-) -}}
 {{- partial "./schema.html" $rows -}}

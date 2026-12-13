@@ -8,6 +8,8 @@ import { sortItemsRows } from './collection-items.js';
 import { normalizePathname } from './navigation-state.js';
 import { initAutoScrollbar } from './auto-scrollbar.js';
 import { readCollectionSortCopy, formatSortAction } from './collection-sort-copy.js';
+import { createBreadcrumbColumn } from './breadcrumb-column.js';
+import { setCurrentPage } from '../item.js';
 
 export function updateBreadcrumbColumnHeader(header, source, state, lineageLogicalPath) {
     const copy = readCollectionSortCopy();
@@ -40,9 +42,7 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
         const link = elements[row._originalIndex];
         link.href = buildBreadcrumbRowHref(row, payload, linkState);
         const current = selectedPathname && normalizePathname(new URL(row.href, window.location.origin).pathname) === selectedPathname;
-        link.classList.toggle('is-current', !!current);
-        if (current) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
+        setCurrentPage(link, current);
         ordered?.appendChild(link);
     }
     if (ordered) list.appendChild(ordered);
@@ -52,12 +52,12 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
     column.dataset.sortVariant = payload.sortVariant;
     column.dataset.defaultSort = payload.defaultSort;
     column.dataset.breadcrumbCollectionHref = payload.href;
-    column.tabIndex = 0;
-    column.setAttribute('role', 'group');
-    column.setAttribute('aria-label', source.getAttribute('aria-label'));
+    column.setAttribute('aria-label', `${column.dataset.breadcrumbColumn} · ${payload.label}`);
     initAutoScrollbar(column);
     column.classList.add('item-list', 'item-list--breadcrumb-column');
     column.replaceChildren(list);
+    column.removeAttribute('aria-hidden');
+    column.tabIndex = 0;
 }
 
 export function fillBreadcrumbColumn(column, model, error = '', lineageLogicalPath = '') {
@@ -72,6 +72,8 @@ export function fillBreadcrumbColumn(column, model, error = '', lineageLogicalPa
         message.setAttribute('role', 'status');
         message.textContent = error;
         column.replaceChildren(message);
+        column.setAttribute('aria-label', `${column.dataset.breadcrumbColumn} · ${model.key}`);
+        column.removeAttribute('aria-hidden');
         return;
     }
     const selectedPathname = normalizePathname(new URL(model.selected, window.location.origin).pathname);
@@ -79,33 +81,32 @@ export function fillBreadcrumbColumn(column, model, error = '', lineageLogicalPa
 }
 
 export function prepareBreadcrumbColumns(models) {
-    const nav = document.querySelector('[data-slot="breadcrumb"]');
-    if (!nav) return [];
+    const shell = document.querySelector('.page-shell');
+    const main = shell.querySelector(':scope > main');
     // Keep the reserved scroll containers attached. Replacing them resets the
     // horizontal canvas in WebKit even when the new columns have identical sizes.
-    const columns = Array.from(nav.children);
-    models.forEach((model, index) => {
-        let column = columns[index];
+    const columns = shell.querySelectorAll(':scope > [data-breadcrumb-column]');
+    const slots = models.map((model, index) => {
+        const column = columns[index];
         if (!column) {
-            column = document.createElement('div');
-            column.className = 'page-column breadcrumb-column';
-            column.dataset.breadcrumbColumn = 'true';
-            nav.appendChild(column);
+            const added = createBreadcrumbColumn(model.key, index);
+            shell.insertBefore(added, main);
+            return added;
         }
         if (column.dataset.breadcrumbColumnPath !== model.key) {
             column.classList.remove('item-list', 'item-list--breadcrumb-column');
             column.replaceChildren();
             column.removeAttribute('tabindex');
             column.removeAttribute('aria-label');
+            column.setAttribute('aria-hidden', 'true');
             column.removeAttribute('data-breadcrumb-failed');
             delete column.dataset.breadcrumbCollectionHref;
             delete column.dataset.sortVariant;
             delete column.dataset.defaultSort;
             column.dataset.breadcrumbColumnPath = model.key;
         }
+        return column;
     });
-    columns.slice(models.length).forEach(column => column.remove());
-    nav.setAttribute('aria-label', 'Breadcrumb');
-    nav.removeAttribute('aria-hidden');
-    return [...nav.children];
+    for (let index = models.length; index < columns.length; index++) columns[index].remove();
+    return slots;
 }

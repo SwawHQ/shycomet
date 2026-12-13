@@ -598,10 +598,11 @@ try {
                 ]),
                 notes: columnHTML('/notes/', 'Notes', '/zh/notes/', [{ href: '/zh/p/contract-beta/', text: 'Beta' }]),
             };
-            document.body.innerHTML = '<nav data-root-navigation data-default-root-href="/zh/notes/">'
+            document.body.innerHTML = '<div class="page-shell"><nav data-root-navigation data-default-root-href="/zh/notes/">'
                 + ['/zh/notes/', '/zh/discover/', '/zh/all/'].map(href => '<a data-root-href="' + href + '" href="' + href + '">Root</a>').join('')
-                + '</nav><nav data-slot="breadcrumb"><div class="page-column breadcrumb-column" data-breadcrumb-column="true"></div>'
-                + '<div class="page-column breadcrumb-column" data-breadcrumb-column="true"></div></nav>';
+                + '</nav><nav class="page-column breadcrumb-column" data-breadcrumb-column="1" aria-hidden="true"></nav>'
+                + '<nav class="page-column breadcrumb-column" data-breadcrumb-column="2" aria-hidden="true"></nav><main></main></div>';
+            document.documentElement.dataset.hasBreadcrumbColumns = 'true';
             document.documentElement.dataset.navigation = JSON.stringify(manifest);
             document.body.dataset.collectionSortCopy = JSON.stringify({
                 fields: { name: 'Name', date: 'Updated', count: 'Count' }, actions: { asc: 'Sort {field} ascending', desc: 'Sort {field} descending' },
@@ -640,7 +641,9 @@ try {
             check(loaded[1].payload.label === 'Windows' && !Object.hasOwn(loaded[1], 'source'), 'Column payload owns its fragment metadata.');
             check(loaded[1].payload.rows.length === 2 && columns[1].payload === null, 'New data must not mutate previous column snapshots.');
             await loadColumns(loaded);check(requests.length === 2, 'Successful fragments remain cached.');
-            const nav = document.querySelector('[data-slot=breadcrumb]'), reserved = [...nav.children];
+            const shell = document.querySelector('.page-shell');
+            const readColumns = () => [...shell.querySelectorAll(':scope > nav[data-breadcrumb-column]')];
+            const reserved = readColumns();
             const slots = render.prepareBreadcrumbColumns(loaded);
             const nativeAppend = Node.prototype.appendChild;
             let movedRows = 0;
@@ -651,25 +654,25 @@ try {
             try {
                 loaded.forEach((column, index) => render.fillBreadcrumbColumn(slots[index], column, manifest.error, '/discover/windows/'));
             } finally { Node.prototype.appendChild = nativeAppend; }
-            same([...nav.children[1].querySelectorAll('.item-title > bdi')].map(node => node.textContent), ['Beta', 'Alpha'],
+            same([...slots[1].querySelectorAll('.item-title > bdi')].map(node => node.textContent), ['Beta', 'Alpha'],
                 'Default ordering must retain the compiled fragment order.');
             check(movedRows === 0, 'Default rendering must not move already ordered row elements.');
-            check(fragment.readFieldValue(nav.children[0].querySelector('[data-breadcrumb-sort-toggle]').hash, 'sorts') === 'date-asc',
+            check(fragment.readFieldValue(slots[0].querySelector('[data-breadcrumb-sort-toggle]').hash, 'sorts') === 'date-asc',
                 'The first render must build header links for the full lineage.');
-            check(reserved.every((node, index) => node === nav.children[index]), 'Rendering must retain outer scrolling containers.');
-            const selected = nav.children[1].querySelector('[aria-current=page]');
+            check(reserved.every((node, index) => node === readColumns()[index]), 'Rendering must retain outer scrolling containers.');
+            const selected = slots[1].querySelector('[aria-current=page]');
             check(selected.title === 'Beta detailed article title' && selected.querySelector('.icon--text').textContent === 'β',
                 'Native fragment cloning must retain tooltip and text-icon markup.');
-            check(nav.children[0].querySelector('[aria-current=page]').title === 'Windows development', 'Ancestor selection retains its title.');
-            const oldLinks = [...nav.children[1].querySelectorAll('[data-list-entry]')];
+            check(slots[0].querySelector('[aria-current=page]').title === 'Windows development', 'Ancestor selection retains its title.');
+            const oldLinks = [...slots[1].querySelectorAll('[data-list-entry]')];
             oldLinks[0].focus();const focused = document.activeElement;
             setLocation('/zh/p/contract-beta/?keep=%2f+value#from=discover/windows&sorts=_,name-asc&anchor=chapter');
             sort.refreshBreadcrumbColumns('/discover/windows/');
             check(oldLinks.every(link => link.isConnected), 'Sorting must retain live nodes.');
             check(document.activeElement === focused, 'Sorting must retain focus when rows move.');
-            check(nav.children[1].querySelector('[data-list-entry]').title === 'Alpha', 'Sorting reorders cloned row elements.');
+            check(slots[1].querySelector('[data-list-entry]').title === 'Alpha', 'Sorting reorders cloned row elements.');
             check(selected.hash.includes('from=discover/windows'), 'Row links inherit source state.');
-            const parentLink = nav.children[0].querySelector('[aria-current=page]');
+            const parentLink = slots[0].querySelector('[aria-current=page]');
             check(parentLink.hash === '#sorts=_,name-asc', 'Parent links retain the child sort even when the parent column did not refresh.');
             parentLink.search = '?keep=%2f+value';
             parentLink.hash += '&anchor=chapter';
@@ -744,7 +747,7 @@ try {
             check(fragment.readFieldValue(location.hash, 'from') === '', 'A loaded terminal without the current article clears invalid from.');
             check(location.search === '?keep=%2f+value' && fragment.readFieldValue(location.hash, 'sorts') === 'date-asc'
                 && fragment.readAnchor(location.hash) === 'chapter', 'Invalid source cleanup must retain queries, sorting and anchors.');
-            same([...nav.children].map(node => node.dataset.breadcrumbColumnPath), ['/notes/'], 'Invalid membership restores the default columns.');
+            same(readColumns().map(node => node.dataset.breadcrumbColumnPath), ['/notes/'], 'Invalid membership restores the default columns.');
             check(!document.documentElement.hasAttribute('data-breadcrumb-pending'), 'Initialization clears pending state.');
             check(rootLink.getAttribute('href') === '/zh/discover/', 'Leaving a lineage restores its native root entry URL.');
             setLocation('/zh/p/contract-beta/#from=missing&anchor=chapter');startPending();await entry.initializeBreadcrumbNavigation();
@@ -753,7 +756,7 @@ try {
             const unavailable = structuredClone(manifest);unavailable.columns['/discover/'] = '1'.repeat(64);
             document.documentElement.dataset.navigation = JSON.stringify(unavailable);loadScript = async () => ({ ok: false });
             setLocation('/zh/p/contract-beta/#from=discover');startPending();await entry.initializeBreadcrumbNavigation();
-            check(fragment.readFieldValue(location.hash, 'from') === 'discover' && nav.firstElementChild.hasAttribute('data-breadcrumb-failed'),
+            check(fragment.readFieldValue(location.hash, 'from') === 'discover' && readColumns()[0].hasAttribute('data-breadcrumb-failed'),
                 'Network failure must preserve the requested path and error column.');
             const own = structuredClone(manifest);own.default = '/discover/';delete own.columns['/discover/windows/'];
             document.documentElement.dataset.navigation = JSON.stringify(own);document.documentElement.dataset.collectionPath = '/discover/windows/';
@@ -763,7 +766,7 @@ try {
             check(location.search === '?keep=%2f+value' && fragment.readFieldValue(location.hash, 'sorts') === 'date-asc,name-desc'
                 && fragment.readAnchor(location.hash) === 'chapter',
                 'Removing a redundant collection source must retain queries, sorting and anchors.');
-            same([...nav.children].map(node => node.dataset.breadcrumbColumnPath), ['/discover/'], 'Own collection uses only ancestor columns.');
+            same(readColumns().map(node => node.dataset.breadcrumbColumnPath), ['/discover/'], 'Own collection uses only ancestor columns.');
             delete own.columns['/discover/%E5%B7%A5%E5%85%B7/'];document.documentElement.dataset.navigation = JSON.stringify(own);
             document.documentElement.dataset.collectionPath = '/discover/%E5%B7%A5%E5%85%B7/';
             setLocation('/zh/discover/%E5%B7%A5%E5%85%B7/#from=discover/%E5%B7%A5%E5%85%B7');startPending();await entry.initializeBreadcrumbNavigation();
@@ -776,8 +779,8 @@ try {
                 return response(url.includes('2'.repeat(64)) ? fragments.windows : fragments.discover); };
             setLocation('/zh/p/contract-beta/#from=discover/windows');startPending();const older = entry.initializeBreadcrumbNavigation();
             setLocation('/zh/p/contract-beta/#from=notes');startPending();await entry.initializeBreadcrumbNavigation();
-            const currentNodes = [...nav.children], currentHTML = nav.innerHTML;releaseRace();await older;
-            check(nav.innerHTML === currentHTML && currentNodes.every((node, index) => node === nav.children[index]), 'An older request must not overwrite the current DOM.');
+            const currentNodes = readColumns(), currentHTML = shell.innerHTML;releaseRace();await older;
+            check(shell.innerHTML === currentHTML && currentNodes.every((node, index) => node === readColumns()[index]), 'An older request must not overwrite the current DOM.');
             check(fragment.readFieldValue(location.hash, 'from') === 'notes', 'An older request must not clear a newer source.');
 
             loadScript = async () => { invalidRequests++;throw new Error('Root navigation must not fetch'); };
@@ -786,7 +789,9 @@ try {
             setLocation('/zh/p/contract-beta/#from=unregistered');root.refreshRootSelection();
             check(document.querySelector('[data-root-navigation] [aria-current=page]').dataset.rootHref === '/zh/notes/', 'Invalid roots retain the default selection.');
             check(invalidRequests === 0, 'Root selection requires no resources.');
-            nav.remove();startPending();
+            delete document.documentElement.dataset.hasBreadcrumbColumns;
+            readColumns().forEach(column => column.remove());
+            startPending();
             await entry.initializeBreadcrumbNavigation();
             check(!document.documentElement.hasAttribute('data-breadcrumb-pending'), 'Pages without a breadcrumb host clear pending state.');
             return { malformedFragments: badFragments.length, requests: 2, nativeDOM: true };

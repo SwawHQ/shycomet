@@ -20,13 +20,13 @@ export async function toggleColumn(page,href) {
       marker:crypto.randomUUID(),running:true,minimumVisibleRows:Infinity,blankObserved:false};
     const sample=()=>{
       if(!probe.running)return;
-      const rail=node.closest('[data-slot=breadcrumb]'),railStyle=getComputedStyle(rail),style=getComputedStyle(node);
+      const style=getComputedStyle(node);
       const count=[...node.querySelectorAll('[data-list-entry]')].filter(link=>{
         const box=link.getBoundingClientRect(),style=getComputedStyle(link);
         return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)>0;
       }).length;
       probe.minimumVisibleRows=Math.min(probe.minimumVisibleRows,count);
-      if(!node.isConnected||!count||[style,railStyle].some(style=>style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0))probe.blankObserved=true;
+      if(!node.isConnected||!count||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)probe.blankObserved=true;
       requestAnimationFrame(sample);
     };
     sample();return probe.marker;
@@ -83,7 +83,7 @@ export async function check({page,baseUrl,options}) {
   assert.ok(initial.columns.length>0&&initial.columns.every(column=>column.rows.length===0),
     'Reserved breadcrumb columns must not inline list rows.');
   assert.ok(await page.evaluate(()=>{
-    const columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
+    const columns=[...document.querySelectorAll('[data-breadcrumb-column]')];
     return window.__shycParsedColumns.length===columns.length
       &&window.__shycParsedColumns.every((record,index)=>record.column===columns[index]&&record.column.isConnected);
   }),'Initial loading must retain reserved column nodes.');

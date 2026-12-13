@@ -29,7 +29,7 @@ export async function initializeBreadcrumbNavigation() {
         }));
     };
     try {
-        if (!document.querySelector('[data-slot="breadcrumb"]')) return;
+        if (html.dataset.hasBreadcrumbColumns !== 'true' || !document.querySelector('.page-shell')) return;
         const route = readActiveNavigationRoute();
         const requested = readCurrentFromPath();
         if (requested && !route.from) {

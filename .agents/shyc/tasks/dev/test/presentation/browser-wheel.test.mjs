@@ -143,7 +143,7 @@ for(const [name,suffix] of [['Chromium',''],['WebKit','.webkit']]) {
       await checkLayout({page,baseUrl,options:{page:'/ar'+article,widths:'390,1440'}});
       await checkCollection({page,baseUrl,options:{page:'/ar/d/',article:'/ar'+article,widths:'390,1440'}});
       await checkHeader({page,baseUrl,options:{page:'/ar'+article,widths:'390,1440',column:'/ar/d/'}});
-      const title=page.locator('[data-slot=breadcrumb] .item-title').first();
+      const title=page.locator('[data-breadcrumb-column] .item-title').first();
       await title.evaluate(node=>{node.firstElementChild.textContent='اسم طويل لاختبار عرض العنوان '.repeat(40);});
       assert.ok(await title.evaluate(node=>node.scrollWidth>node.clientWidth&&getComputedStyle(node).textOverflow==='ellipsis'
         &&getComputedStyle(node).overflowX==='hidden'),'Long isolated titles must retain ellipsis.');

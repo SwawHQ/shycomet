@@ -1,4 +1,4 @@
-{{- $content := trim (printf "%s" (partial "feature-document/body.html" .)) " \r\n\t" -}}
+{{- $content := trim (printf "%s" .Content) " \r\n\t" -}}
 {{- $config := partial "./config.html" (dict "page" .) -}}
 {{- $choice := eq $config.view "choice" -}}
 {{- if $choice -}}

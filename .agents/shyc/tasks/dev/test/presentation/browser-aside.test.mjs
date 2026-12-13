@@ -82,6 +82,13 @@ test(name+' rejects a visible first-frame aside and broken Escape handling',{tim
   const result=cli('aside/toggle'+suffix,['--page',route,'--widths','390'],escape);assert.equal(result.status,1);assert.match(result.stderr,/Escape must close/);
 });
 
+test(name+' rejects restoring focus to a scrolled-away title',{timeout:15000},()=>{
+  const heading=fixture('heading-focus-'+name);
+  script(heading,"document.addEventListener('keydown',event=>{if(event.key==='Escape'&&event.target.closest('#document-aside'))document.getElementById('main').focus({preventScroll:true});});");
+  const result=cli('aside/toggle'+suffix,['--page',route,'--widths','390'],heading);
+  assert.equal(result.status,1);assert.match(result.stderr,/Focus must return to the reading column/);
+});
+
 test(name+' rejects reordered chapters and disabled native fragment links',{timeout:20000},()=>{
   const order=fixture('order-'+name);script(order,"const rows=document.querySelectorAll('.document-toc');rows[2].after(rows[1]);");
   const wrong=cli('aside/chapters'+suffix,['--page',route,'--widths','390'],order);assert.equal(wrong.status,1);assert.match(wrong.stderr,/match published headings/);

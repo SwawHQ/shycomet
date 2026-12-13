@@ -41,7 +41,7 @@ export async function check({page,baseUrl,options}) {
   await waitForBrowse(page);
   const order = await page.evaluate(()=>{
     const nav=document.querySelector('nav.page-rail.item-list[data-root-navigation]');
-    const nextColumn=document.querySelector('[data-slot=breadcrumb]')||document.querySelector('#main');
+    const nextColumn=document.querySelector('[data-breadcrumb-column]')||document.querySelector('#main');
     const links=[...(nav?.querySelectorAll('a[href]')||[])];
     if (!links.length||!nextColumn) throw new Error('Page needs root links and a next column.');
     links.at(-1).focus();
@@ -49,7 +49,7 @@ export async function check({page,baseUrl,options}) {
   });
   assert.ok(order.before&&order.focused,'Root navigation must precede the next column and accept keyboard focus.');
   await page.keyboard.press('Tab');
-  assert.ok(await page.evaluate(()=>!!document.activeElement.closest('[data-slot=breadcrumb], .page-content')),
+  assert.ok(await page.evaluate(()=>!!document.activeElement.closest('[data-breadcrumb-column], .page-content')),
     'Tab after the final root link must proceed to the next visible column.');
   const columns=await checkColumnFocus(page);
   return {page:options.page,order,columns,viewport:{width:390,height:900}};

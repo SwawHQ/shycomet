@@ -1,9 +1,13 @@
+import { isPlainPrimaryClick } from '../item.js';
+
 if (location.hash.startsWith('#languages&')) {
     history.replaceState({...history.state, languageSource:location.hash.slice(11)}, '', location.pathname + location.search);
 }
 document.addEventListener('click', event => {
     const choice = event.target.closest?.('a[data-language-choice]');
-    if (!choice || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!choice || !isPlainPrimaryClick(event, choice)) return;
+    const picker = choice.closest('[data-language-settings]');
+    if (!picker) return;
     event.preventDefault();
     const source = new URLSearchParams(history.state?.languageSource);
     const path = source.get(choice.dataset.languageChoice);
@@ -15,7 +19,6 @@ document.addEventListener('click', event => {
         location.replace(target.href);
         return;
     } else if (source.has(document.documentElement.lang)) {
-        const picker = choice.closest('[data-language-settings]');
         const message = picker.dataset.languageMissing.replace(/\\n/g, '\n').replace(/\[?\{lang\}\]?/g, () => choice.querySelector('.item-title').textContent);
         if (!window.confirm(message)) return;
     }

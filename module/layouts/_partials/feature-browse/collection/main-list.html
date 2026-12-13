@@ -1,0 +1,11 @@
+{{- $config := .config -}}
+{{- if or (not $config.view) (eq $config.view "wall") -}}{{- return dict -}}{{- end -}}
+{{- $attrs := dict "sortable" "true" "sort-variant" $config.sort_variant "default-sort" $config.default_sort -}}
+{{- if eq $config.view "choice" -}}
+  {{- if eq $config.provider "languages" -}}
+    {{- $attrs = dict "list-view" "choice" "language-settings" "" "language-missing" .page.Params.labels.missing_translation -}}
+  {{- else -}}
+    {{- $attrs = dict "list-view" "choice" "appearance-home" .page.Site.Home.RelPermalink -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "class" (printf "item-list item-list--%s" $config.view) "dataAttrs" $attrs) -}}

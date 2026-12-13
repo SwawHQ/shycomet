@@ -1,3 +1,4 @@
+import { isPlainPrimaryClick } from '../item.js';
 import { applyFragmentField, readAnchor } from '../browse/navigation-state.contract.js';
 
 export function initDocumentAnchors() {
@@ -38,9 +39,7 @@ export function initDocumentAnchors() {
     for (const name of ['click', 'auxclick', 'contextmenu', 'focusin']) {
         document.addEventListener(name, event => {
             const link = event.target.closest?.('a[href]');
-            if (updateLink(link) && name === 'click' && event.button === 0
-                && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
-                && !link.hasAttribute('download') && (!link.target || link.target === '_self')) {
+            if (updateLink(link) && name === 'click' && isPlainPrimaryClick(event, link)) {
                 requestAnimationFrame(() => { if (!event.defaultPrevented) reveal(); });
             }
         }, true);

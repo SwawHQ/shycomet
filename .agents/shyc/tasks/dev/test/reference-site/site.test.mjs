@@ -402,10 +402,10 @@ test('Arabic pages use RTL and demonstrate mixed text without losing translation
 test('settings sections use choice controls without article collection capabilities',()=>{
   for(const prefix of prefixes)for(const name of ['language','appearance']) {
     const pathname='/'+prefix+name+'/',html=fs.readFileSync(path.join(output,prefix,name,'index.html'),'utf8');
-    const main=extractBlocks(html,'main')[0].inner,body=extractStartTags(html,'html')[0];
+    const main=extractBlocks(html,'main')[0].html,body=extractStartTags(html,'html')[0];
     assert.equal(extractCanonicalHref(html),origin+pathname);
     assert.equal(fs.existsSync(path.join(output,prefix,name,'index.xml')),false,'Settings publish HTML without RSS.');
-    assert.ok(extractStartTags(main,'div').some(tag=>extractTagAttribute(tag,'data-list-view')==='choice'));
+    assert.equal(extractTagAttribute(extractStartTags(main,'main')[0],'data-list-view'),'choice');
     assert.doesNotMatch(main,/\bdata-sortable\b/,'Choices keep their declared order.');
     assert.doesNotMatch(html,/\/js\/browse\/collection-sort\./,'Choices do not load article sorting.');
     assert.equal(extractTagAttribute(body,'data-collection-path'),'');
@@ -455,7 +455,7 @@ test('the translated ShyComet overview supplies products while article lists als
       ['products/themes','products',[href]],['products-all','products',[href]]
     ]) {
       const html=fs.readFileSync(path.join(output,prefix,directory,'index.html'),'utf8');
-      const main=extractBlocks(html,'main')[0].inner;
+      const main=extractBlocks(html,'main')[0].html;
       const entries=extractStartTags(main,'a').filter(tag=>/\bdata-list-entry(?:\s|=|>)/.test(tag));
       assert.deepEqual(entries.map(tag=>extractTagAttribute(tag,'href').split('#')[0]).sort(),expected.sort(),directory+' keeps its own membership.');
       assert.match(main,new RegExp('data-sort-variant=["\']?'+variant+'\\b'));
@@ -533,7 +533,7 @@ test('Powered by contains translated diagnostics and same-language test links',(
       assert.ok(fs.existsSync(path.join(output,new URL(href,origin).pathname,'index.html')));
     }
     const collectionPath=new URL(extractTagAttribute(links[0],'href'),origin).pathname;
-    assert.match(extractBlocks(fs.readFileSync(path.join(output,collectionPath,'index.html'),'utf8'),'main')[0].inner,/(?:data-sortable=(?:"true"|true)|data-wall-width=)/);
+    assert.match(extractBlocks(fs.readFileSync(path.join(output,collectionPath,'index.html'),'utf8'),'main')[0].html,/(?:data-sortable=(?:"true"|true)|data-wall-width=)/);
     const panel=extractBlocks(main,'span',tag=>tag.includes('data-site-status-panel'))[0];
     assert.equal(panel.html.includes('data-pwa-controlled'),false,'Page control state belongs to diagnostics');
     assert.ok(disclosure[0].index>=panel.index+panel.html.length,'Diagnostics follow the update controls');

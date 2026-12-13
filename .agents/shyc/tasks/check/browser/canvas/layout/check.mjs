@@ -106,23 +106,25 @@ export async function check({page,baseUrl,options}) {
       };
       const nav=document.querySelector('[data-root-navigation]'),main=document.querySelector('main.page-content'),prose=document.querySelector('.prose'),footer=document.querySelector('.slot-footer');
       const start=main.querySelector(':scope > #main[tabindex="-1"]');
-      const collection=main.classList.contains('slot-main--collection'),list=collection?main.querySelector(':scope > .item-list'):null;
+      const collection=main.classList.contains('slot-main--collection'),list=collection?main.querySelector(':scope > [data-list-header]'):null;
       const inlineSpace=(node,properties)=>properties.reduce((sum,key)=>sum+Number.parseFloat(getComputedStyle(node)[key]),0);
-      const columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
+      const columns=[...document.querySelectorAll('[data-breadcrumb-column]')];
       const probe=document.createElement('div');
       probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;block-size:0;padding:0;border:0';
       document.querySelector('.page').append(probe);
       const measure=value=>{probe.style.inlineSize=value;return probe.getBoundingClientRect().width;};
       const declared={column:measure('var(--navigation-column-inline)'),gap:measure('var(--page-shell-gap-inline)'),main:measure('var(--main-column-inline)')};
-      if(list){list.append(probe);declared.list=measure('var(--list-inline-size)');}
+      if(list) {
+        declared.list=declared.column;
+        if(list.children.length>1) {
+          main.append(probe);
+          declared.list+=measure('var(--item-date-inline)')+measure('var(--item-count-inline)')+2*measure('var(--item-field-gap)');
+        }
+      }
       probe.remove();
       const tracks=[nav,...columns,main].filter(Boolean).map(rect),canvas=document.querySelector('.page-shell');
       const scrollColumns=[...document.querySelectorAll('.page-column,.page-rail,.breadcrumb-column,.page-content,.document-aside')];
-      const unifiedCanvas=document.querySelectorAll('.page-shell').length===1&&scrollColumns.every(column=>{
-        const parent=column.parentElement;
-        return parent===canvas||(column.matches('.breadcrumb-column')&&parent.matches('[data-slot=breadcrumb]')
-          &&parent.parentElement===canvas&&getComputedStyle(parent).display==='contents');
-      });
+      const unifiedCanvas=document.querySelectorAll('.page-shell').length===1&&scrollColumns.every(column=>column.parentElement===canvas);
       const ancestors=new Set();
       for(const column of scrollColumns) {
         for(let node=column;node&&node!==document.scrollingElement;node=node.parentElement)ancestors.add(node);

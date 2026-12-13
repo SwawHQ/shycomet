@@ -1,1 +1,3 @@
-<input class="search-input" data-search-input{{ if not .fields }} data-list-item{{ end }} type="search" aria-label="{{ .title }}" placeholder="{{ .title }}…" autocomplete="off">
+<input class="search-input{{ with .controlClass }} {{ . }}{{ end }}" data-search-input{{ if not .fields }} data-list-item{{ end }}
+  type="search" aria-label="{{ .title }}" placeholder="{{ .title }}…" autocomplete="off"
+  {{- range $name, $value := .dataAttrs }} {{ printf "data-%s" $name | safeHTMLAttr }}="{{ $value }}"{{ end }}>

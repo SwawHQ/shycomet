@@ -12,9 +12,9 @@ function setExpanded(expanded) {
 setExpanded(readStorage(PREFERENCE_KEY) === 'true');
 
 function closeAside() {
-    // Move focus out of content about to be hidden, without requesting a scroll.
+    // The #main heading can be above the viewport. Keep the reading column focused.
     if (aside.contains(document.activeElement)) {
-        document.getElementById('main').focus({ preventScroll: true });
+        document.querySelector('main.page-content').focus({ preventScroll: true });
     }
     // A shorter canvas may natively clamp its scroll position; do not compensate.
     setExpanded(false);

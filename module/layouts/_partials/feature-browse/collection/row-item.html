@@ -10,4 +10,4 @@
     {{- $attrs = merge $attrs (dict (printf "sort-%s" $key) (index $row (printf "sort_%s" $key))) -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "href" $href "text" $row.text "title" $row.title "icon" $row.icon "rowDataAttrs" $attrs) -}}
+{{- return (dict "controlClass" "item-control--navigation" "href" $href "text" $row.text "title" $row.title "icon" $row.icon "rowDataAttrs" $attrs) -}}

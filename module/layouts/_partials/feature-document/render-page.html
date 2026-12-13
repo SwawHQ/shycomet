@@ -2,11 +2,18 @@
 {{- with .page -}}
 {{- partial "./validate-heading.html" . -}}
 {{- $aside := partialCached "./aside-model.html" . .RelPermalink -}}
-<article id="main" tabindex="-1" class="article prose">
-  {{ partial "./heading.html" (dict "page" . "aside" $aside) }}
-  {{- partial "./body.html" . -}}
-  {{ $appendix }}
-</article>
+{{- $titleID := .Title | anchorize -}}
+{{- $ids := .Fragments.Identifiers -}}
+{{- /* 保留正文的章节链接，重名时只为文章标题另选 ID。 */ -}}
+{{- if or (not $titleID) (eq $titleID "main") ($ids.Contains $titleID) -}}
+  {{- $titleID = "article-title" -}}
+  {{- range $i, $_ := $ids -}}
+    {{- if not ($ids.Contains $titleID) -}}{{- break -}}{{- end -}}
+    {{- $titleID = printf "article-title-%d" (add $i 2) -}}
+  {{- end -}}
+{{- end -}}
+{{ partial "./heading.html" (dict "title" .Title "id" $titleID "aside" $aside) }}
+{{ partial "./body.html" (dict "content" .Content "titleID" $titleID "appendix" $appendix) }}
 {{- if and .IsPage (index (partial "system-ui/page-slots.html" (dict "ctx" .)) "meta") -}}
   {{- partial "./schema.html" . -}}
 {{- end -}}

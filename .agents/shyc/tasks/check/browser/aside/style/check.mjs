@@ -12,7 +12,7 @@ export async function check({page,baseUrl,options}) {
     await page.setViewportSize({width,height:900});await openArticle(page,baseUrl+options.page);
     const toggle=page.locator('#document-aside-toggle'),close=page.locator('#document-aside-close');
     const spacing=await toggle.evaluate(node=>{
-      const row=document.querySelector('[data-root-navigation] .item-control'),title=document.querySelector('.prose h1');
+      const row=document.querySelector('[data-root-navigation] .item-control'),title=document.querySelector('.document-heading > h1');
       const button=node.getBoundingClientRect(),heading=title.getBoundingClientRect(),container=node.parentElement.getBoundingClientRect();
       const rtl=getComputedStyle(node).direction==='rtl';
       return {height:button.height,width:button.width,rowHeight:row.getBoundingClientRect().height,
@@ -23,12 +23,12 @@ export async function check({page,baseUrl,options}) {
     assert.ok(Math.abs(spacing.topGap)<0.1&&Math.abs(spacing.endGap)<0.1&&spacing.titleGap>=7,
       'The toggle must share the title row and align at its inline end without overlap.');
     assert.ok(spacing.width>=24&&spacing.height>=24,'The icon control must retain a usable target size.');
-    assert.equal(await page.locator('.prose h1').evaluate(node=>getComputedStyle(node).marginBottom),'0px',
+    assert.equal(await page.locator('.document-heading > h1').evaluate(node=>getComputedStyle(node).marginBottom),'0px',
       'The title must not retain the old separate tool-row spacing.');
     const label=await page.locator('#document-aside').getAttribute('aria-label');
     assert.ok(label);assert.equal(await toggle.getAttribute('aria-label'),label);assert.equal(await toggle.getAttribute('title'),label);
     assert.equal(await toggle.locator('.item-icon .icon use').getAttribute('href'),'#icon-menu');
-    const title=page.locator('.prose h1'),text=await title.textContent();
+    const title=page.locator('.document-heading > h1'),text=await title.textContent();
     try {
       await title.evaluate(node=>{node.textContent+=' Long title 测试'.repeat(20);});
       assert.ok(await toggle.evaluate(node=>{

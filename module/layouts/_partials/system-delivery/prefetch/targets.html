@@ -9,7 +9,7 @@
 {{- end -}}
 {{- $base := "html[data-prefetch-ready]:not([data-breadcrumb-pending]) a[href]:not([download]):not([data-sort-control]):not([aria-hidden=\"true\"] a):is(:not([target]),[target=\"\"],[target=\"_self\" i])" -}}
 {{- $root := "[data-root-navigation] a" -}}
-{{- $breadcrumbColumns := "[data-slot=\"breadcrumb\"]:not([aria-hidden=\"true\"]) > .breadcrumb-column" -}}
+{{- $breadcrumbColumns := ".breadcrumb-column:not([aria-hidden=\"true\"])" -}}
 {{- $collection := "html:has(.slot-main--collection)" -}}
 {{- $document := "html:not(:has(.slot-main--collection))" -}}
 {{- $targets := slice -}}
@@ -35,19 +35,19 @@
     {{- else if eq $scope "tail" -}}
       {{- $positions = slice
         (printf "%s [data-slot=\"main\"] a" $collection)
-        (printf "%s %s:nth-last-child(1) a" $document $breadcrumbColumns)
+        (printf "%s :nth-last-child(1 of %s) a" $document $breadcrumbColumns)
         (printf "%s:not(:has(%s)) %s" $document $breadcrumbColumns $root)
       -}}
     {{- else if strings.HasPrefix $scope "root+" -}}
       {{- $distance := int (strings.TrimPrefix "root+" $scope) -}}
-      {{- $positions = $positions | append (printf "%s:nth-child(%d) a" $breadcrumbColumns $distance) -}}
+      {{- $positions = $positions | append (printf ":nth-child(%d of %s) a" $distance $breadcrumbColumns) -}}
       {{- $count := partial "./breadcrumb-count.html" (dict "selector" $breadcrumbColumns "count" (sub $distance 1)) -}}
       {{- $positions = $positions | append (printf "%s%s [data-slot=\"main\"] a" $collection $count) -}}
     {{- else if strings.HasPrefix $scope "tail-" -}}
       {{- $distance := int (strings.TrimPrefix "tail-" $scope) -}}
       {{- $positions = slice
-        (printf "%s %s:nth-last-child(%d) a" $collection $breadcrumbColumns $distance)
-        (printf "%s %s:nth-last-child(%d) a" $document $breadcrumbColumns (add $distance 1))
+        (printf "%s :nth-last-child(%d of %s) a" $collection $distance $breadcrumbColumns)
+        (printf "%s :nth-last-child(%d of %s) a" $document (add $distance 1) $breadcrumbColumns)
       -}}
       {{- range slice (dict "page" $collection "count" (sub $distance 1)) (dict "page" $document "count" $distance) -}}
         {{- $count := partial "./breadcrumb-count.html" (dict "selector" $breadcrumbColumns "count" .count) -}}

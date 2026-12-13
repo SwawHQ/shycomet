@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 
 export async function checkPrefetchSelectors(page) {
-  const state=await page.locator('[data-slot=breadcrumb]').evaluate(node=>{
-    const entries=[...node.querySelectorAll('[data-list-entry][href]')],anchors=[...node.querySelectorAll('a[href]')];
+  const state=await page.evaluate(()=>{
+    const entries=document.querySelectorAll('[data-breadcrumb-column] [data-list-entry][href]');
+    const anchors=[...document.querySelectorAll('[data-breadcrumb-column] a[href]')];
     const payload=document.getElementById('site-prefetch-rules'),rules=payload?JSON.parse(payload.textContent):null;
     const current=new URL(location.href);current.hash='';
     const invalid=anchors.filter(link=>{

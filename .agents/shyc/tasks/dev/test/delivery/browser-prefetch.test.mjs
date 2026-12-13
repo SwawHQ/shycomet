@@ -540,10 +540,10 @@ test('two-ended scopes resolve columns and prerender independently',{timeout:300
     await visit(page,baseUrl,'off');
     const inspect=async(collection,breadcrumbCount)=>page.evaluate(({collection,breadcrumbCount})=>{
       const anchor=(name,folder=true)=>'<a data-list-entry data-probe="'+name+'" href="/probe-'+name+'/"><span class="item-icon"><svg class="icon icon-'+(folder?'folder':'file')+'"></svg></span>'+name+'</a>';
-      document.querySelectorAll('[data-root-navigation],[data-slot="breadcrumb"],[data-slot="main"],[data-column-probe]').forEach(node=>node.remove());
-      const panel=document.createElement('div');panel.dataset.columnProbe='';
+      document.querySelectorAll('[data-root-navigation],[data-breadcrumb-column],[data-slot="main"],[data-column-probe]').forEach(node=>node.remove());
+      const panel=document.createElement('div');panel.dataset.columnProbe='';panel.className='page-shell';
       panel.innerHTML='<nav data-root-navigation>'+anchor('root')+'</nav>'+
-        '<nav data-slot="breadcrumb">'+Array.from({length:breadcrumbCount},(_,i)=>'<div class="breadcrumb-column">'+anchor('path-'+i)+'</div>').join('')+'</nav>'+
+        Array.from({length:breadcrumbCount},(_,i)=>'<nav class="page-column breadcrumb-column" data-breadcrumb-column="'+(i+1)+'">'+anchor('path-'+i)+'</nav>').join('')+
         '<main data-slot="main" class="'+(collection?'slot-main--collection':'')+'">'+anchor('main')+anchor('file',false)+'</main>'+
         '<aside>'+anchor('aside')+'</aside>';
       document.body.appendChild(panel);

@@ -1,10 +1,5 @@
+import { isPlainPrimaryClick } from '../item.js';
 import { saveCanvasPosition } from './canvas-position.js';
-
-export function isPlainPrimaryClick(event, link) {
-    return !event.defaultPrevented && event.button === 0
-        && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-        && !link.hasAttribute('download') && (!link.target || link.target === '_self');
-}
 
 export function initSelectedEntry(container, selector, parentHref) {
     container?.addEventListener('click', event => {
@@ -13,7 +8,7 @@ export function initSelectedEntry(container, selector, parentHref) {
         const href = parentHref(entry);
         if (!href) return;
         event.preventDefault();
-        const column = entry.closest('[data-breadcrumb-column], [data-root-navigation]');
+        const column = entry.closest('.page-column');
         let clipped = false;
         if (event.detail > 0 && column) {
             const rect = column.getBoundingClientRect();

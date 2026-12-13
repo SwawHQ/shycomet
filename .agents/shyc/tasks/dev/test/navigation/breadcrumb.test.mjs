@@ -108,7 +108,7 @@ test('Unicode default and explicit sources compare decoded and encoded paths equ
 });
 
 test('sort rejects initial node replacement and click-time loss of focus or query data',{timeout:45000},()=>{
-  const replaced=fixture('replaced');settledScript(replaced,article,`const column=document.querySelector('[data-slot=breadcrumb] .breadcrumb-column:last-child');column.replaceWith(column.cloneNode(true));`);
+  const replaced=fixture('replaced');settledScript(replaced,article,`const column=[...document.querySelectorAll('[data-breadcrumb-column]')].at(-1);column.replaceWith(column.cloneNode(true));`);
   const initial=cli('sort',['--page',article,'--column',collection],replaced);assert.equal(initial.status,1);assert.match(initial.stderr,/retain reserved column nodes/);
   for(const [name,change,message] of [
     ['focus','document.activeElement.blur()','retain toggle focus'],
@@ -124,9 +124,9 @@ test('sort rejects initial node replacement and click-time loss of focus or quer
 
 test('sort rejects legacy prefetch markers after source hydration and direction changes',{timeout:20000},()=>{
   for(const [name,code] of [
-    ['hydrated-slot',`document.addEventListener('DOMContentLoaded',()=>{const ready=()=>{if(document.documentElement.hasAttribute('data-breadcrumb-pending'))requestAnimationFrame(ready);else document.querySelector('[data-slot=breadcrumb] [data-list-entry]').dataset.prefetchSlot='nav';};requestAnimationFrame(ready);});`],
-    ['sort-slot',`document.addEventListener('click',event=>{if(event.target.closest('[data-breadcrumb-sort-toggle]'))document.querySelector('[data-slot=breadcrumb] [data-list-entry]').dataset.prefetchSlot='crumb';});`],
-    ['header-slot',`document.addEventListener('DOMContentLoaded',()=>{const ready=()=>{if(document.documentElement.hasAttribute('data-breadcrumb-pending'))requestAnimationFrame(ready);else document.querySelector('[data-slot=breadcrumb] a:not([data-list-entry])').dataset.prefetchSlot='nav';};requestAnimationFrame(ready);});`]
+    ['hydrated-slot',`document.addEventListener('DOMContentLoaded',()=>{const ready=()=>{if(document.documentElement.hasAttribute('data-breadcrumb-pending'))requestAnimationFrame(ready);else document.querySelector('[data-breadcrumb-column] [data-list-entry]').dataset.prefetchSlot='nav';};requestAnimationFrame(ready);});`],
+    ['sort-slot',`document.addEventListener('click',event=>{if(event.target.closest('[data-breadcrumb-sort-toggle]'))document.querySelector('[data-breadcrumb-column] [data-list-entry]').dataset.prefetchSlot='crumb';});`],
+    ['header-slot',`document.addEventListener('DOMContentLoaded',()=>{const ready=()=>{if(document.documentElement.hasAttribute('data-breadcrumb-pending'))requestAnimationFrame(ready);else document.querySelector('[data-breadcrumb-column] a:not([data-list-entry])').dataset.prefetchSlot='nav';};requestAnimationFrame(ready);});`]
   ]) {
     const broken=fixture(name);script(broken,article,code);
     const result=cli('sort',['--page',article+'#from=all','--column','/all/'],broken);
@@ -144,7 +144,7 @@ test('isolation rejects changed siblings, redundant collection sources and stale
 });
 
 test('source rejects wrong native and runtime lineage, missing links and malformed pages',{timeout:45000},()=>{
-  const runtime=fixture('runtime-source');settledScript(runtime,'discover/tooling/devtools',`document.querySelectorAll('[data-slot=breadcrumb] [data-list-entry]').forEach(link=>{const url=new URL(link.href);if(url.pathname===${JSON.stringify(article)}){const fields=new URLSearchParams(url.hash.slice(1));fields.set('from','wrong');url.hash=fields.toString();link.href=url.href;}});`);
+  const runtime=fixture('runtime-source');settledScript(runtime,'discover/tooling/devtools',`document.querySelectorAll('[data-breadcrumb-column] [data-list-entry]').forEach(link=>{const url=new URL(link.href);if(url.pathname===${JSON.stringify(article)}){const fields=new URLSearchParams(url.hash.slice(1));fields.set('from','wrong');url.hash=fields.toString();link.href=url.href;}});`);
   const args=['--page','/discover/tooling/devtools/','--column','/discover/tooling/','--article',article];
   const result=cli('source',args,runtime);assert.equal(result.status,1);assert.match(result.stderr,/declared column source/);
   const raw=fixture('static-source'),file=path.join(raw,'discover/tooling/index.html');
@@ -154,7 +154,7 @@ test('source rejects wrong native and runtime lineage, missing links and malform
   const omitted=fixture('omitted-source'),omittedFile=path.join(omitted,'discover/tooling/index.html');
   fs.writeFileSync(omittedFile,fs.readFileSync(omittedFile,'utf8').replaceAll(article+'#from=discover/tooling',article));
   const omittedResult=cli('source',args,omitted);assert.equal(omittedResult.status,1);assert.match(omittedResult.stderr,/declared column source/);
-  const omittedRuntime=fixture('omitted-runtime-source');settledScript(omittedRuntime,'discover/tooling/devtools',`document.querySelectorAll('[data-slot=breadcrumb] [data-list-entry]').forEach(link=>{const url=new URL(link.href);if(url.pathname===${JSON.stringify(article)}){const fields=new URLSearchParams(url.hash.slice(1));fields.delete('from');url.hash=fields.toString();link.href=url.href;}});`);
+  const omittedRuntime=fixture('omitted-runtime-source');settledScript(omittedRuntime,'discover/tooling/devtools',`document.querySelectorAll('[data-breadcrumb-column] [data-list-entry]').forEach(link=>{const url=new URL(link.href);if(url.pathname===${JSON.stringify(article)}){const fields=new URLSearchParams(url.hash.slice(1));fields.delete('from');url.hash=fields.toString();link.href=url.href;}});`);
   const omittedRuntimeResult=cli('source',args,omittedRuntime);assert.equal(omittedRuntimeResult.status,1);assert.match(omittedRuntimeResult.stderr,/preserve the static article source/);
   const missing=cli('source',[...args.slice(0,-1),'/missing/']);assert.equal(missing.status,1);assert.match(missing.stderr,/requested article exactly once/);
   const noColumns=cli('isolation',['--page','/about/']);assert.equal(noColumns.status,1);assert.match(noColumns.stderr,/Choose two sortable/);

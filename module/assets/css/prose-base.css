@@ -35,7 +35,8 @@
 }
 
 
-.prose :is(h1, h2, h3, h4, h5, h6) {
+.prose :is(h1, h2, h3, h4, h5, h6),
+.document-heading > h1 {
     scroll-margin-block-start: 12px;
     display: block;
     text-align: start;
@@ -54,24 +55,31 @@
     border-bottom: var(--prose-heading-border);
 }
 
-.prose h1.column-heading {
+.prose h1.column-heading,
+.document-heading > h1 {
     color: var(--fg);
     font-weight: 600;
 }
 
-.prose .document-heading {
+.document-heading {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    margin-block-end: calc(8rem / 15);
+    overflow-wrap: break-word;
     border-bottom: var(--prose-heading-border);
 }
 
-.prose .document-heading > h1 {
+.document-heading > h1 {
     flex: 1;
     min-inline-size: 0;
     margin: 0;
-    border-bottom: 0;
+}
+
+/* 在正文内折叠首块上边距，保留标题下方至少 8/15 rem 的间隔。 */
+.document-heading + .article::before {
+    content: "";
+    display: block;
+    margin-block-end: calc(8rem / 15);
 }
 
 .prose h2 {
@@ -135,7 +143,7 @@
 }
 
 .prose.preferences-body {
-    margin-block-start: 1.5rem;
+    margin-block-start: calc(1.5rem - var(--item-row-gap, 0px));
 }
 
 .prose.collection-body {
@@ -144,7 +152,7 @@
     --prose-h3-before: 1.1rem;
     --prose-h3-after: 0.4rem;
     box-sizing: border-box;
-    margin-block-start: 1.2rem;
+    margin-block-start: calc(1.2rem - var(--item-row-gap, 0px));
     padding-inline: 0.3em;
 }
 

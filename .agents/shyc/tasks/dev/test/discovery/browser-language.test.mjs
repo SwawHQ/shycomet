@@ -110,6 +110,26 @@ test('the first language click resolves the source even when the controller load
   }finally{await browser?.close();await server.stop();}
 });
 
+test('a second language entry carries the source and a detached choice keeps its native link',async()=>{
+  const server=await createStaticSiteServer(output),type=loadChromium();let browser;
+  try {
+    await server.start();browser=await type.launch({executablePath:type.executablePath()});
+    const page=await browser.newPage({serviceWorkers:'block'}),base=server.getBaseUrl(),errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(base+untranslated);
+    await page.evaluate(()=>document.querySelector('main').append(document.querySelector('a[data-language-entry]').cloneNode(true)));
+    await page.locator('main [data-language-entry]').click();
+    await page.waitForURL(base+'/language/');
+    const source=new URLSearchParams(await page.evaluate(()=>history.state?.languageSource));
+    assert.equal(source.get('en')+source.get('_query')+source.get('_hash'),untranslated);
+    const choice=page.locator('[data-language-choice="zh"]');
+    await choice.evaluate(link=>document.querySelector('[data-root-navigation]').append(link));
+    await choice.click();
+    await page.waitForURL(base+'/zh/');
+    assert.deepEqual(errors,[]);
+  }finally{await browser?.close();await server.stop();}
+});
+
 test('foreign fragment targets cannot redirect language choices outside the site',async()=>{
   const server=await createStaticSiteServer(output),type=loadChromium();let browser;
   try {

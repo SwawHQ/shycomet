@@ -4,7 +4,7 @@ import {checkDates} from './dates.mjs';
 export async function check({page,baseUrl,options}) {
   const response = await page.goto(baseUrl+options.page,{waitUntil:'load'});
   assert.ok(response?.ok(),'Collection must return a successful response.');
-  const grid = page.locator('.slot-main [data-sortable]');
+  const grid = page.locator('[data-slot="main"][data-sortable]');
   assert.equal(await grid.count(),1,'The page must have one sortable collection.');
   const control = grid.locator('[data-sort-field="name"]');
   assert.equal(await control.count(),1,'The collection must expose a name sort control.');

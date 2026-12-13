@@ -15,6 +15,7 @@
   {{- $attrs := dict "root-href" $href -}}
   {{- if eq .Layout "page-collection-language" -}}{{- $attrs = merge $attrs (dict "language-entry" "") -}}{{- end -}}
   {{- $items = $items | append (dict
+    "controlClass" "item-control--navigation"
     "href" $href "text" (.LinkTitle | default .Title)
     "icon" (partial "system-ui/list/item-icon.html" (dict "page" . "defaults" $iconDefaults "kind" "folder"))
     "dataAttrs" $attrs

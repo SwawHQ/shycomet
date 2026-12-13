@@ -95,12 +95,12 @@
             {{- end -}}
             {{- end -}}
             {{- if $navigation.has_breadcrumb_columns -}}
-            <nav class="slot breadcrumb-navigation" data-slot="breadcrumb" aria-label="Breadcrumb" aria-hidden="true"></nav>
             {{- /* Reserve source-dependent columns before parsing main to avoid a first-paint shift. */ -}}
             <script>{{ $navigationStartupInline | safeJS }}</script>
             {{- end -}}
             {{- if not $navigationOnly -}}
-            <main class="page-column page-content slot-main{{ if $navigation.sortable }} slot-main--collection{{ end }}" data-slot="main" tabindex="0" aria-label="{{ .Title }}">
+            <main class="page-column page-content slot-main{{ if $navigation.sortable }} slot-main--collection{{ end }}{{ with $navigation.main_list }} {{ .class }}{{ end }}" data-slot="main" tabindex="0" aria-label="{{ .Title }}"
+                {{- range $key, $value := $navigation.main_list.dataAttrs }} {{ printf "data-%s" $key | safeHTMLAttr }}="{{ $value }}"{{ end }}>
                 {{- /* 原生 #main 跳转需要列内锚点。单根布局可直接用内容节点承接。 */ -}}
                 {{- block "main-root" . -}}
                 <div id="main" tabindex="-1">

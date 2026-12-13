@@ -8,7 +8,7 @@ export function checkReservedColumns(first,final) {
   assert.equal(first.parsed.columns,final.columns.length,'Parsed markup must reserve the final source column count.');
   assert.equal(first.columns.length,final.columns.length,'Startup must retain the reserved source column count.');
   assert.ok(first.breadcrumbContent.every(column=>column.rows.length===0),'Reserved breadcrumb columns must not inline list rows.');
-  assert.ok(final.reservedColumnsRetained,'Startup must reuse its reserved navigation and column nodes.');
+  assert.ok(final.reservedColumnsRetained,'Startup must reuse its reserved navigation columns.');
   assert.ok(final.breadcrumbContent.every(column=>column.rows.length>0),'Loaded breadcrumb columns must contain navigation rows.');
   assert.ok(final.breadcrumbAccessible,'Settled source navigation must be visible to accessibility tools.');
 }
@@ -21,6 +21,17 @@ export function checkInitialLayout(first,final,expectedX) {
     'Startup must preserve the expected canvas position.');
   assert.ok(Math.abs(first.mainDocumentX-final.mainDocumentX)<=1,'Main must not move while controllers load.');
   assert.ok(Math.abs(first.main.width-final.main.width)<=1,'Main width must remain stable while controllers load.');
+  // The skip target and the article body are separate flex items.
+  assert.ok(final.start,'Main must contain a skip target after controllers load.');
+  if(first.start) {
+    assert.ok(Math.abs(first.start.x-final.start.x)<=1,'Main must not move its skip target while controllers load.');
+    assert.ok(Math.abs(first.start.width-final.start.width)<=1,'Skip target width must remain stable while controllers load.');
+  }
+  if(first.article||final.article) {
+    assert.ok(first.article&&final.article,'Article body must be present before and after controllers load.');
+    assert.ok(Math.abs(first.article.width-final.article.width)<=1,'Article width must remain stable while controllers load.');
+    assert.ok(Math.abs(first.article.x-final.article.x)<=1,'Article must not move while controllers load.');
+  }
   assert.ok(first.columns.every((column,index)=>Math.abs(column.x-final.columns[index].x)<=1&&Math.abs(column.width-final.columns[index].width)<=1),
     'Source columns must retain their initial geometry.');
   assert.equal(final.canvasOffsetY,0,'Startup must not move the document vertically.');

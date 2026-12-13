@@ -195,7 +195,7 @@ test('layout rejects field drift, subgrid and content-sized tracks',{timeout:200
     ['long-heading','.slot-main [data-list-header] [data-item-field="date"] a::after{content:"Long metadata heading"}',/Metadata headers and sort indicators must fit/],
     ['field-width','[data-list-item] > [data-item-field="date"]{width:1px!important}',/field must match its header width/],
     ['subgrid','[data-list-item]{grid-template-columns:subgrid!important}',/independent Grid/],
-    ['content-track','.item-list--all{--list-field-tracks:var(--navigation-column-inline) max-content 6ch!important}',/determined widths/]
+    ['content-track','.item-list--all > .list-item{grid-template-columns:var(--navigation-column-inline) max-content 6ch!important}',/determined widths/]
   ]) {
     const broken=fixture(name);css(broken,'all',rule);
     const result=cli('layout',['--page','/all/','--widths','390'],broken);assert.equal(result.status,1);assert.match(result.stderr,message);
@@ -225,22 +225,65 @@ test('checks reject unsuitable pages and mismatched source collections',{timeout
 });
 
 
-test('navigation and chapter controls keep their text layout when exchanged between columns',async()=>{
+test('multi-field headers and rows keep their tracks outside a collection',async()=>{
+  const server=await createStaticSiteServer(output);await server.start();
+  try {
+    for(const type of [loadChromium(),loadWebkit()]) {
+      const browser=await type.launch({executablePath:type.executablePath()});
+      try {
+        const page=await browser.newPage({serviceWorkers:'block'});
+        for(const route of ['/d/','/all/','/ar/products-all/']) {
+          await page.goto(server.getBaseUrl()+route);
+          const {original,wide,narrow,available}=await page.evaluate(()=>{
+            const rows=['[data-list-header]','[data-list-item][data-kind]'].map(s=>document.querySelector('main > '+s));
+            const read=()=>rows.map(row=>({
+              height:row.getBoundingClientRect().height,
+              width:row.getBoundingClientRect().width,
+              widths:[...row.children].map(cell=>cell.getBoundingClientRect().width)
+            }));
+            const original=read(),host=document.createElement('div');
+            host.className='page-column';host.style.inlineSize='30rem';
+            document.querySelector('.page-shell').append(host);host.append(...rows);
+            const wide=read();
+            host.style.inlineSize='var(--navigation-column-inline)';
+            return {original,wide,narrow:read(),available:host.getBoundingClientRect().width};
+          });
+          assert.deepEqual(wide,original,'Moving the controls to a wider column must retain their natural width.');
+          assert.deepEqual(narrow[0].widths,narrow[1].widths);
+          for(const [index,row] of narrow.entries()) {
+            assert.equal(row.height,original[index].height);
+            assert.equal(row.width,available);
+            assert.ok(row.widths[0]>0&&row.widths[0]<original[index].widths[0]);
+            assert.deepEqual(row.widths.slice(1),original[index].widths.slice(1));
+          }
+        }
+      } finally {await browser.close();}
+    }
+  } finally {await server.stop();}
+});
+
+test('navigation and chapter controls keep their styles when exchanged between columns',async()=>{
   const server=await createStaticSiteServer(output);await server.start();let browser;
   try {
     const chromium=loadChromium();browser=await chromium.launch({executablePath:chromium.executablePath()});
     const page=await browser.newPage({serviceWorkers:'block'});
     await page.goto(server.getBaseUrl()+article);await waitForBrowse(page);
     await page.locator('#document-aside-toggle').click();
-    const [entry,chapter]=await page.evaluate(()=>{
+    const {entry,chapter,before,after}=await page.evaluate(()=>{
       const nav=document.querySelector('[data-root-navigation].item-list'),aside=document.querySelector('#document-aside');
-      const row=nav.querySelector('[data-list-item]'),link=aside.querySelector('a.document-toc');
-      nav.append(link);aside.prepend(row);
-      return [row,link].map(control=>{
+      const row=nav.querySelector('[data-root-href]:not(.is-current)'),link=aside.querySelector('a.document-toc');
+      const selected=document.querySelector('[data-breadcrumb-column] .item-control.is-current');
+      const appearance=()=>[getComputedStyle(row.querySelector('.item-icon > *')).opacity,
+        getComputedStyle(selected,'::before').borderInlineStartColor];
+      const before=appearance();
+      nav.append(link);aside.prepend(row,selected);
+      const [entry,chapter]=[row,link].map(control=>{
         const title=control.querySelector('.item-title');title.textContent='Long title '.repeat(60);
         return {height:title.clientHeight,overflow:title.scrollWidth>title.clientWidth,ellipsis:getComputedStyle(title).textOverflow};
       });
+      return {entry,chapter,before,after:appearance()};
     });
+    assert.deepEqual(after,before,'Navigation icons and the selected marker travel with the controls.');
     assert.ok(entry.height>0&&entry.overflow&&entry.ellipsis==='ellipsis');
     assert.ok(chapter.height>entry.height&&!chapter.overflow);
   } finally {await browser?.close();await server.stop();}
@@ -252,15 +295,19 @@ test('sorting keeps fixed controls in place and leaves their links and focus int
     const chromium=loadChromium();browser=await chromium.launch({executablePath:chromium.executablePath()});
     const page=await browser.newPage({serviceWorkers:'block'});
     await page.goto(server.getBaseUrl()+'/d/sort-name-name-asc/');await waitForBrowse(page);
-    const list=page.locator('.slot-main [data-sortable]');
+    const list=page.locator('.slot-main[data-sortable]');
     await list.evaluate(node=>{
       const rows=node.querySelectorAll(':scope > [data-list-item]');
       const link=document.querySelector('[data-root-navigation] [data-list-item]').cloneNode(true);
       link.setAttribute('href','/fixed/');
       const button=document.createElement('button');button.textContent='Action';
       rows[0].after(link);node.append(button);button.focus();
+      const other=document.createElement('div');
+      other.dataset.sortable='true';other.dataset.sortVariant=node.dataset.sortVariant;
+      rows.forEach(row=>other.append(row.cloneNode(true)));
+      other.hidden=true;node.after(other);
     });
-    const snapshot=()=>list.evaluate(node=>[...node.children].map(child=>
+    const snapshot=()=>list.evaluate(node=>[...node.children].filter(child=>!child.matches('script,.collection-body')).map(child=>
       child.dataset.sortName || child.getAttribute('href') ||
       (child===document.activeElement?'focused':'header')));
     const before=await snapshot();
@@ -268,6 +315,8 @@ test('sorting keeps fixed controls in place and leaves their links and focus int
     const toggle=()=>list.locator('[data-sort-field=name]').evaluate(link=>link.click());
     await toggle();
     assert.deepEqual(await snapshot(),['header','3','/fixed/','2','1','focused']);
+    assert.deepEqual(await page.locator('[data-sortable][hidden] > [data-kind]').evaluateAll(rows=>rows.map(row=>row.dataset.sortName)),
+      ['1','2','3'],'The main sort must not reorder another list.');
     await toggle();assert.deepEqual(await snapshot(),before);
   } finally {await browser?.close();await server.stop();}
 });
@@ -279,7 +328,7 @@ test('configured defaults agree before and after JS; child columns never inherit
     const staticContext=await browser.newContext({javaScriptEnabled:false,serviceWorkers:'block'});
     const dynamicContext=await browser.newContext({serviceWorkers:'block'});
     const plain=await staticContext.newPage(),page=await dynamicContext.newPage();
-    const snapshot=p=>p.locator('.slot-main [data-sortable]').evaluate(list=>({
+    const snapshot=p=>p.locator('.slot-main[data-sortable]').evaluate(list=>({
       token:list.dataset.defaultSort,
       active:list.querySelector('[data-sort-active=true]').dataset.sortField,
       rows:[...list.querySelectorAll('[data-list-item]')].map(row=>({name:(row.matches('[data-list-entry]')?row:row.querySelector('[data-list-entry]')).textContent.trim(),kind:row.dataset.kind,value:row.dataset['sort'+list.dataset.defaultSort.split('-')[0].replace(/^./,c=>c.toUpperCase())]}))

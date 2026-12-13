@@ -1,16 +1,10 @@
-{{ $href := .href }}
-{{ $title := .title }}
-{{ $tooltip := .tooltip | default $title }}
-{{ $label := .label }}
-{{ $target := .target }}
-{{ $rel := .rel }}
-{{ $dataAttrs := .dataAttrs | default dict }}
-{{ $linkClass := "item-control item-field item-field--name" }}
-{{ $isCurrent := eq (.isCurrent | default false) true }}
-{{ if $isCurrent }}{{ $linkClass = printf "%s is-current" $linkClass }}{{ end }}
-{{ $ariaCurrent := .ariaCurrent | default (cond $isCurrent "page" "") }}
-  <a class="{{ $linkClass }}" data-item-field="name" data-list-entry
-    {{- if not .fields }} data-list-item{{ range $name, $value := .rowDataAttrs }} {{ printf "data-%s" $name | safeHTMLAttr }}="{{ $value }}"{{ end }}{{ end }}
-    href="{{ $href }}"{{ with $tooltip }} title="{{ . }}"{{ end }}{{ with $label }} aria-label="{{ . }}"{{ end }}{{ with $ariaCurrent }} aria-current="{{ . }}"{{ end }}{{ with $target }} target="{{ . }}"{{ end }}{{ with $rel }} rel="{{ . }}"{{ end }}{{ with $dataAttrs }}{{ range $name, $value := . }} {{ printf "data-%s" $name | safeHTMLAttr }}="{{ $value }}"{{ end }}{{ end }}>
-    {{ partial "./item-content.html" . }}
-  </a>
+{{- $current := eq (.isCurrent | default false) true -}}
+<a class="item-control item-field item-field--name{{ with .controlClass }} {{ . }}{{ end }}{{ if $current }} is-current{{ end }}"
+  data-item-field="name" data-list-entry{{ if not .fields }} data-list-item{{ end }} href="{{ .href }}"
+  {{- with .tooltip | default .title }} title="{{ . }}"{{ end }}
+  {{- with .label }} aria-label="{{ . }}"{{ end }}
+  {{- with .ariaCurrent | default (cond $current "page" "") }} aria-current="{{ . }}"{{ end }}
+  {{- with .target }} target="{{ . }}"{{ end }}{{ with .rel }} rel="{{ . }}"{{ end }}
+  {{- range $name, $value := .dataAttrs }} {{ printf "data-%s" $name | safeHTMLAttr }}="{{ $value }}"{{ end }}>
+  {{- partial "./item-content.html" . -}}
+</a>

@@ -107,8 +107,9 @@ if (wall) {
         wall.querySelectorAll('.wall-info:popover-open').forEach(info => info.hidePopover());
         layout();
     });
-    const navigation = document.querySelector('.breadcrumb-navigation');
-    if (navigation) new MutationObserver(layout).observe(navigation, {childList: true, subtree: true});
+    if (document.documentElement.dataset.hasBreadcrumbColumns === 'true') {
+        new MutationObserver(layout).observe(column.parentElement, {childList: true});
+    }
     document.fonts.ready.then(layout);
     window.addEventListener('pageshow', layout);
     layout();

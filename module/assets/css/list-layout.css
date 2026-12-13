@@ -1,42 +1,48 @@
 :root {
     --item-date-inline: 5.6rem;
     --item-count-inline: 3.8rem;
-    --item-field-gap: 0.6rem;
+    --item-field-gap: 0.25rem;
+}
+
+.page-column,
+.item-list {
+    display: flex;
+    flex-direction: column;
+    line-height: var(--column-line-height);
+}
+
+:is(.page-column, .item-list) > * {
+    flex: none;
 }
 
 .item-list,
 .document-aside {
-    display: flex;
-    flex-direction: column;
-    row-gap: 0.08rem;
-    line-height: var(--column-line-height);
+    --item-row-gap: 0.08rem;
+    row-gap: var(--item-row-gap);
 }
 
-:is(.item-list, .document-aside) > * {
-    flex: none;
+/* 独立列表由条目撑开。页面列仍使用各自的列宽。 */
+.item-list:not(.page-column) {
+    inline-size: max-content;
+    max-inline-size: 100%;
 }
 
-.item-list {
-    --list-inline-size: var(--navigation-column-inline);
-    inline-size: var(--list-inline-size);
-}
-
-.item-list--directory,
-.item-list--all,
-.item-list--products {
-    --item-field-gap: 0.25rem;
-    --list-field-tracks: var(--navigation-column-inline) var(--item-date-inline) var(--item-count-inline);
-    --list-inline-size: calc(var(--navigation-column-inline) + var(--item-date-inline) + var(--item-count-inline) + 2 * var(--item-field-gap));
+/* 单字段条目沿用导航列宽度，列内说明可使用完整阅读宽度。 */
+.item-list > :is([data-list-header], [data-list-item]) {
+    inline-size: var(--navigation-column-inline);
+    max-inline-size: 100%;
 }
 
 .list-item {
     min-inline-size: 0;
 }
 
-/* 多字段表头和条目共用轨道。 */
+/* 表头和条目由同一组轨道撑开，空间不足时只收窄名称。 */
 .list-item:has(> .item-field + .item-field) {
     display: grid;
-    grid-template-columns: var(--list-field-tracks, minmax(0, 1fr));
+    inline-size: max-content;
+    max-inline-size: 100%;
+    grid-template-columns: minmax(0, var(--navigation-column-inline)) var(--item-date-inline) var(--item-count-inline);
     column-gap: var(--item-field-gap);
     align-items: end;
 }
@@ -73,16 +79,6 @@
 
 .list-item a:where(:not(.item-control)) {
     text-decoration: none;
-}
-
-@media print {
-    .item-list {
-        max-inline-size: 100%;
-    }
-
-    .item-list:is(.item-list--directory, .item-list--all, .item-list--products) {
-        --list-field-tracks: minmax(0, 1fr) var(--item-date-inline) var(--item-count-inline);
-    }
 }
 
 [data-list-item]:focus-visible,

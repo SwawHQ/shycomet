@@ -42,8 +42,7 @@ body {
 }
 
 .page-shell,
-.page-column,
-.slot {
+.page-column {
     min-width: 0;
     min-block-size: 0;
 }
@@ -66,7 +65,7 @@ body {
     }
 
     /* 从主列起点预留一屏滚动范围。抵消占位宽度和列间距，让主列仍从这里开始。 */
-    .page-shell:where(:has(> main))::before {
+    .page-shell:where(:not([role="main"]))::before {
         --span: calc(100cqi + var(--page-edge-inline));
         content: "";
         flex: none;
@@ -121,7 +120,7 @@ body {
     padding-block-end: var(--page-edge-block-end);
 }
 
-.page-content > :where(#main:not(.item-list), .preferences-body) {
+.page-content > :where(#main:not(.list-header), .preferences-body) {
     max-inline-size: min(100%, var(--main-column-inline));
 }
 
@@ -193,12 +192,13 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 
+    [data-home-navigation="false"] .breadcrumb-column,
     [data-home-navigation="false"] .page-content,
     [data-home-navigation="false"] .document-aside {
         grid-column: 1;
     }
 
-    .breadcrumb-navigation,
+    .breadcrumb-column,
     .page-content,
     .document-aside {
         grid-column: 2;

@@ -24,14 +24,14 @@ test('build argument errors name the invoked command, including dev/build',()=>{
 
 test('build passes one destination to Hugo and Pagefind, and stops on failure',async()=>{
   const calls=[];
-  const deps={configuration:async()=>({}),prepare:async names=>calls.push(names),executable:()=> 'pagefind',selection:destination=>['--site',destination,'--root-selector','.article.prose'],
+  const deps={configuration:async()=>({}),prepare:async names=>calls.push(names),executable:()=> 'pagefind',selection:destination=>['--site',destination,'--root-selector','.page-content'],
     render:async args=>{calls.push(args);return 2;},index:async(exe,args,{cwd})=>{calls.push([exe,JSON.parse(fs.readFileSync(path.join(cwd,'pagefind.json'),'utf8'))]);return 3;}};
   const options={destination:'public',baseURL:'https://example.org/docs/'};
   assert.equal(await build(options,deps),2);assert.equal(calls.length,1);
   deps.render=async args=>{calls.push(args);return 0;};calls.length=0;
   assert.equal(await build(options,deps),3);
   assert.equal(calls[0][calls[0].indexOf('--destination')+1],path.resolve('public'));
-  assert.deepEqual(calls[2],['pagefind',{site:path.resolve('public'),root_selector:'.article.prose'}]);
+  assert.deepEqual(calls[2],['pagefind',{site:path.resolve('public'),root_selector:'.page-content'}]);
 });
 test('build rejects source and ancestor destinations',()=>{
   for(const destination of ['.','..',path.parse(process.cwd()).root,'content','module/output','.agents/output','layouts','static','data','i18n','config','.codex','.aws'])

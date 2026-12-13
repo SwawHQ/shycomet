@@ -4,7 +4,7 @@ import {readCanvas} from './state.mjs';
 export async function installStartupProbe(page) {
   await page.addInitScript(()=>{
     if(window.__shycCanvasStartup)return;
-    const probe=window.__shycCanvasStartup={parsed:null,firstFrameX:null,nav:null,columns:[],domContentLoaded:false};
+    const probe=window.__shycCanvasStartup={parsed:null,firstFrameX:null,columns:[],domContentLoaded:false};
     document.addEventListener('DOMContentLoaded',()=>{probe.domContentLoaded=true;},{once:true});
     if(PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
       probe.layoutShift=0;
@@ -14,9 +14,8 @@ export async function installStartupProbe(page) {
       probe.shifts.observe({type:'layout-shift',buffered:true});
     }
     const observer=new MutationObserver(()=>{
-      if(!document.getElementById('main'))return;
-      probe.nav=document.querySelector('[data-slot=breadcrumb]');
-      probe.columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
+      if(!document.querySelector('main.page-content'))return;
+      probe.columns=[...document.querySelectorAll('.page-shell > nav[data-breadcrumb-column]')];
       probe.parsed={columns:probe.columns.length,entryPending:document.documentElement.hasAttribute('data-breadcrumb-pending')};
       observer.disconnect();
       requestAnimationFrame(()=>{probe.firstFrameX=window.visualViewport?.pageLeft??scrollX;});
@@ -37,8 +36,10 @@ export async function observeStartup(page,navigate) {
   let first;
   try {
     await navigate();
+    // A synchronous script in the language picker pauses parsing before its heading.
     await page.waitForFunction(()=>!!window.__shycCanvasStartup?.parsed
-      &&!!document.getElementById('main')&&[...document.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.disabled||link.sheet),null,{polling:20});
+      &&(document.readyState!=='loading'||!!document.querySelector('main > script[src]:not([defer],[async],[type="module"])'))
+      &&[...document.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.disabled||link.sheet),null,{polling:20});
     const renderBlocked=await page.evaluate(()=>document.createElement('script').blocking?.supports('render')
       &&!!document.head.querySelector('script[blocking~=render]'));
     if(!renderBlocked)await afterPaint(page);

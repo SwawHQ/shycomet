@@ -11,7 +11,7 @@ import {fixtureEnvironment,fixtureSiteMounts,directoryPage,fixtureSiteFiles,fixt
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {inspect as inspectSitemap} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
-import {extractTagAttribute,extractMetaContent,decodeHtmlAttribute,extractExternalScriptSrcs} from '../../../_shared/html/markup.mjs';
+import {extractStartTags,extractTagAttribute,extractMetaContent,decodeHtmlAttribute,extractExternalScriptSrcs} from '../../../_shared/html/markup.mjs';
 import {inspect as inspectScripts} from '../../../check/html/scripts/inspect.mjs';
 import {extractBlocks,stripRawText} from '../../../_shared/html/blocks.mjs';
 import {readBreadcrumbData,readNavigationResource} from '../../../_shared/html/breadcrumb.mjs';
@@ -173,12 +173,13 @@ test('meta controls article metadata, chapters and schema independently of bread
         expectedMetadata??=metadata[0].html;
         assert.equal(metadata[0].html,expectedMetadata,'Breadcrumb navigation must not change article metadata.');
       }
-      const navigation=extractBlocks(html,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb');
-      assert.equal(navigation.length,breadcrumb?1:0,'The breadcrumb slot must control breadcrumb columns.');
+      const root=extractStartTags(html,'html')[0];
+      assert.equal(extractTagAttribute(root,'data-has-breadcrumb-columns')==='true',breadcrumb,'The breadcrumb slot must control breadcrumb columns.');
       if(breadcrumb) {
-        expectedNavigation??=navigation[0].html;
-        assert.equal(navigation[0].html,expectedNavigation,'Slot order and metadata visibility must not change breadcrumb columns.');
-        assert.equal(extractBlocks(navigation[0].html,'a').length,0,'Path entries load from shared HTML fragments rather than repeat in article HTML.');
+        const navigation=extractTagAttribute(root,'data-navigation');
+        expectedNavigation??=navigation;
+        assert.equal(navigation,expectedNavigation,'Slot order and metadata visibility must not change breadcrumb columns.');
+        assert.ok(!extractStartTags(html,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')),'Path columns load from shared HTML fragments.');
         const defaults=readBreadcrumbData(html,{directory:destination});assert.equal(defaults.error,'');
         assert.ok(defaults.defaultColumns.length>0,'The physical path has selected-item metadata.');
         assert.ok(defaults.defaultColumns.every(column=>column.selected?.href&&column.payload), 'Every physical breadcrumb column has shared data.');
@@ -203,8 +204,8 @@ test('non-sortable ancestors publish shared path rows without inline sibling lis
     assert.ok(column,'A non-sortable ancestor remains in the default route.');
     assert.equal(column.selected.href,'/p/plain-first/');assert.equal(column.selected.kind,'page');
     assert.equal(column.payload.sortVariant,'');assert.equal(column.payload.rows.length,2);
-    const navigation=extractBlocks(html,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb')[0];
-    assert.equal(extractBlocks(navigation.html,'a').length,0);
+    assert.equal(extractTagAttribute(extractStartTags(html,'html')[0],'data-has-breadcrumb-columns'),'true');
+    assert.ok(!extractStartTags(html,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')));
     const manifest=JSON.parse(extractTagAttribute(html.match(/<html\b[^>]*>/)[0],'data-navigation'));
     assert.equal(manifest.default,'/library/plain/');
     assert.ok(!['routes','from','paths'].some(key=>Object.hasOwn(manifest,key)));
@@ -278,10 +279,35 @@ test('params retain cascade defaults, local overrides and the declaring share-im
     for(const html of [inherited,overridden])assert.ok(html.includes('<title>Inherited browser title - Home</title>'),'A local params map must retain unrelated cascade fields.');
     assert.match(inherited,/<meta property=["']?og:image["']? content=["']?https:\/\/example\.test\/media\/content\/library\/params\/shared\.[a-f0-9]{64}\.svg/,'Relative images must resolve from the ancestor that declares them.');
     assert.doesNotMatch(overridden,/<meta property=["']?og:image/,'An explicit false value must stop share-image fallback.');
-    assert.equal(extractBlocks(inherited,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb').length,1);
-    assert.equal(extractBlocks(overridden,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb').length,0,'An empty slots list must clear cascade defaults.');
+    assert.equal(extractTagAttribute(extractStartTags(inherited,'html')[0],'data-has-breadcrumb-columns'),'true');
+    assert.notEqual(extractTagAttribute(extractStartTags(overridden,'html')[0],'data-has-breadcrumb-columns'),'true','An empty slots list must clear cascade defaults.');
     assert.ok(read('library/params','index.html',destination).includes('>Own</span>'),'Local params.icon must remain available to list rows.');
   } finally {fs.rmSync(directory,{recursive:true,force:true});}
+});
+
+test('article titles keep chapter anchors and the main skip target unique',()=>{
+  const cases=[['Overview','overview'],['Details','article-title-3'],['Main','article-title-3'],['!!!','article-title-3']];
+  const files=cases.map((_,i)=>path.join(source,'content/library/original/title-'+i+'.md'));
+  const destination=path.join(work,'title-anchors');
+  try {
+    for(const [i,[title]] of cases.entries()) {
+      write(files[i],article(JSON.stringify(title),'url: p/title-'+i+'/')+
+        '\n## Details\n\n## Article title\n\n## Custom {#article-title-2}\n');
+    }
+    passed(build(source,destination));
+    for(const [i,[,expected]] of cases.entries()) {
+      const html=read('p/title-'+i,'index.html',destination);
+      const title=extractTagAttribute(extractStartTags(html,'h1')[0],'id');
+      assert.equal(title,expected);
+      assert.equal(extractTagAttribute(extractStartTags(html,'article')[0],'aria-labelledby'),title);
+      const ids=extractStartTags(html).map(tag=>extractTagAttribute(tag,'id')).filter(Boolean);
+      const links=extractStartTags(html,'a').map(tag=>extractTagAttribute(tag,'href'));
+      for(const id of ['main','details','article-title','article-title-2']) {
+        assert.equal(ids.filter(value=>value===id).length,1,id);
+        assert.ok(links.includes('#'+id),id);
+      }
+    }
+  } finally {for(const file of files)fs.rmSync(file,{force:true});}
 });
 
 test('all RSS channels accept only opted-in articles while plain articles retain their features',()=>{
@@ -310,7 +336,14 @@ test('all RSS channels accept only opted-in articles while plain articles retain
           const guids=[...feed.matchAll(/<guid>([^<]+)<\/guid>/g)].map(match=>match[1]);
           assert.equal(guids.length,new Set(guids).size,route+' must not duplicate referenced articles.');
         }
-        const html=read(url,'index.html',destination),body=extractBlocks(html,'article')[0].html;
+        const html=read(url,'index.html',destination),main=extractBlocks(html,'main')[0].inner;
+        const [header]=extractBlocks(main,'header'),[articleBody]=extractBlocks(main,'article');
+        const titles=extractStartTags(main,'h1');
+        assert.equal(titles.length,1);
+        const titleId=extractTagAttribute(titles[0],'id');
+        assert.ok(titleId&&header.inner.includes(titles[0])&&header.index<articleBody.index);
+        assert.equal(extractTagAttribute(articleBody.open,'aria-labelledby'),titleId);
+        const body=header.html+articleBody.html;
         if(layout==='page-article-rss')rendered.set(prefix,body);else assert.equal(body,rendered.get(prefix),'Plain articles must preserve the article renderer and controls.');
         assert.match(html,/\/css\/prose(?:\.min)?\.[^"' >]+\.css/,'Both article layouts load the prose stylesheet.');
         assert.match(html,/"@type"\s*:\s*"BlogPosting"/,'Both article layouts retain article schema.');

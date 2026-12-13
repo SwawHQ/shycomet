@@ -117,6 +117,28 @@ test('visible read-only ancestors work and internal hidden trees need no breadcr
   try {passed(build());} finally {fs.rmSync(internal,{recursive:true,force:true});}
 });
 
+test('single-field links, buttons and search inputs carry both row and control attributes',()=>{
+  const probe=content('controls/index.md'),layout=path.join(source,'layouts/page-controls.html');
+  write(probe,'---\ntitle: Controls\nurl: controls/\nlayout: page-controls\n---\n');
+  write(layout,`<!doctype html><html><body>
+    {{ range slice "link" "button" "search" }}
+      {{ partial "system-ui/list/item.html" (dict "control" . "href" "/" "title" "Test"
+        "controlClass" "fixture" "rowDataAttrs" (dict "row" .) "dataAttrs" (dict "action" "choose")) }}
+    {{ end }}
+  </body></html>`);
+  try {
+    passed(build());
+    const html=fs.readFileSync(path.join(output,'controls/index.html'),'utf8');
+    for (const [tag,kind] of [['a','link'],['button','button'],['input','search']]) {
+      const [node]=extractStartTags(html,tag);
+      assert.match(node,/\bdata-list-item\b/);
+      assert.match(extractTagAttribute(node,'class'),/\bfixture\b/);
+      assert.equal(extractTagAttribute(node,'data-row'),kind);
+      assert.equal(extractTagAttribute(node,'data-action'),'choose');
+    }
+  } finally {fs.rmSync(probe);fs.rmSync(layout);}
+});
+
 test('shared navigation fragments register icons only on consuming pages',()=>{
   const item=content('docs/item.md'),original=fs.readFileSync(item,'utf8');
   const probe=content('icon-registration/index.md'),layout=path.join(source,'layouts/page-icon-registration.html');

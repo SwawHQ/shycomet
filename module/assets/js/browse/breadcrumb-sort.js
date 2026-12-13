@@ -10,7 +10,8 @@ import { readActiveNavigationRoute } from './navigation-source.js';
 import { renderBreadcrumbColumn, updateBreadcrumbColumnHeader } from './breadcrumb-render.js';
 import { sortItemsRows } from './collection-items.js';
 import { refreshMainCollectionNavigation } from './collection-navigation.js';
-import { initSelectedEntry, isPlainPrimaryClick } from './selected-entry.js';
+import { initSelectedEntry } from './selected-entry.js';
+import { isPlainPrimaryClick, setCurrentPage } from '../item.js';
 import { normalizePathname } from './navigation-state.js';
 
 function visibleLineage(columns) {
@@ -21,7 +22,7 @@ export function refreshBreadcrumbParentLinks() {
     const payloads = new Map(readBreadcrumbColumns().filter(column => column.payload).map(({ payload }) => [
         normalizePathname(new URL(payload.href, window.location.origin).pathname), payload,
     ]));
-    document.querySelectorAll('[data-root-navigation] a[data-root-href], [data-slot="breadcrumb"] a[data-list-entry][href]').forEach(link => {
+    document.querySelectorAll('[data-root-navigation] a[data-root-href], [data-breadcrumb-column] a[data-list-entry][href]').forEach(link => {
         // Root entries keep a native URL so leaving a lineage also clears its sort.
         const href = link.dataset.rootHref || link.getAttribute('href');
         const payload = payloads.get(normalizePathname(new URL(href, window.location.origin).pathname));
@@ -33,7 +34,7 @@ export function refreshBreadcrumbParentLinks() {
 }
 
 export function refreshBreadcrumbColumns(changedLogicalPath = '') {
-    const wrappers = [...document.querySelectorAll('[data-slot="breadcrumb"] [data-breadcrumb-column]')];
+    const wrappers = document.querySelectorAll('.page-shell > [data-breadcrumb-column]');
     const columns = readBreadcrumbColumns();
     const lineageLogicalPath = visibleLineage(columns);
     const changedIndex = columns.findIndex(column => column.key === changedLogicalPath);
@@ -66,10 +67,7 @@ export function refreshBreadcrumbColumns(changedLogicalPath = '') {
             applyBreadcrumbRowSort(url, linkState);
             const href = `${url.pathname}${url.search}${url.hash}`;
             if (link.getAttribute('href') !== href) link.setAttribute('href', href);
-            const current = pathname(row.href) === pathname(column.selected);
-            link.classList.toggle('is-current', current);
-            if (current) link.setAttribute('aria-current', 'page');
-            else link.removeAttribute('aria-current');
+            setCurrentPage(link, pathname(row.href) === pathname(column.selected));
         });
         if (rowElements.some((row, i) => row !== links[i])) {
             const scrollTop = wrapper.scrollTop;
@@ -86,7 +84,7 @@ export function refreshBreadcrumbColumns(changedLogicalPath = '') {
 }
 
 export function initBreadcrumbSort() {
-    initSelectedEntry(document.querySelector('[data-slot="breadcrumb"]'), 'a[data-list-entry][aria-current="page"]', entry => {
+    initSelectedEntry(document.querySelector('.page-shell'), '[data-breadcrumb-column] a[data-list-entry][aria-current="page"]', entry => {
         const column = entry.closest('[data-breadcrumb-column]');
         if (!column) return '';
         const { breadcrumbCollectionHref, breadcrumbColumnPath, sortVariant, defaultSort } = column.dataset;

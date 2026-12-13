@@ -4,7 +4,7 @@ import {readColumns,openPage,columnSort} from '../_shared/page.mjs';
 import {toggleColumn} from '../sort/check.mjs';
 
 const readMain=page=>page.evaluate(()=>{
-  const grid=document.querySelector('.slot-main [data-sortable]');if(!grid)return null;
+  const grid=document.querySelector('[data-slot="main"][data-sortable]');if(!grid)return null;
   const control=grid.querySelector('[data-sort-active="true"]');
   return {source:{logicalPath:document.documentElement.dataset.collectionPath,defaultSort:grid.dataset.defaultSort},
     field:control?.dataset.sortField,indicator:control?.querySelector('[data-sort-indicator]')?.textContent.trim(),

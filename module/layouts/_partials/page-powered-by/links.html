@@ -20,5 +20,5 @@
   {{- $items = $items | append (dict "href" .RelPermalink "title" .Title "text" (printf "%s: %s" $labels.article .LinkTitle) "icon" "file" "dataAttrs" (dict "prefetch-test-link" "article")) -}}
 {{- end -}}
 {{- if $items -}}
-  {{- partial "system-ui/list/render.html" (dict "items" $items) -}}
+  <div class="item-list">{{ partial "system-ui/list/items.html" (dict "items" $items) }}</div>
 {{- end -}}

@@ -22,11 +22,10 @@ async function readList(list) {
     node.append(probe);const declaredWidth=probe.getBoundingClientRect().width;probe.remove();
     const rootLink=document.querySelector('[data-root-navigation] .item-control'),root=rootLink.getBoundingClientRect();
     const breadcrumbColumn=node.closest('.breadcrumb-column'),rail=rootLink.closest('.page-rail');
-    const children=[...node.children],fields=[...heading.children].map(cell=>cell.dataset.itemField);
+    const children=[...node.children].filter(child=>!child.matches('script,.collection-body')),fields=[...heading.children].map(cell=>cell.dataset.itemField);
     const readFields=row=>({display:getComputedStyle(row).display,columns:getComputedStyle(row).gridTemplateColumns,
       // Chromium resolves an unadopted subgrid to none under a flex parent.
       columnDefinition:row.computedStyleMap?.().get('grid-template-columns')?.toString(),
-      template:getComputedStyle(row).getPropertyValue('--list-field-tracks'),
       fields:(row.matches('[data-list-entry]')?[row]:[...row.children]).map(cell=>({field:cell.dataset.itemField,x:cell.getBoundingClientRect().left-box.left,width:cell.getBoundingClientRect().width,contentWidth:cell.scrollWidth}))});
     return {top:box.top,nameWidth:header.getBoundingClientRect().width,headerX:header.getBoundingClientRect().left-box.left,declaredWidth,
       fields,heading:readFields(heading),items:items.map(readFields),headerTrack:heading.getBoundingClientRect().height,
@@ -55,8 +54,9 @@ function checkList(state) {
     if(state.fields.length===1) {
       assert.equal(row.display,row===state.heading?'block':'flex','Single-field lists use a block header and direct flex controls.');
     } else {
-      assert.ok(row.display==='grid'&&!(row.columnDefinition??row.columns).includes('subgrid'),'Each multi-field row must use an independent Grid.');
-      assert.ok(row.template.trim()&&!/max-content|min-content|subgrid|\bauto\b|[\d.]fr\b/.test(row.template),'Collection field tracks must have determined widths.');
+      const tracks=row.columnDefinition??row.columns;
+      assert.ok(row.display==='grid'&&!tracks.includes('subgrid'),'Each multi-field row must use an independent Grid.');
+      assert.ok(tracks&&!/max-content|min-content|\bauto\b|[\d.]fr\b|\bnone\b/.test(tracks),'Collection field tracks must have determined widths.');
     }
     assert.deepEqual(row.fields.map(cell=>cell.field),state.fields,'Each row must contain every declared field in order.');
     assert.ok(row.fields.every((cell,index)=>cell.width>0&&Math.abs(cell.x-state.heading.fields[index].x)<=.1&&Math.abs(cell.width-state.heading.fields[index].width)<=.1),
@@ -76,12 +76,12 @@ export async function check({page,baseUrl,options}) {
   const cases=[];
   for(const width of options.widths.split(',').map(Number)) {
     await page.setViewportSize({width,height:900});await visit(page,baseUrl+options.page);
-    const main=await readList(page.locator('.slot-main .item-list'));checkList(main);
+    const main=await readList(page.locator('.slot-main.item-list'));checkList(main);
     let breadcrumb;
     if(options.article) {
       await visit(page,baseUrl+options.article);
       const href=new URL(options.page,baseUrl).pathname;
-      breadcrumb=await readList(page.locator('[data-slot=breadcrumb] [data-breadcrumb-collection-href='+JSON.stringify(href)+'].item-list'));checkList(breadcrumb);
+      breadcrumb=await readList(page.locator('[data-breadcrumb-collection-href='+JSON.stringify(href)+'].item-list'));checkList(breadcrumb);
       assert.ok(breadcrumb.breadcrumbGrid&&breadcrumb.nameOnly,'Breadcrumb collections must contain name fields only.');
       for(const metric of ['top','headerTrack','rowY','rowHeight','iconX','titleGap','separatorY']) {
         assert.ok(Math.abs(main[metric]-breadcrumb[metric])<=.1,'Main and breadcrumb lists must align: '+metric+'.');

@@ -167,7 +167,7 @@ try {
         const html = fs.readFileSync(path.join(output, lang === 'en' ? '' : lang, ...decodeURI(logical).split('/').filter(Boolean), 'index.html'), 'utf8');
         const main = extractBlocks(html, 'main')[0];
         assert(main, `${logical} renders its main list`);
-        const rows = extractBlocks(main.inner, main.inner.includes('item-list--name') ? 'a' : 'div', tag => /\bdata-list-item(?:\s|=|>)/.test(tag)).map(block => {
+        const rows = extractBlocks(main.inner, main.open.includes('item-list--name') ? 'a' : 'div', tag => /\bdata-list-item(?:\s|=|>)/.test(tag)).map(block => {
             const link = extractStartTags(block.html, 'a').find(tag => /\bdata-list-entry(?:\s|=|>)/.test(tag));
             assert(link, `${logical} list row links to its entry`);
             const fields = Object.fromEntries(extractBlocks(block.inner, 'span', tag => /\bdata-item-field(?:\s|=|>)/.test(tag))
@@ -368,7 +368,7 @@ try {
                 const ordered = await page.locator(links).evaluateAll(nodes => nodes.map(node => new URL(node.href).pathname));
                 await page.locator(`${links}[href*="/p/contract-missing/"]`).click();
                 await waitForBrowse(page);
-                const breadcrumbOrder = await page.locator('[data-slot=breadcrumb] .item-control[href*="/p/contract-"]').evaluateAll(nodes => nodes.map(node => new URL(node.href).pathname));
+                const breadcrumbOrder = await page.locator('[data-breadcrumb-column] .item-control[href*="/p/contract-"]').evaluateAll(nodes => nodes.map(node => new URL(node.href).pathname));
                 assert.deepEqual(breadcrumbOrder, ordered, 'Lastmod sort survives entry into the article breadcrumb column');
             }
         }
@@ -380,7 +380,7 @@ try {
             await gotoAndWait(page, `${baseUrl}/products/free/#sorts=_,price-${direction}`);
             assert.equal(await page.locator('.slot-main [data-sort-field="price"]').getAttribute('aria-label'),
                 'Sort by Price '+(direction==='asc'?'descending':'ascending'));
-            const ordered = await page.locator('.slot-main .item-list--products .item-control').evaluateAll(links => links.map(link => ({
+            const ordered = await page.locator('.slot-main.item-list--products .item-control').evaluateAll(links => links.map(link => ({
                 href: new URL(link.href).pathname,
                 price: link.closest('[data-list-item]').dataset.sortPrice ?? ''
             })));
@@ -413,7 +413,7 @@ try {
         const staticPage = await noJs.newPage();
         const defaultItems = async () => readBreadcrumbData(await staticPage.content(),{directory:builds.directory}).defaultColumns.map(column=>column.selected);
         await staticPage.goto(`${baseUrl}/p/contract-missing/`);
-        assert.equal(await staticPage.locator('[data-slot=breadcrumb] [data-list-entry]').count(), 0, 'Breadcrumb rows are not repeated in article HTML.');
+        assert.equal(await staticPage.locator('[data-breadcrumb-column] [data-list-entry]').count(), 0, 'Breadcrumb rows are not repeated in article HTML.');
         assert.ok(await staticPage.locator('[data-root-navigation] a').count(), 'Root navigation stays available without JavaScript.');
         assert.equal(await staticPage.locator('use[href="#icon-appearance-light"]').count(), 0);
         assert.equal(await staticPage.locator('symbol#icon-appearance-light').count(), 1, 'source-only SVG is packed without relying on path HTML rows');
@@ -434,7 +434,7 @@ try {
 
         const iconsContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 960 } });
         const iconsPage = await iconsContext.newPage();
-        const selectedIcon = () => iconsPage.locator('[data-slot=breadcrumb] a.is-current[href*="/p/contract-missing/"] use').getAttribute('href');
+        const selectedIcon = () => iconsPage.locator('[data-breadcrumb-column] a.is-current[href*="/p/contract-missing/"] use').getAttribute('href');
         await gotoAndWait(iconsPage, `${baseUrl}/products/free/#sorts=_,name-desc`);
         await iconsPage.locator('.slot-main a[href*="/p/contract-missing/"]').click();
         await waitForBrowse(iconsPage);
@@ -453,7 +453,7 @@ try {
         for (const prefix of prefixes) {
             await gotoAndWait(iconsPage, `${baseUrl}${prefix}/all/#sorts=name-asc`);
             await iconsPage.locator('.slot-main a[href*="/p/contract-unclassified/"]').click();
-            const selectedAsset = () => iconsPage.locator('[data-slot=breadcrumb] .is-current[href*="/p/contract-unclassified/"] img.icon--image.icon--monochrome');
+            const selectedAsset = () => iconsPage.locator('[data-breadcrumb-column] .is-current[href*="/p/contract-unclassified/"] img.icon--image.icon--monochrome');
             await waitForBrowse(iconsPage);
             assert.equal(await selectedAsset().getAttribute('src'), assetImage.image);
             await selectedAsset().evaluate(image => image.decode());
@@ -466,7 +466,7 @@ try {
             assert.equal(await selectedAsset().getAttribute('src'), assetImage.image);
             await gotoAndWait(iconsPage, `${baseUrl}${prefix}/products/free/#sorts=_,name-asc`);
             await iconsPage.locator('.slot-main a[href*="/p/contract-no-offer/"]').click();
-            const selectedImage = () => iconsPage.locator('[data-slot=breadcrumb] .is-current[href*="/p/contract-no-offer/"] img.icon--image');
+            const selectedImage = () => iconsPage.locator('[data-breadcrumb-column] .is-current[href*="/p/contract-no-offer/"] img.icon--image');
             await waitForBrowse(iconsPage);
             assert.equal(await selectedImage().getAttribute('src'), ownImage.image);
             await selectedImage().evaluate(image => image.decode());
@@ -480,10 +480,10 @@ try {
             await gotoAndWait(iconsPage, `${baseUrl}${prefix}/d/contract-image/child/`);
             await iconsPage.locator('.slot-main a[href*="/p/contract-image-child/"]').click();
             await waitForBrowse(iconsPage);
-            assert.equal(await iconsPage.locator('[data-slot=breadcrumb] .is-current[href*="/p/contract-image-child/"] img.icon--image.icon--monochrome').getAttribute('src'), inheritedImage.image);
+            assert.equal(await iconsPage.locator('[data-breadcrumb-column] .is-current[href*="/p/contract-image-child/"] img.icon--image.icon--monochrome').getAttribute('src'), inheritedImage.image);
             await gotoAndWait(iconsPage, `${baseUrl}${prefix}/products/free/#sorts=_,name-asc`);
             await iconsPage.locator('.slot-main a[href*="/p/contract-zero/"]').click();
-            const selectedText = () => iconsPage.locator('[data-slot=breadcrumb] .is-current[href*="/p/contract-zero/"] .icon--text').textContent();
+            const selectedText = () => iconsPage.locator('[data-breadcrumb-column] .is-current[href*="/p/contract-zero/"] .icon--text').textContent();
             await waitForBrowse(iconsPage);
             assert.equal(await selectedText(), '<b>EN</b>');
             assert.equal(await iconsPage.locator('.icon--text b').count(), 0, 'runtime icons use textContent');
@@ -498,7 +498,7 @@ try {
             await gotoAndWait(iconsPage, `${baseUrl}${prefix}/d/contract-text/`);
             await iconsPage.locator('.slot-main a[href*="/p/contract-text/"]').click();
             await waitForBrowse(iconsPage);
-            assert.equal(await iconsPage.locator('[data-slot=breadcrumb] .is-current[href*="/p/contract-text/"] .icon--text').textContent(), 'EN');
+            assert.equal(await iconsPage.locator('[data-breadcrumb-column] .is-current[href*="/p/contract-text/"] .icon--text').textContent(), 'EN');
         }
         await iconsContext.close();
         console.log('PASS inherited/own icons, source-only SVGs, HTML fragment breadcrumb columns, reload and history');
@@ -507,7 +507,7 @@ try {
         const namesContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1024, height: 700 } });
         const namesPage = await namesContext.newPage();
         const paths = selector => namesPage.locator(selector).evaluateAll(nodes => nodes.map(node => new URL(node.href).pathname));
-        const nameGrid = '.slot-main [data-sortable="true"]';
+        const nameGrid = '.slot-main[data-sortable="true"]';
         const mainLinks = `${nameGrid} .item-control`;
         for (const [index, lang] of ['en', 'zh', 'ar'].entries()) {
             const prefix = prefixes[index];
@@ -520,7 +520,7 @@ try {
                 const staticRows = await namesPage.evaluate(async href => {
                     const html = await (await fetch(href)).text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-                    const grid = doc.querySelector('.slot-main [data-sortable]');
+                    const grid = doc.querySelector('.slot-main[data-sortable]');
                     return { fields: [...grid.querySelectorAll('[data-sort-field]')].map(node => node.dataset.sortField),
                         items: [...grid.querySelectorAll('.item-control')].map(node => new URL(node.getAttribute('href'), location.href).pathname),
                         nonNameCells: grid.querySelectorAll('[data-item-field]:not([data-item-field="name"])').length,
@@ -530,7 +530,7 @@ try {
                 assert.deepEqual(staticRows, {fields: ['name'], items: expected, nonNameCells: 0, action: descendingAction, oldCopy: false}, 'SSR renders name cells, canonical order and the shared action without per-control copy');
                 assert.deepEqual(await paths(mainLinks), expected, 'Hydration preserves SSR order');
                 assert.equal(await namesPage.locator(nameGrid).getAttribute('data-sort-columns'), null);
-                assert.ok(await namesPage.locator(nameGrid).evaluate(grid => [...grid.children].every(row =>
+                assert.ok(await namesPage.locator(nameGrid).evaluate(grid => [...grid.children].filter(row=>!row.matches('script,.collection-body')).every(row =>
                     row.getBoundingClientRect().width === 225 && (row.matches('[data-list-header]')
                         ? getComputedStyle(row).display === 'block' && row.firstElementChild.getBoundingClientRect().width === 225
                         : row.matches('a[data-list-item][data-list-entry]') && getComputedStyle(row).display === 'flex'))));
@@ -545,7 +545,7 @@ try {
                 const articlePath = await articleLink.evaluate(node => new URL(node.href).pathname);
                 await articleLink.click();
                 await waitForBrowse(namesPage);
-                const column = `[data-slot=breadcrumb] [data-breadcrumb-collection-href="${prefix}/${list}/"]`;
+                const column = `[data-breadcrumb-collection-href="${prefix}/${list}/"]`;
                 const assertNameColumn = async () => {
                     assert.equal(new URLSearchParams(new URL(namesPage.url()).hash.slice(1)).get('from'),
                         ['d', 'd/contract-inherit'].includes(list) ? null : list, 'Only reference lists need an explicit source.');
@@ -578,7 +578,7 @@ try {
             copy.fields.name = 'Literal <b>$& {field}</b>';
             document.body.dataset.collectionSortCopy = JSON.stringify(copy);
         });
-        const literalSort = namesPage.locator('[data-slot=breadcrumb] [data-breadcrumb-collection-href="/ar/contract-name-reference/"] .breadcrumb-column-sort');
+        const literalSort = namesPage.locator('[data-breadcrumb-collection-href="/ar/contract-name-reference/"] .breadcrumb-column-sort');
         await literalSort.click();
         await namesPage.waitForFunction(() => document.querySelector('[data-breadcrumb-collection-href="/ar/contract-name-reference/"] [data-sort-indicator]')?.textContent === '↑');
         assert.equal(await literalSort.getAttribute('aria-label'), 'ترتيب Literal <b>$& {field}</b> تصاعديًا');

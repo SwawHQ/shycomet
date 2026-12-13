@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {afterPaint,waitForBrowse} from '../../_shared/viewport.mjs';
 
-export const columnsSelector='[data-slot=breadcrumb] [data-breadcrumb-column]';
+export const columnsSelector='[data-breadcrumb-column]';
 export const columnLocator=(page,href)=>page.locator(columnsSelector+'[data-breadcrumb-collection-href='+JSON.stringify(href)+']');
 
 export function columnSort(column) {

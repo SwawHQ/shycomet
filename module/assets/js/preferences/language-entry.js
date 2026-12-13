@@ -1,7 +1,9 @@
+import { isPlainPrimaryClick } from '../item.js';
+
 // Carry the source's published translations only when opening the language picker.
-const entry = document.querySelector('a[data-language-entry]');
-entry?.addEventListener('click', event => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+document.addEventListener('click', event => {
+    const entry = event.target.closest?.('a[data-language-entry]');
+    if (!entry || !isPlainPrimaryClick(event, entry)) return;
     if (entry.matches('[aria-current="page"]')) return;
     const fields = new URLSearchParams();
     for (const alternate of document.querySelectorAll('link[rel="alternate"][hreflang]:not([hreflang="x-default"])')) {

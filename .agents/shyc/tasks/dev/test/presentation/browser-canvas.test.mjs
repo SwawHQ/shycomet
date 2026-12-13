@@ -76,7 +76,7 @@ test(name+' rejects collection width drift, narrowed reading columns and missing
   for(const [id,rule,message] of [
     ['intro','.collection-body{inline-size:100px!important}',/introduction must follow/],
     ['scrollbar','.slot-main--collection{inline-size:600px!important}',/reading column must fit/],
-    ['list','.item-list--name{inline-size:100px!important}',/list width must match/]
+    ['list','.item-list--name > [data-list-header]{inline-size:100px!important}',/list width must match/]
   ]) {
     const broken=fixture('width-'+id+'-'+name);css(broken,rule,'d/canvas-names');
     const result=cli('layout'+suffix,['--page','/d/canvas-names/','--widths','1440'],broken);

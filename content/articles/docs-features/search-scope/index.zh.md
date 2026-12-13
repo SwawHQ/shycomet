@@ -14,7 +14,7 @@ description: 选择搜索收录的页面和正文范围，并重新生成索引�
 params:
   index:
     source: rss
-    selector: ".article.prose"
+    selector: ".page-content"
 ```
 
 `rss` 使用首页 RSS 的实际条目，包括订阅条数限制。调整 RSS 后，搜索收录也会变化，见[RSS 订阅](/zh/p/rss-subscriptions/)。
@@ -34,7 +34,7 @@ params:
 
 ## 选择页面中的内容
 
-`selector` 指定提取哪些 HTML 内容。参考值 `.article.prose` 提取文章正文，避免把导航文字加入搜索。使用现有的 class、id 或属性选择器，各语言保持相同值。
+`selector` 指定提取哪些 HTML 内容。参考站使用 `.page-content`，收录主内容列中的标题和正文，排除导航和文档辅助列。使用现有的 class、id 或属性选择器，各语言保持相同值。
 
 ## 重新生成索引
 

@@ -49,8 +49,8 @@ const defaultData=page=>breadcrumbData(page,null);
 async function snapshot(page){return page.evaluate(()=>({
   x:document.getElementById('main').getBoundingClientRect().x,
   scrollX,
-  widths:[...document.querySelectorAll('[data-slot=breadcrumb] > .breadcrumb-column')].map(node=>node.getBoundingClientRect().width),
-  columns:[...document.querySelectorAll('[data-slot=breadcrumb] > .breadcrumb-column[data-breadcrumb-column-path]')].map(node=>({
+  widths:[...document.querySelectorAll('nav.breadcrumb-column')].map(node=>node.getBoundingClientRect().width),
+  columns:[...document.querySelectorAll('nav.breadcrumb-column[data-breadcrumb-column-path]')].map(node=>({
     path:node.dataset.breadcrumbColumnPath,href:node.dataset.breadcrumbCollectionHref||'',failed:node.hasAttribute('data-breadcrumb-failed'),
     entries:[...node.querySelectorAll('[data-list-entry]')].map(link=>({href:link.getAttribute('href'),current:link.getAttribute('aria-current')}))
   }))
@@ -105,10 +105,10 @@ after(()=>{if(work){assert.equal(path.dirname(work),parent);fs.rmSync(work,{recu
 
 test('default path HTML contains prefix resources without routes or sibling rows',()=>{
   const html=fs.readFileSync(path.join(output,article,'index.html'),'utf8');
-  const navigation=extractBlocks(html,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb');
-  assert.equal(navigation.length,1);
-  assert.doesNotMatch(navigation[0].html,/\bdata-list-entry\b/,'Breadcrumb rows must be supplied by HTML fragments.');
   const body=extractStartTags(html,'html')[0];
+  assert.equal(extractTagAttribute(body,'data-has-breadcrumb-columns'),'true');
+  assert.ok(!extractStartTags(html,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')),
+    'The browser reserves the breadcrumb columns before parsing main.');
   const data=JSON.parse(extractTagAttribute(body,'data-navigation')),segments=data.default.split('/').filter(Boolean);
   assert.ok(segments.length>=2);assert.ok(Object.values(data.columns).every(hash=>/^[a-f0-9]{64}$/.test(hash)));
   assert.equal(data.home,'/');assert.equal(data.resources,'/site/navigation/');
@@ -157,9 +157,9 @@ test('external navigation handles slow, stale, failed and offline column request
       await page.goto(baseUrl+article,{waitUntil:'domcontentloaded'});
       const expected=await defaultData(page);assert.ok(expected.hrefs.length>=2);
       await waitForCondition(page,()=>document.documentElement.hasAttribute('data-breadcrumb-pending'));
-      await page.evaluate(()=>{window.reservedDefaultColumns=[...document.querySelector('[data-slot=breadcrumb]').children];});
+      await page.evaluate(()=>{window.reservedDefaultColumns=[...document.querySelectorAll('[data-breadcrumb-column]')];});
       await afterPaintIfReady(page);const held=await snapshot(page);
-      assert.equal(await page.locator('[data-slot=breadcrumb] [data-list-entry]').count(),0,
+      assert.equal(await page.locator('[data-breadcrumb-column] [data-list-entry]').count(),0,
         'Default path rows must not be embedded in HTML or rendered before their fragments loads.');
       assert.equal(held.widths.length,expected.hrefs.length);
       assert.ok(await page.locator('[data-root-navigation] a').count());
@@ -167,7 +167,7 @@ test('external navigation handles slow, stale, failed and offline column request
       release();await waitForBrowse(page);await afterPaintIfReady(page);const ready=await snapshot(page);
       assert.equal(ready.x,held.x);assert.equal(ready.scrollX,held.scrollX);assert.deepEqual(ready.widths,held.widths);
       assert.equal(await page.evaluate(()=>window.reservedDefaultColumns.every((node,index)=>
-        node===document.querySelector('[data-slot=breadcrumb]').children[index])),true);
+        node===document.querySelectorAll('[data-breadcrumb-column]')[index])),true);
       assert.deepEqual([...requests].sort(),expected.urls.sort(),'Default paths must load only their own HTML columns, once each.');
       assert.deepEqual(ready.columns.map(column=>column.href),expected.hrefs);
       assert.ok(ready.columns.some(column=>column.entries.length>1),'Loaded HTML must supply the siblings absent from HTML.');
@@ -180,7 +180,7 @@ test('external navigation handles slow, stale, failed and offline column request
     let held;
     try{
       await page.goto(baseUrl+article,{waitUntil:'domcontentloaded'});await afterPaintIfReady(page);held=await snapshot(page);
-      await page.evaluate(()=>{window.reservedFailedColumns=[...document.querySelector('[data-slot=breadcrumb]').children];});
+      await page.evaluate(()=>{window.reservedFailedColumns=[...document.querySelectorAll('[data-breadcrumb-column]')];});
     }finally{release();}
     await waitForBrowse(page);await afterPaintIfReady(page);
     const expected=await defaultData(page),failed=await snapshot(page);
@@ -188,9 +188,9 @@ test('external navigation handles slow, stale, failed and offline column request
     assert.equal(failed.widths.length,expected.paths.length);assert.ok(failed.widths.every(width=>width>0));
     assert.equal(failed.x,held.x);assert.equal(failed.scrollX,held.scrollX);assert.deepEqual(failed.widths,held.widths);
     assert.equal(await page.evaluate(()=>window.reservedFailedColumns.every((node,index)=>
-      node===document.querySelector('[data-slot=breadcrumb]').children[index])),true);
-    assert.equal(await page.locator('[data-slot=breadcrumb]').getAttribute('aria-hidden'),null);
-    const columns=await page.locator('[data-slot=breadcrumb] > .breadcrumb-column').evaluateAll(columns=>columns.map(column=>({
+      node===document.querySelectorAll('[data-breadcrumb-column]')[index])),true);
+    assert.equal(await page.locator('[data-breadcrumb-column][aria-hidden]').count(),0);
+    const columns=await page.locator('nav.breadcrumb-column').evaluateAll(columns=>columns.map(column=>({
       links:column.querySelectorAll('a').length,text:column.textContent.trim(),
       failed:column.hasAttribute('data-breadcrumb-failed')
     })));
@@ -262,10 +262,11 @@ test('external navigation handles slow, stale, failed and offline column request
       assert.equal(held.widths.length,expected.hrefs.length,'All breadcrumb columns must be reserved before fragments arrive.');
       assert.equal(await page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+delayed+'"]').getAttribute('tabindex'),null,
         'An empty reserved column must stay outside the Tab order.');
-      assert.equal(await page.locator('[data-slot=breadcrumb] > .breadcrumb-column').nth(expected.paths.indexOf(delayed))
+      assert.equal(await page.locator('nav.breadcrumb-column').nth(expected.paths.indexOf(delayed))
         .locator('[data-list-entry]').count(),0,'Only the unfinished column may remain empty.');
-      assert.equal(await page.locator('[data-slot=breadcrumb]').getAttribute('aria-hidden'),null);
+      assert.equal(await page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+delayed+'"]').getAttribute('aria-hidden'),'true');
       const visible=page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+firstReady+'"]');
+      assert.equal(await visible.getAttribute('aria-hidden'),null);
       const fields=new URLSearchParams(new URL(await visible.locator('[data-breadcrumb-sort-toggle]').getAttribute('href'),baseUrl).hash.slice(1));
       assert.equal(fields.get('from'),'products/themes');
       const tokens=fields.get('sorts').split(','),index=firstReady.split('/').filter(Boolean).length-1;
@@ -284,7 +285,7 @@ test('external navigation handles slow, stale, failed and offline column request
       assert.deepEqual(ready.columns.map(column=>column.href),expected.hrefs);
       assert.equal(await visible.evaluate(column=>column.firstElementChild===window.earlyColumnList),true,
         'Completing or sorting another column must preserve the already visible list.');
-      assert.deepEqual(await page.locator('[data-slot=breadcrumb] [data-sort-indicator]').allTextContents(),['↑','↑'],
+      assert.deepEqual(await page.locator('[data-breadcrumb-column] [data-sort-indicator]').allTextContents(),['↑','↑'],
         'A late column must render the current sort state, not the state when its request started.');
       return {columns:expected.urls.length,firstReady,delayed};
     }finally{release();}
@@ -340,7 +341,7 @@ test('external navigation handles slow, stale, failed and offline column request
       const header=new URL(await ancestor.locator('[data-breadcrumb-sort-toggle]').getAttribute('href'),baseUrl);
       assert.equal(new URLSearchParams(header.hash.slice(1)).get('from'),'products/another',
         'The preserved ancestor header must follow the new lineage before its terminal arrives.');
-      assert.equal(await page.locator('[data-slot=breadcrumb] > .breadcrumb-column').last().locator('[data-list-entry]').count(),0);
+      assert.equal(await page.locator('nav.breadcrumb-column').last().locator('[data-list-entry]').count(),0);
       release();await waitForBrowse(page);await afterPaintIfReady(page);
       const ready=await snapshot(page);
       assert.deepEqual(ready.columns.map(column=>column.path),['/products/',next]);
@@ -360,7 +361,7 @@ test('external navigation handles slow, stale, failed and offline column request
   }},{id:'default-breadcrumb-after-source-change',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     const sorts='sorts=name-asc,name-asc';
     await page.goto(baseUrl+article+'#'+sorts,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-    await waitForCondition(page,()=>[...document.querySelectorAll('[data-slot=breadcrumb] [data-sort-indicator]')]
+    await waitForCondition(page,()=>[...document.querySelectorAll('[data-breadcrumb-column] [data-sort-indicator]')]
       .every(node=>node.textContent==='↓'));
     const expected=(await snapshot(page)).columns;
     assert.ok(expected.length>0,'The fixture needs a default directory path.');
@@ -445,7 +446,7 @@ test('external navigation handles slow, stale, failed and offline column request
     }
     for(const collection of ['/plain/','/articles-all/']){
       await page.goto(baseUrl+collection+'#from='+collection.slice(1,-1),{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-      assert.equal(await page.locator('[data-slot=breadcrumb]').count(),0,'Root collections must also cover sorting without breadcrumb columns.');
+      assert.equal(await page.locator('[data-breadcrumb-column]').count(),0,'Root collections must also cover sorting without breadcrumb columns.');
       assert.equal(new URL(page.url()).hash,'','Collections without breadcrumb columns must remove redundant from.');
       const control=page.locator('main [data-sort-active="true"]');
       assert.equal(new URLSearchParams(new URL(await control.getAttribute('href'),baseUrl).hash.slice(1)).has('from'),false);
@@ -471,7 +472,7 @@ test('external navigation handles slow, stale, failed and offline column request
       const data=await page.evaluate(()=>JSON.parse(document.documentElement.dataset.navigation));
       assert.equal(data.default,'');assert.ok(data.columns['/articles-all/']);
       assert.equal(data.columns['/articles/'],undefined,'Root-only pages need only their direct candidate hashes.');
-      assert.equal(await page.locator('[data-slot=breadcrumb]').count(),0);assert.deepEqual(requests,[]);
+      assert.equal(await page.locator('[data-breadcrumb-column]').count(),0);assert.deepEqual(requests,[]);
       release();await page.waitForLoadState('load');await waitForBrowse(page);
       assert.deepEqual(requests,[],'Deferred root selection must also avoid navigation fragment requests.');
       assert.equal(await page.locator('[data-root-navigation] .is-current').getAttribute('data-root-href'),'/articles-all/');
@@ -529,7 +530,7 @@ test('external navigation handles slow, stale, failed and offline column request
     const expected=await sourceData(page,slowSource),failed=await snapshot(page);
     assert.deepEqual(failed.columns.map(column=>column.path),expected.paths,'Failures must keep every reserved column.');
     assert.ok(failed.widths.every(width=>width>0));
-    assert.equal(await page.locator('[data-slot=breadcrumb]').getAttribute('aria-hidden'),null);
+    assert.equal(await page.locator('[data-breadcrumb-column][aria-hidden]').count(),0);
     failing=false;
     const column=page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+slowSource+'"]');
     assert.equal(await column.locator('[data-list-entry]').count(),0,'A failed column must not invent a selected article.');
@@ -576,9 +577,9 @@ test('external navigation handles slow, stale, failed and offline column request
     assert.equal(new URLSearchParams(entry.hash.slice(1)).get('sorts'),'_,name-asc');
     assert.equal(new URLSearchParams(child.hash.slice(1)).get('sorts'),'_,name-asc','The child keeps ancestor state and uses its own default sort.');
     await page.goto(baseUrl+article+'?keep=1#anchor=reading',{waitUntil:'load'});await waitForBrowse(page);
-    const selected=page.locator('[data-slot=breadcrumb] [aria-current=page]').last();
+    const selected=page.locator('[data-breadcrumb-column] [aria-current=page]').last();
     assert.equal(new URLSearchParams(new URL(await selected.getAttribute('href'),baseUrl).hash.slice(1)).get('from'),null);
-    const toggle=page.locator('[data-slot=breadcrumb] [data-breadcrumb-sort-toggle]').first();
+    const toggle=page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]').first();
     await toggle.click();await waitForBrowse(page);
     const sorted=new URL(page.url()),fields=new URLSearchParams(sorted.hash.slice(1));
     assert.equal(fields.get('from'),null,'Default column sorting must not add from.');
@@ -590,7 +591,7 @@ test('external navigation handles slow, stale, failed and offline column request
     for(const pathname of ['/plain/','/plain/names/','/articles/product-info/','/articles/product-info/nested/']){
       await page.goto(baseUrl+pathname,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
       assert.equal(page.url(),baseUrl+pathname);
-      const links=await page.locator('main [data-list-entry], [data-slot=breadcrumb] [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>({
+      const links=await page.locator('main [data-list-entry], [data-breadcrumb-column] [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>({
         href:node.href,kind:node.closest('[data-list-item]').dataset.kind
       })));
       for(const {href,kind} of links){
@@ -622,7 +623,7 @@ test('external navigation handles slow, stale, failed and offline column request
         await extra.goto(new URL(href,baseUrl).href,{waitUntil:'load'});await waitForBrowse(extra);await afterPaint(extra);
         assert.equal(extra.url(),new URL(href,baseUrl).href,'Opening a new tab must not require URL cleanup.');
         assert.equal(await extra.locator('main [data-sort-field=name] [data-sort-indicator]').textContent(),'↓','The child keeps its own name-ascending default for every parent sort.');
-        const breadcrumbHref=await extra.locator('[data-slot=breadcrumb] [data-list-entry][href^="/plain/names/"]').getAttribute('href');
+        const breadcrumbHref=await extra.locator('[data-breadcrumb-column] [data-list-entry][href^="/plain/names/"]').getAttribute('href');
         assert.equal(breadcrumbHref,href,'Breadcrumb-column hrefs must use the same target metadata as the main list.');
       }
     }finally{await extra.close();}
@@ -645,13 +646,13 @@ test('external navigation handles slow, stale, failed and offline column request
   scenarios.push({id:'parent-entries-retain-expanded-column-sorts',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
     const route=article+'#from=articles/product-info&sorts=name-desc,date-asc';
     await page.goto(baseUrl+route,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-    await page.locator('[data-slot=breadcrumb] [data-breadcrumb-sort-toggle]').first().click();await afterPaintIfReady(page);
+    await page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]').first().click();await afterPaintIfReady(page);
     await assertRootLinks(page);
     const columns=await readColumns(page),url=page.url();
     assert.equal(columns.length,2);assert.deepEqual(columns.map(column=>column.field),['Name','Updated']);
     assert.deepEqual(columns.map(column=>column.indicator),['↓','↓']);
     for(const column of columns) {
-      const parent=page.locator('[data-root-navigation] a[data-root-href], [data-slot=breadcrumb] a[data-list-entry]')
+      const parent=page.locator('[data-root-navigation] a[data-root-href], [data-breadcrumb-column] a[data-list-entry]')
         .filter({has:page.locator('bdi')});
       const hrefs=await parent.evaluateAll(nodes=>nodes.map(node=>node.href));
       const href=hrefs.find(href=>new URL(href).pathname===new URL(column.href,baseUrl).pathname);
@@ -670,7 +671,7 @@ test('external navigation handles slow, stale, failed and offline column request
       await page.goto(url,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
     }
     await page.evaluate(()=>location.hash='from=articles-all&sorts=name-desc');await waitForBrowse(page);await afterPaintIfReady(page);
-    await waitForCondition(page,()=>document.querySelector('[data-slot=breadcrumb] > .breadcrumb-column')?.dataset.breadcrumbColumnPath==='/articles-all/');
+    await waitForCondition(page,()=>document.querySelector('nav.breadcrumb-column')?.dataset.breadcrumbColumnPath==='/articles-all/');
     assert.equal(await page.locator('[data-root-href="/articles/"]').getAttribute('href'),'/articles/','The old root entry must lose the previous lineage sort.');
     assert.equal(await page.locator('[data-root-href="/articles-all/"]').getAttribute('href'),'/articles-all/#sorts=name-desc');
     await assertRootLinks(page);
@@ -684,7 +685,7 @@ test('external navigation handles slow, stale, failed and offline column request
   scenarios.push({id:'mixed-defaults-and-native-sort-links',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
     const collection='/plain/names/';
     await page.goto(baseUrl+collection,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-    const parent=page.locator('[data-slot=breadcrumb] > [data-breadcrumb-column-path="/plain/"]');
+    const parent=page.locator('[data-breadcrumb-column-path="/plain/"]');
     const parentToggle=parent.locator('[data-breadcrumb-sort-toggle]'),main=page.locator('main [data-sort-field=name]');
     assert.equal(await parent.locator('[data-sort-indicator]').textContent(),'↑','The directory parent defaults to descending dates.');
     assert.equal(await main.locator('[data-sort-indicator]').textContent(),'↓','The name-only main list has a different default.');
@@ -699,7 +700,7 @@ test('external navigation handles slow, stale, failed and offline column request
     const extra=await context.newPage();
     try{
       await extra.goto(new URL(toggleHref,baseUrl).href,{waitUntil:'load'});await waitForBrowse(extra);await afterPaint(extra);
-      assert.equal(await extra.locator('[data-slot=breadcrumb] > [data-breadcrumb-column-path="/plain/"] [data-sort-indicator]').textContent(),'↓');
+      assert.equal(await extra.locator('[data-breadcrumb-column-path="/plain/"] [data-sort-indicator]').textContent(),'↓');
       assert.equal(await extra.locator('main [data-sort-field=name] [data-sort-indicator]').textContent(),'↑');
       assert.equal(new URL(page.url()).hash,'#sorts=_,name-desc','Opening the native link must leave its opener unchanged.');
     }finally{await extra.close();}
@@ -748,7 +749,7 @@ test('external navigation handles slow, stale, failed and offline column request
       await waitForCondition(page,urls=>urls.every(url=>document.shycometBreadcrumbRequests?.has(new URL(url,location.href).href)),expected.urls);
       assert.ok(heldScripts>0,'The controller must still be held when the head startup requests its parent fragments.');
       assert.deepEqual(requests.filter(url=>url!==next).sort(),expected.urls.sort(),'Each visible parent must load once, independently of the next-page prefetch.');
-      assert.equal(await page.locator('[data-slot=breadcrumb] [data-list-entry]').count(),0,'Reading fragments must not bypass runtime validation and rendering.');
+      assert.equal(await page.locator('[data-breadcrumb-column] [data-list-entry]').count(),0,'Reading fragments must not bypass runtime validation and rendering.');
       assert.equal(await page.evaluate(()=>document.documentElement.hasAttribute('data-breadcrumb-pending')),true);
       release();await page.waitForLoadState('load');await waitForBrowse(page);await afterPaintIfReady(page);
       const ready=await snapshot(page);

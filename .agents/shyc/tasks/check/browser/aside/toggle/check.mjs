@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import {setTheme} from '../../_shared/theme.mjs';
-import {activate,clickVisible,afterPaint} from '../../_shared/viewport.mjs';
+import {activate,clickVisible,afterPaint,visiblePoint} from '../../_shared/viewport.mjs';
 import {openArticle,openAside,readingState} from '../_shared/page.mjs';
 import {panCanvas} from '../../canvas/_shared/state.mjs';
+
+async function checkReadingFocus(content) {
+  assert.ok(await content.evaluate(node=>document.activeElement===node),'Focus must return to the reading column.');
+  await visiblePoint(content);
+}
 
 export async function check({page,baseUrl,options}) {
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -34,7 +39,8 @@ export async function check({page,baseUrl,options}) {
       await page.goto('about:blank');
       await page.setViewportSize({width,height:844});
       await openArticle(page,baseUrl+options.page);
-      await page.locator('.page-content').evaluate(node=>node.scrollIntoView({inline:'start',block:'nearest',behavior:'instant'}));
+      const content=page.locator('main.page-content');
+      await content.evaluate(node=>node.scrollIntoView({inline:'start',block:'nearest',behavior:'instant'}));
       await afterPaint(page);
       const collapsed=await readingState(page),toggle=page.locator('#document-aside-toggle'),close=page.locator('#document-aside-close');
       assert.ok(collapsed.left>=-1&&collapsed.right<=collapsed.viewport+1,'Reading column must fit in the viewport. '+JSON.stringify(collapsed));
@@ -55,7 +61,7 @@ export async function check({page,baseUrl,options}) {
         assert.equal(await page.locator('#document-aside').isVisible(),false);
         assert.deepEqual(await readingState(page),before,'Closing from the title control must preserve reading state.');
         await openAside(page,options.touch);
-        progress=await page.locator('.page-content').evaluate(node=>{node.scrollTop=700;return node.scrollTop;});
+        progress=await content.evaluate(node=>{node.scrollTop=700;return node.scrollTop;});
         assert.ok(progress>0,'Toggle checks need a scrollable article.');
         await page.locator('#document-aside a').first().evaluate(node=>node.focus({preventScroll:true}));
         const escapeBefore=await readingState(page);
@@ -64,10 +70,19 @@ export async function check({page,baseUrl,options}) {
         const escaped=await readingState(page);
         for(const key of ['width','height','x','left','y'])assert.equal(escaped[key],escapeBefore[key],'Escape must preserve reading state: '+key);
         assert.equal(escaped.canvasWidth,collapsed.canvasWidth,'Closing must remove the aside column.');
-        assert.equal(await page.evaluate(()=>document.activeElement.id),'main','Focus must leave the hidden aside.');
-        await page.locator('.page-content').evaluate(node=>{node.scrollTop=0;});
+        await checkReadingFocus(content);
+        if(!options.touch&&theme==='dark'&&await content.evaluate(node=>node.scrollHeight-node.clientHeight>node.scrollTop+1)) {
+          await page.keyboard.press('PageDown');
+          // Let native PageDown finish before resetting the column for the next toggle.
+          await page.waitForFunction(y=>{
+            const node=document.querySelector('main.page-content');
+            return node.scrollTop>y&&!node.hasAttribute('data-scrolling');
+          },escaped.y);
+          assert.equal((await readingState(page)).x,escaped.x,'PageDown must continue reading without panning the canvas.');
+        }
+        await content.evaluate(node=>{node.scrollTop=0;});
       }
-      await page.locator('.page-content').evaluate(node=>{
+      await content.evaluate(node=>{
         node.style.scrollMarginInlineStart='40px';node.scrollIntoView({inline:'start',block:'nearest',behavior:'instant'});node.style.scrollMarginInlineStart='';
       });
       await afterPaint(page);
@@ -88,16 +103,23 @@ export async function check({page,baseUrl,options}) {
         const closed=await readingState(page);
         assert.equal(closed.x,boundary,'Closing must let the browser clamp to the new canvas edge.');
         assert.equal(closed.y,beyond.y);assert.equal(closed.canvasWidth,partial.canvasWidth);
+        await checkReadingFocus(content);
       } else {await activate(page,close);}
       await toggle.evaluate(node=>node.focus({preventScroll:true}));
       const beforeKeyboard=await readingState(page);
       for(const [key,expanded] of [['Enter','true'],['Escape','false'],['Space','true'],['Space','false'],['Enter','true']]) {
         await page.keyboard.press(key);await afterPaint(page);
         assert.equal(await toggle.getAttribute('aria-expanded'),expanded,'Keyboard control must respond to '+key);
+        assert.ok(await toggle.evaluate(node=>document.activeElement===node),'The title control must keep keyboard focus.');
         assert.equal((await readingState(page)).x,beforeKeyboard.x,'Keyboard toggling must preserve horizontal position.');
       }
+      const beforeClose=await readingState(page);
       await close.evaluate(node=>node.focus({preventScroll:true}));await page.keyboard.press('Enter');await afterPaint(page);
-      assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      await checkReadingFocus(content);
+      const afterClose=await readingState(page);
+      assert.equal(afterClose.x,beforeClose.x,'Closing with Enter must preserve horizontal position.');
+      assert.equal(afterClose.y,beforeClose.y,'Closing with Enter must preserve reading progress.');
       await openAside(page,options.touch);
       await page.reload({waitUntil:'load'});
       assert.equal(await toggle.getAttribute('aria-expanded'),'true','Reload must retain the expanded aside.');

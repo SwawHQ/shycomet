@@ -14,8 +14,9 @@ export const readCanvas=async page=>({...await page.evaluate(()=>{
     const x=box.x-(view?.offsetLeft||0),right=box.right-(view?.offsetLeft||0);
     return {x:rtl?viewport-right:x,y:box.y-(view?.offsetTop||0),width:box.width,right:rtl?viewport-x:right};
   };
-  const main=document.querySelector('#main'),nav=document.querySelector('[data-root-navigation]'),content=document.querySelector('.page-content');
-  const breadcrumb=document.querySelector('[data-slot=breadcrumb]'),columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
+  const content=document.querySelector('main.page-content'),nav=document.querySelector('[data-root-navigation]');
+  const main=rect(content),start=content.querySelector(':scope > #main'),article=content.querySelector(':scope > article.prose');
+  const columns=[...document.querySelectorAll('.page-shell > nav[data-breadcrumb-column]')];
   const probe=window.__shycCanvasStartup;
   if(probe?.shifts)for(const entry of probe.shifts.takeRecords())if(!entry.hadRecentInput)probe.layoutShift+=entry.value;
   const collection=content.classList.contains('slot-main--collection');
@@ -23,7 +24,8 @@ export const readCanvas=async page=>({...await page.evaluate(()=>{
     return {href:column.dataset.breadcrumbCollectionHref,
       rows:[...column.querySelectorAll('[data-list-entry]')].map(link=>({path:new URL(link.href).pathname,text:link.textContent.trim()}))};
   });
-  return {direction,main:rect(main),nav:rect(nav),columns:columns.map(rect),mainDocumentX:rect(main).x+direction*(view?.pageLeft??scrollX),
+  return {direction,main,nav:rect(nav),columns:columns.map(rect),mainDocumentX:main.x+direction*(view?.pageLeft??scrollX),
+    start:start?rect(start):null,article:article?rect(article):null,
     canvasOffsetX:direction*(view?.pageLeft??scrollX)||0,canvasOffsetY:view?.pageTop??scrollY,readingY:content.scrollTop,
     viewport:view?.width||innerWidth,maxX:document.scrollingElement.scrollWidth-(view?.width||innerWidth),
     directoryMetadata:[...document.querySelectorAll('.document-meta__row--breadcrumb')].map(node=>({ariaLabel:node.getAttribute('aria-label'),html:node.innerHTML})),
@@ -31,9 +33,10 @@ export const readCanvas=async page=>({...await page.evaluate(()=>{
     collection,breadcrumbContent,
     layoutShift:probe?.layoutShift??null,
     parsed:probe?.parsed??null,firstFrameX:probe?.firstFrameX==null?null:direction*probe.firstFrameX,domContentLoaded:probe?.domContentLoaded??null,
-    reservedColumnsRetained:!!probe?.nav&&probe.nav===breadcrumb&&probe.nav.isConnected&&probe.columns.length===columns.length
+    reservedColumnsRetained:!!probe?.columns.length&&probe.columns.length===columns.length
       &&probe.columns.every((column,index)=>column===columns[index]&&column.isConnected),
-    breadcrumbAccessible:!!breadcrumb&&!breadcrumb.hasAttribute('aria-hidden')&&breadcrumb.getAttribute('aria-label')==='Breadcrumb'};
+    breadcrumbAccessible:columns.length>0&&columns.every((column,index)=>!column.hasAttribute('aria-hidden')
+      &&column.tabIndex===0&&!column.hasAttribute('role')&&column.getAttribute('aria-label')?.startsWith((index+1)+' · '))};
 }),root:await readRootState(page)});
 
 export async function panCanvas(page,left) {

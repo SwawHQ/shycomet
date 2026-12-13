@@ -32,7 +32,7 @@ export async function check({page,baseUrl,options}) {
     assert.ok(await staticPage.locator('[data-root-navigation] a[data-root-href][href]').count(),
       'Root navigation must retain native links without JavaScript.');
     assert.ok((await staticPage.locator('main').textContent()).trim(),'The main content must remain available without JavaScript.');
-    assert.equal(await staticPage.locator('[data-slot=breadcrumb] [data-list-entry]').count(),0,
+    assert.equal(await staticPage.locator('[data-breadcrumb-column]').count(),0,
       'Breadcrumb rows must load from shared fragments.');
     const sourceResponse=await staticPage.goto(baseUrl+options.column,{waitUntil:'load'});
     assert.ok(sourceResponse?.ok(),'The source collection must remain a native page.');
@@ -72,16 +72,16 @@ export async function check({page,baseUrl,options}) {
   const snapshot=async document=>({
     columns:(await readColumns(document)).map(({href,field,indicator,rows})=>({href,field,indicator,rows:rows.map(row=>row.key)})),
     root:await document.locator('[data-root-navigation] .is-current').evaluateAll(nodes=>nodes.map(node=>node.dataset.rootHref)),
-    breadcrumb:await document.locator('[data-slot=breadcrumb]').evaluate(nav=>({ariaHidden:nav.getAttribute('aria-hidden'),
+    breadcrumb:await document.locator('[data-breadcrumb-column]').evaluateAll(columns=>columns.map(nav=>({ariaHidden:nav.getAttribute('aria-hidden'),
       selected:[...nav.querySelectorAll('[data-list-entry].is-current')].map(link=>new URL(link.href).pathname),
-      current:[...nav.querySelectorAll('[data-list-entry][aria-current=page]')].map(link=>new URL(link.href).pathname)}))
+      current:[...nav.querySelectorAll('[data-list-entry][aria-current=page]')].map(link=>new URL(link.href).pathname)})))
   });
   const original=await snapshot(page),defaultUrl=new URL(target);defaultUrl.hash='';
   const fresh=await page.context().newPage();
   let defaults;
   try {await openPage(fresh,defaultUrl.href);defaults=await snapshot(fresh);}finally {await fresh.close();}
   const marker=await page.evaluate(()=>{
-    window.__shycFragmentNavigation=document.querySelector('[data-slot=breadcrumb]');
+    window.__shycFragmentNavigation=[...document.querySelectorAll('[data-breadcrumb-column]')];
     return window.__shycFragmentDocument=crypto.randomUUID();
   }),requests=[];
   const record=request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())requests.push(request.url());};
@@ -92,8 +92,10 @@ export async function check({page,baseUrl,options}) {
       await page.evaluate(hash=>{location.hash=hash;},hash);await page.waitForURL(url=>url.hash===(hash?'#'+hash:''));await waitForBrowse(page);await afterPaint(page);
       const defaultTarget=page.url();
       assert.deepEqual(await snapshot(page),defaults,'Missing or invalid source state must restore default links, selections and accessibility.');
-      assert.equal(await page.evaluate(()=>document.querySelector('[data-slot=breadcrumb]')===window.__shycFragmentNavigation),true,
-        'Fragment changes must retain the navigation node.');
+      assert.equal(await page.evaluate(()=>{
+        const columns=document.querySelectorAll('[data-breadcrumb-column]');
+        return window.__shycFragmentNavigation.every((node,index)=>index>=columns.length||node===columns[index]);
+      }),true,'Fragment changes must reuse the surviving columns.');
       await page.goBack();await page.waitForURL(target);await waitForBrowse(page);await afterPaint(page);
       assert.deepEqual(await snapshot(page),original,'Back must restore source columns, root and sorting in the same document.');
       await page.goForward();await page.waitForURL(defaultTarget);await waitForBrowse(page);await afterPaint(page);

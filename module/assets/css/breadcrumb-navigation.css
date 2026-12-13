@@ -1,18 +1,4 @@
-/* Breadcrumb columns use the same layout at every width; the document scrolls horizontally. */
-.breadcrumb-navigation {
-    display: contents;
-}
-
 .breadcrumb-column-sort:hover,
 .breadcrumb-column-sort:focus-visible {
     color: var(--link-hover);
-}
-
-@media print {
-    .breadcrumb-navigation {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(var(--navigation-column-inline), 100%), 1fr));
-        column-gap: var(--page-shell-gap-inline);
-        align-items: start;
-    }
 }

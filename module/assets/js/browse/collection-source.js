@@ -1,5 +1,7 @@
 import { normalizeFromPath } from './navigation-state.js';
 
+export const mainCollectionSelector = '[data-slot="main"][data-sortable="true"][data-sort-variant]';
+
 // 只有栏目数据行携带 row-item.html 输出的 data-kind。普通控件也可以使用 data-list-item。
 export const collectionRowSelector = ':scope > [data-list-item][data-kind]';
 
@@ -37,8 +39,7 @@ export function normalizeCollectionSource(source) {
     return normalized;
 }
 
-export function readPageCollectionSource() {
+export function readPageCollectionSource(list) {
     const logicalPath = normalizeFromPath(document.documentElement?.dataset.collectionPath || '');
-    const list = document.querySelector('.slot-main [data-sortable="true"]');
-    return logicalPath ? { logicalPath, defaultSort: list?.dataset.defaultSort || '' } : null;
+    return logicalPath ? { logicalPath, defaultSort: list.dataset.defaultSort || '' } : null;
 }

@@ -34,7 +34,7 @@ async function checkOpenResult(page,before,name,state,target) {
   assert.ok(after.mainDocumentX>before.mainDocumentX,'Article content must extend the canvas in the reading direction.');
   assert.equal(after.readingY,0,'A new article must start at the top.');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('shycomet:canvas-navigation')),null,'The one-navigation record must be consumed.');
-  const selected=page.locator('[data-slot=breadcrumb] [aria-current="page"][href]');
+  const selected=page.locator('[data-breadcrumb-column] [aria-current="page"][href]');
   const row=await selected.evaluateAll((nodes,target)=>{
     const node=nodes.find(node=>node.href===target);if(!node)return null;
     const box=node.getBoundingClientRect();return {x:box.x-(window.visualViewport?.offsetLeft||0),width:box.width};

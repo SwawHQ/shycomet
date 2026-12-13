@@ -192,8 +192,9 @@ test('time-tree rows share directory counts, navigation and ItemList without des
     assert.equal(typeof manifest.default,'string');
     assert.ok(manifest.default,'The physical path retains its terminal owner.');
     assert.ok(!['routes','from','paths'].some(key=>Object.hasOwn(manifest,key)));
-    const navigation=extractBlocks(articleHtml,'nav',tag=>extractTagAttribute(tag,'data-slot')==='breadcrumb');
-    assert.equal(navigation.length,1);assert.equal(extractStartTags(navigation[0].html,'a').length,0,'Article path rows load from shared HTML fragments.');
+    assert.equal(extractTagAttribute(body,'data-has-breadcrumb-columns'),'true');
+    assert.ok(!extractStartTags(articleHtml,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')),
+      'Article path columns load from shared HTML fragments.');
     const decoded=readBreadcrumbData(articleHtml,{directory:output});
     assert.ok(decoded.defaultColumns.length>0,'Default prefixes are derived from one terminal owner.');
     assert.ok(decoded.sources.some(source=>source.columns.some(column=>column.payload===decoded.defaultColumns[0].payload)),
@@ -322,7 +323,7 @@ test('time-tree article entry preserves source columns, sorting, reload and frag
     const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'}),page=await context.newPage();
     for(const prefix of ['','/zh']){
       await checkSource({page,baseUrl:server.getBaseUrl(),options:{page:prefix+'/archive/a/b/reserved/',column:prefix+'/archive/a/b/',article:prefix+'/p/range-start/'}});
-      const hrefs=await page.locator('[data-slot=breadcrumb] [data-breadcrumb-collection-href]').evaluateAll(nodes=>nodes.map(node=>node.dataset.breadcrumbCollectionHref));
+      const hrefs=await page.locator('[data-breadcrumb-collection-href]').evaluateAll(nodes=>nodes.map(node=>node.dataset.breadcrumbCollectionHref));
       for(const route of ['/archive/','/archive/a/','/archive/a/b/'])assert.ok(hrefs.includes(prefix+route),'Article retains the complete manual source path.');
     }
   }finally{try{if(browser)await browser.close();}finally{await server.stop();}}
@@ -338,9 +339,9 @@ test('a Lastmod edit removes the old source and an old from value restores the d
     server=await createStaticSiteServer(destination);await server.start();
     const type=loadChromium();browser=await type.launch({headless:true,executablePath:type.executablePath()});
     const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'}),page=await context.newPage();
-    const snapshot=()=>page.locator('[data-slot=breadcrumb]').evaluate(nav=>({
-      columns:[...nav.children].map(column=>column.dataset.breadcrumbCollectionHref||''),
-      current:[...nav.querySelectorAll('[data-list-entry][aria-current=page]')].map(link=>new URL(link.href).pathname)
+    const snapshot=()=>page.locator('[data-breadcrumb-column]').evaluateAll(columns=>({
+      columns:columns.map(column=>column.dataset.breadcrumbCollectionHref||''),
+      current:columns.flatMap(column=>[...column.querySelectorAll('[data-list-entry][aria-current=page]')].map(link=>new URL(link.href).pathname))
     }));
     await gotoAndWait(page,server.getBaseUrl()+'/p/range-override/');await waitForBrowse(page);await afterPaint(page);const defaults=await snapshot();
     await gotoAndWait(page,server.getBaseUrl()+'/p/range-override/#from=archive/a/b');await waitForBrowse(page);await afterPaint(page);

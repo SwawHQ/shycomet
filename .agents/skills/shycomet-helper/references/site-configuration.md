@@ -160,8 +160,9 @@ recursively. Paths are relative to the language output root, not `content/`.
 At the site root, recursive globs also include other language subdirectories;
 Pagefind still groups indexed content by its HTML language.
 The build passes the combined glob to Pagefind for file matching.
-All sources index full HTML text selected by `params.index.selector`, such as
-`.article .prose`. Use the same selector in all translations. No Pagefind HTML
+All sources index the text selected by `params.index.selector`. The reference
+site uses `.page-content` to include the title and body of each article.
+Use the same selector in all translations. No Pagefind HTML
 attributes are required. RSS follows RSS membership; file sources follow the
 glob and CSS selector, without additional sitemap or robots exclusions.
 An empty RSS selection still builds successfully. A search language without an

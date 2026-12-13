@@ -16,6 +16,7 @@ import {afterBrowseScript} from '../../../check/browser/_shared/_tests/fixtures.
 
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)),parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/browser-presentation');
 const collection='/d/presentation/child/',deep='/d/presentation/child/two/three/four/article-4/#from=d/presentation/child/two/three/four';
+const longTitle='Very long collection label 测试 '+('portable headings '.repeat(8)).trimEnd();
 const engines=[{name:'chromium',suffix:'',loadBrowser:loadChromium},{name:'webkit',suffix:'.webkit',loadBrowser:loadWebkit}];
 let work,skill,output;
 function write(file,text){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);}
@@ -41,7 +42,7 @@ before(()=>{
   write(path.join(content,'d/root-sibling.md'),'---\ntitle: Root sibling\nurl: d/root-sibling/\ndate: 2026-01-01\n---\nIndependent sortable root row.\n');
   const sections=['d/presentation','d/presentation/child','d/presentation/child/two','d/presentation/child/two/three','d/presentation/child/two/three/four'];
   for(const [index,section] of sections.entries()) {
-    write(path.join(content,section,'_index.md'),'---\ntitle: '+(index===0?'Very long collection label 测试 '+('portable headings '.repeat(8)):'Level '+index)+'\n---\n');
+    write(path.join(content,section,'_index.md'),'---\ntitle: '+(index===0?longTitle:'Level '+index)+'\n---\n');
     for(const [offset,name] of ['article','other'].entries())write(path.join(content,section,name+'.md'),
       `---\ntitle: ${name}\nurl: /${section}/${name}-${index}/\ndate: "2026-01-0${offset+1}T00:00:00+08:00"\n---\n\n## Chapter\n\n`+'Portable fixture content.\n\n'.repeat(20));
   }
@@ -70,7 +71,7 @@ test('Chromium keeps only sorting visible and retains accessible column names',{
   const state=report(cli('breadcrumb/header',['--page',collection,'--column','/d/presentation/','--widths','390,1440']));
   assert.equal(state.browser,'chromium');
   for(const result of state.details.cases) {
-    assert.ok(result.initial.label.startsWith('Very long collection label'),'Fixture must retain its full accessible name.');
+    assert.equal(result.initial.label,'2 · '+longTitle,'The second column must retain its number and full accessible name.');
     assert.equal(result.initial.label,result.sorted.label);assert.notEqual(result.initial.indicator,result.sorted.indicator);
   }
   const translated=cli('breadcrumb/header',['--page','/zh/discover/tooling/devtools/','--widths','390']);
@@ -140,20 +141,20 @@ test(name+' checks collection startup, sort previews and deep canvas geometry',{
 });
 
 test(name+' rejects empty loaded columns, shifted geometry and column replacement',{timeout:30000},()=>{
-  const empty=fixture('empty-'+name);inject(empty,'d/presentation/child','js',afterBrowseScript("document.querySelector('[data-slot=breadcrumb] [data-breadcrumb-column]').replaceChildren();"));
+  const empty=fixture('empty-'+name);inject(empty,'d/presentation/child','js',afterBrowseScript("document.querySelector('[data-breadcrumb-column]').replaceChildren();"));
   const missing=cli('canvas/first-paint'+suffix,['--page',collection,'--widths','390'],empty);assert.equal(missing.status,1);assert.match(missing.stderr,/Loaded breadcrumb columns must contain navigation rows/);
-  const shifted=fixture('shifted-'+name);inject(shifted,'d/presentation/child','js',"document.querySelector('[data-slot=breadcrumb] [data-breadcrumb-column]').style.transform='translateX(12px)';");
+  const shifted=fixture('shifted-'+name);inject(shifted,'d/presentation/child','js',"document.querySelector('[data-breadcrumb-column]').style.transform='translateX(12px)';");
   const changed=cli('canvas/first-paint'+suffix,['--page',collection,'--widths','390'],shifted);assert.equal(changed.status,1);assert.match(changed.stderr,/retain their initial geometry/);
-  const nodes=fixture('nodes-'+name);inject(nodes,'d/presentation/child','js',"const nav=document.querySelector('[data-slot=breadcrumb]');nav.replaceWith(nav.cloneNode(true));");
+  const nodes=fixture('nodes-'+name);inject(nodes,'d/presentation/child','js',"const nav=document.querySelector('[data-breadcrumb-column]');nav.replaceWith(nav.cloneNode(true));");
   const replaced=cli('canvas/first-paint'+suffix,['--page',collection,'--widths','390'],nodes);assert.equal(replaced.status,1);assert.match(replaced.stderr,/reuse its reserved/);
 });
 
 test(name+' rejects inconsistent canvas gaps, detached columns and nested horizontal scrollers',{timeout:30000},()=>{
   const gap=fixture('layout-gap-'+name);inject(gap,'d/presentation/child/two/three/four/article-4','css','.page-shell{column-gap:3px!important}');
   const uneven=cli('canvas/layout'+suffix,['--page',deep,'--widths','1280'],gap);assert.equal(uneven.status,1);assert.match(uneven.stderr,/share --page-shell-gap-inline/);
-  const detached=fixture('layout-detached-'+name);inject(detached,'d/presentation/child/two/three/four/article-4','js',"document.querySelector('.page').append(document.querySelector('[data-slot=breadcrumb] [data-breadcrumb-column]'));");
+  const detached=fixture('layout-detached-'+name);inject(detached,'d/presentation/child/two/three/four/article-4','js',"document.querySelector('.page').append(document.querySelector('[data-breadcrumb-column]'));");
   const outside=cli('canvas/layout'+suffix,['--page',deep,'--widths','1280'],detached);assert.equal(outside.status,1);assert.match(outside.stderr,/belong to the canvas/);
-  const nested=fixture('layout-scroll-'+name);inject(nested,'d/presentation/child/two/three/four/article-4','js',"const nav=document.querySelector('[data-slot=breadcrumb]'),group=document.createElement('div');group.style.cssText='display:grid;grid-auto-flow:column;grid-auto-columns:240px;inline-size:240px;overflow-x:auto';nav.before(group);group.append(nav);");
+  const nested=fixture('layout-scroll-'+name);inject(nested,'d/presentation/child/two/three/four/article-4','js',"const columns=document.querySelectorAll('[data-breadcrumb-column]'),group=document.createElement('div');group.style.cssText='display:grid;grid-auto-flow:column;grid-auto-columns:240px;inline-size:240px;overflow-x:auto';columns[0].before(group);group.append(...columns);");
   const scroller=cli('canvas/layout'+suffix,['--page',deep,'--widths','1280'],nested);assert.equal(scroller.status,1);assert.match(scroller.stderr,/nested horizontal scroller/);
 });
 }

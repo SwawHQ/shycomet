@@ -305,10 +305,22 @@ test(name+' opening history rejects root repair on reload and changed siblings o
 });
 
 test(name+' rejects replaced reserved columns and a layout moved by late scripts',{timeout:20000},()=>{
-  const replaced=fixture('replaced-'+name);script(replaced,"const nav=document.querySelector('[data-slot=breadcrumb]');nav.replaceWith(nav.cloneNode(true));");
+  const replaced=fixture('replaced-'+name);script(replaced,"const nav=document.querySelector('[data-breadcrumb-column]');nav.replaceWith(nav.cloneNode(true));");
   const nodes=cli('first-paint'+suffix,['--page',route,'--widths','390'],replaced);assert.equal(nodes.status,1);assert.match(nodes.stderr,/reuse its reserved/);
   const moved=fixture('moved-'+name);script(moved,"document.querySelector('#main').style.marginInlineStart='45px';");
   const layout=cli('first-paint'+suffix,['--page',route,'--widths','390'],moved);assert.equal(layout.status,1);assert.match(layout.stderr,/Main must not move/);
+});
+
+test(name+' rejects a late resize or shift of the article body alone',{timeout:30000},()=>{
+  for(const [key,change,message] of [
+    ['width',"maxInlineSize='300px'",/Article width must remain stable/],
+    ['shift',"transform='translateX(12px)'",/Article must not move/]
+  ]) {
+    const directory=fixture('article-'+key+'-'+name);
+    script(directory,"document.addEventListener('DOMContentLoaded',()=>{document.querySelector('main > article.prose').style."+change+";});");
+    const result=cli('first-paint'+suffix,['--page',route,'--widths','1440'],directory);
+    assert.equal(result.status,1);assert.match(result.stderr,message);
+  }
 });
 
 test(name+' retains original directory metadata and rejects runtime rewrites',{timeout:30000},()=>{

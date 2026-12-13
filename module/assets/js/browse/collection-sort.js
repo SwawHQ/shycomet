@@ -4,18 +4,11 @@ import {
     parseSortToken,
     toggleSortOrder
 } from './sort-policy.js';
-import { collectionEntry, collectionRowSelector, readPageCollectionSource } from './collection-source.js';
+import { isPlainPrimaryClick } from '../item.js';
+import { collectionEntry, collectionRowSelector, mainCollectionSelector, readPageCollectionSource } from './collection-source.js';
 import { refreshCollectionNavigation } from './collection-navigation.js';
 import { readRequestedSortToken } from './collection-items.js';
 import { applyFromPathToUrl, readCurrentFromPath, applySortsTokensToUrl, buildCurrentPageSortsTokens } from './navigation-state.js';
-
-function writeSortToken(token, defaultToken) {
-    const source = readPageCollectionSource();
-    if (!source) return;
-    const url = new URL(window.location.href);
-    applySortsTokensToUrl(url, buildCurrentPageSortsTokens(source.logicalPath, token, defaultToken));
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-}
 
 function readRowValue(row, fieldConfig) {
     if (!row || !fieldConfig) return '';
@@ -39,12 +32,19 @@ function readRowStableKey(row) {
     }
 }
 
-function applySortableList(list) {
+function applyMainSort() {
+    const list = document.querySelector(mainCollectionSelector);
+    if (!list) return;
     const variantName = (list.dataset.sortVariant || '').toLowerCase();
     const variant = SORT_VARIANTS[variantName];
     if (!variant) return;
 
-    const pageCollectionSource = readPageCollectionSource();
+    const pageCollectionSource = readPageCollectionSource(list);
+    if (pageCollectionSource && readCurrentFromPath()) {
+        const url = new URL(window.location.href);
+        applyFromPathToUrl(url, '');
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
     const currentToken = readRequestedSortToken(variantName, pageCollectionSource?.logicalPath, pageCollectionSource?.defaultSort || variant.defaultToken);
     const current = parseSortToken(currentToken);
     if (!variant.fields[current.field]) return;
@@ -81,50 +81,35 @@ function applySortableList(list) {
     refreshCollectionNavigation(list, variantName, currentToken, pageCollectionSource);
 }
 
-function applySortableLists() {
-    if (readPageCollectionSource() && readCurrentFromPath()) {
-        const url = new URL(window.location.href);
-        applyFromPathToUrl(url, '');
-        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    }
-    const lists = Array.from(document.querySelectorAll('[data-sortable="true"][data-sort-variant]'));
-    lists.forEach(applySortableList);
-}
-
-function initSortableLists() {
-    applySortableLists();
+function initMainSort() {
+    applyMainSort();
 
     document.addEventListener('click', (event) => {
-        const control = event.target.closest('a[data-sort-control="true"]');
-        if (!control) return;
-        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey
-            || event.shiftKey || event.altKey || control.hasAttribute('download')
-            || (control.target && control.target !== '_self')) return;
-
-        const list = control.closest('[data-sortable="true"][data-sort-variant]');
-        if (!list) return;
+        const control = event.target.closest?.('a[data-sort-control="true"]');
+        if (!control || !isPlainPrimaryClick(event, control)) return;
+        const list = control.closest('[data-list-header]')?.parentElement;
+        if (!list?.matches(mainCollectionSelector)) return;
 
         const variantName = (list.dataset.sortVariant || '').toLowerCase();
         const variant = SORT_VARIANTS[variantName];
         const field = (control.dataset.sortField || '').toLowerCase();
         const defaultOrder = (control.dataset.sortDefaultOrder || 'asc').toLowerCase();
-        const source = readPageCollectionSource();
-        const defaultToken = source?.defaultSort || variant?.defaultToken || '';
-        const currentToken = readRequestedSortToken(variantName, source?.logicalPath, defaultToken);
+        const source = readPageCollectionSource(list);
+        if (!source || !variant?.fields[field]) return;
+        const defaultToken = source.defaultSort || variant.defaultToken;
+        const currentToken = readRequestedSortToken(variantName, source.logicalPath, defaultToken);
         const current = parseSortToken(currentToken);
         const nextOrder = current.field === field ? toggleSortOrder(current.order) : defaultOrder;
         const nextToken = `${field}-${nextOrder}`;
 
-        if (!variant || !variant.fields[field]) return;
-
         event.preventDefault();
-        writeSortToken(nextToken, defaultToken);
-        applySortableLists();
+        const url = new URL(window.location.href);
+        applySortsTokensToUrl(url, buildCurrentPageSortsTokens(source.logicalPath, nextToken, defaultToken));
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        applyMainSort();
         window.dispatchEvent(new Event('shycomet:sortschange'));
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    initSortableLists();
-});
-window.addEventListener('hashchange', applySortableLists);
+document.addEventListener('DOMContentLoaded', initMainSort);
+window.addEventListener('hashchange', applyMainSort);

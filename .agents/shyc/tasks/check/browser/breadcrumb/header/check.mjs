@@ -9,7 +9,7 @@ async function readHeader(header) {
     if(!sort||!arrow)return null;
     const bounds=node.getBoundingClientRect(),sortBox=sort.getBoundingClientRect(),arrowBox=arrow.getBoundingClientRect();
     return {width:node.clientWidth,contentWidth:node.scrollWidth,left:bounds.left,right:bounds.right,height:bounds.height,
-      label:list.getAttribute('aria-label'),role:list.getAttribute('role'),
+      label:list.getAttribute('aria-label'),navigation:list.matches('.page-shell > nav:not([role])'),
       repeatedName:!!node.querySelector('.breadcrumb-column-label,.breadcrumb-column-separator'),
       rowHeight:list.querySelector('[data-list-entry]')?.getBoundingClientRect().height,
       border:parseFloat(getComputedStyle(node).borderBottomWidth),
@@ -21,7 +21,7 @@ async function readHeader(header) {
 
 function checkHeader(state) {
   assert.ok(state,'Column must have a sort control and direction indicator.');
-  assert.ok(state.label&&state.role==='group','Column must retain its accessible name.');
+  assert.ok(state.navigation&&state.label?.trim(),'Each navigation column must retain its accessible name.');
   assert.ok(!state.repeatedName,'Column header must show only sorting.');
   assert.ok(state.sortField&&state.action?.includes(state.sortField)&&state.sortTitle===state.action,'Sort control must name its field and retain its accessible action.');
   assert.ok(state.width>0&&state.sortWidth>0&&state.arrowWidth>0&&state.visible,'Sort control must be visible.');

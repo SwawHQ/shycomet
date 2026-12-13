@@ -58,7 +58,7 @@ export async function check({page,baseUrl,options}) {
   assert.ok(response?.ok(),'Origin page must return a successful response.');
   await page.locator(`[data-root-href=${JSON.stringify(new URL(target).pathname)}]`).click();
   await page.waitForURL(target);
-  const contract = await page.locator('.slot-main [data-list-view]').evaluate(list=>({
+  const contract = await page.locator('.slot-main.item-list[data-list-view]').evaluate(list=>({
     view:list.dataset.listView,sortable:list.hasAttribute('data-sortable')||!!list.querySelector('[data-sortable]'),
     buttons:[...list.querySelectorAll('[data-theme-choice]')].map(button=>({mode:button.dataset.themeChoice,tag:button.tagName}))
   }));

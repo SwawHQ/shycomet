@@ -32,6 +32,7 @@
 {{- return (dict
   "has_breadcrumb" $hasBreadcrumbCapability
   "sortable" $hasSortableCollection
+  "main_list" (partial "feature-browse/collection/main-list.html" (dict "page" . "config" $collectionConfig))
   "has_breadcrumb_columns" $hasBreadcrumbColumns
   "data" $browserNavigationData
   "page_source" $pageCollectionSource

@@ -8,12 +8,11 @@ import {
     buildCurrentPageSortsTokens,
 } from './navigation-state.js';
 import { readRequestedSortToken } from './collection-items.js';
-import { collectionEntry, collectionRowSelector, readPageCollectionSource } from './collection-source.js';
+import { collectionEntry, collectionRowSelector, mainCollectionSelector, readPageCollectionSource } from './collection-source.js';
 import { readCollectionSortCopy, formatSortAction } from './collection-sort-copy.js';
 
-function buildSortHref(token, defaultToken) {
+function buildSortHref(token, defaultToken, source) {
     const url = new URL(window.location.href);
-    const source = readPageCollectionSource();
     if (!source) return '';
     applySortsTokensToUrl(url, buildCurrentPageSortsTokens(source.logicalPath, token, defaultToken));
     return `${url.pathname}${url.search}${url.hash}`;
@@ -55,13 +54,14 @@ function updateCollectionEntryLinks(list, variantName, currentToken, pageCollect
     });
 }
 
-function updateCollectionSortControls(list, variantName, currentToken, defaultToken) {
+function updateCollectionSortControls(list, variantName, currentToken, source) {
     const variant = SORT_VARIANTS[variantName];
     const current = parseSortToken(currentToken);
     if (!variant || !current) return;
+    const defaultToken = source?.defaultSort || variant.defaultToken;
     const copy = readCollectionSortCopy();
 
-    list.querySelectorAll('a[data-sort-control="true"]').forEach((control) => {
+    list.querySelectorAll(':scope > [data-list-header] a[data-sort-control="true"]').forEach((control) => {
         const field = (control.dataset.sortField || '').toLowerCase();
         const defaultOrder = (control.dataset.sortDefaultOrder || 'asc').toLowerCase();
         const active = field === current.field;
@@ -70,7 +70,7 @@ function updateCollectionSortControls(list, variantName, currentToken, defaultTo
         const indicator = control.querySelector('[data-sort-indicator]');
         const actionLabel = formatSortAction(copy, field, nextOrder);
 
-        control.href = buildSortHref(nextToken, defaultToken);
+        control.href = buildSortHref(nextToken, defaultToken, source);
         control.dataset.sortActive = active ? 'true' : 'false';
         if (actionLabel) {
             control.title = actionLabel;
@@ -84,19 +84,19 @@ function updateCollectionSortControls(list, variantName, currentToken, defaultTo
 
 export function refreshCollectionNavigation(list, variantName, currentToken, pageCollectionSource) {
     if (!(list instanceof Element)) return;
-    updateCollectionSortControls(list, variantName, currentToken, pageCollectionSource?.defaultSort || SORT_VARIANTS[variantName]?.defaultToken);
+    updateCollectionSortControls(list, variantName, currentToken, pageCollectionSource);
     updateCollectionEntryLinks(list, variantName, currentToken, pageCollectionSource);
 }
 
 export function refreshMainCollectionNavigation() {
-    const list = document.querySelector('.slot-main [data-sortable="true"][data-sort-variant]');
+    const list = document.querySelector(mainCollectionSelector);
     if (!(list instanceof Element)) return;
 
     const variantName = (list.dataset.sortVariant || '').toLowerCase();
     const variant = SORT_VARIANTS[variantName];
     if (!variant) return;
 
-    const source = readPageCollectionSource();
+    const source = readPageCollectionSource(list);
     const currentToken = readRequestedSortToken(variantName, source?.logicalPath, source?.defaultSort || variant.defaultToken);
     refreshCollectionNavigation(list, variantName, currentToken, source);
 }

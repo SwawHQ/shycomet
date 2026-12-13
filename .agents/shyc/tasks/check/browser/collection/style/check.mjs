@@ -68,7 +68,7 @@ export async function check({page,baseUrl,options}) {
       checkFocus(rootFocus,'A');checkFocus(choiceFocus,'BUTTON');
 
       await visit(page,baseUrl+options.page);await setTheme(page,theme);await clearInput(page);
-      const current=page.locator('[data-slot=breadcrumb] .item-control.is-current').first(),other=page.locator('[data-slot=breadcrumb] .item-control:not(.is-current)').first();
+      const current=page.locator('[data-breadcrumb-column] .item-control.is-current').first(),other=page.locator('[data-breadcrumb-column] .item-control:not(.is-current)').first();
       const breadcrumbSelected=await readPaint(current),breadcrumbRootSelected=await readPaint(rootCurrent(page));
       assert.deepEqual(breadcrumbRootSelected,selected,'Article root selection must reuse the settings-page style.');
       assert.deepEqual(breadcrumbSelected,selected,'Breadcrumb rows must reuse root selection styles.');
@@ -76,7 +76,7 @@ export async function check({page,baseUrl,options}) {
       const breadcrumbFocus=await readFocus(page,current);checkFocus(breadcrumbFocus,'A');
 
       await visit(page,baseUrl+options.collection);await setTheme(page,theme);await clearInput(page);
-      const row=page.locator('.slot-main .item-list .item-control').first();
+      const row=page.locator('.slot-main.item-list .item-control').first();
       const mainHover=await readHover(row);assert.deepEqual(mainHover,hover,'Main collection rows must reuse root hover styles.');
       const mainFocus=await readFocus(page,row);checkFocus(mainFocus,'A');
       for(const focus of [choiceFocus,breadcrumbFocus,mainFocus])assert.deepEqual({...focus,tag:'A'},rootFocus,'All collection controls must share keyboard focus styles.');

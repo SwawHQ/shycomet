@@ -22,8 +22,8 @@ test('search file selection preserves subpaths and rejects invalid selections',(
     fs.writeFileSync(path.join(root,'zh/post/index.html'),'<article>body</article>');
     const file=path.join(root,'site/search-index.json');
     const write=groups=>fs.writeFileSync(file,JSON.stringify({base:'https://example.org/sub/',groups:groups.map(g=>({source:'rss',root:'/sub/zh/',...g}))}));
-    write([{selector:'.article.prose',urls:['/sub/zh/post/']}]);
-    const args=searchArguments(root);assert.equal(args.at(-1),'zh/post/index.html');assert.equal(args[5],'.article.prose');
+    write([{selector:'.page-content',urls:['/sub/zh/post/']}]);
+    const args=searchArguments(root);assert.equal(args.at(-1),'zh/post/index.html');assert.equal(args[5],'.page-content');
     write([{selector:'.article',urls:['https://other.org/sub/zh/post/']}]);
     assert.throws(()=>searchArguments(root),/outside site/);
     write([{selector:'.article',urls:['/sub/zh/post/']},{selector:'main',urls:[]}]);
