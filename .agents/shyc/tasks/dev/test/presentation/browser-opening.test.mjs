@@ -169,7 +169,7 @@ test(name+' animates only the clipped collapse offset without extending the canv
       const animate=Element.prototype.animate;
       Element.prototype.animate=function(...args){
         const animation=animate.apply(this,args);
-        if(this.matches('.reading-group')){
+        if(this.matches('.page-content')){
           window.collapseStart={x:scrollX,width:document.documentElement.scrollWidth,
             shift:new DOMMatrix(getComputedStyle(this).transform).m41};
           window.collapseFinished=animation.finished;
@@ -193,7 +193,7 @@ test(name+' animates only the clipped collapse offset without extending the canv
       const result=await page.evaluate(async()=>{
         await window.collapseFinished;
         return {start:window.collapseStart,x:scrollX,width:document.documentElement.scrollWidth,
-          transform:getComputedStyle(document.querySelector('.reading-group')).transform};
+          transform:getComputedStyle(document.querySelector('.page-content')).transform};
       });
       assert.ok(Math.abs(before-result.x)>50);
       if(reducedMotion==='reduce')assert.equal(result.start,undefined);

@@ -16,7 +16,7 @@ params:
     # 默认语言位于站点根目录时，** 也会覆盖其他语言子目录。
     source: rss
     # 页内内容范围；使用已有的 class、id 或属性，各语言保持相同。
-    selector: ".article .prose"
+    selector: ".article.prose"
   labels:
     prompt: "输入关键词，搜索当前语言的内容。"
     loading: "正在搜索…"

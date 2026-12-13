@@ -62,14 +62,14 @@ test('the language root always opens with navigation only',async()=>{
   for(const [prefix] of languages) {
     const html=htmlAt(output,prefix);
     assert.doesNotMatch(html,/art-wind/);
-    assert.ok(!extractStartTags(html,'div').some(tag=>extractTagAttribute(tag,'class').split(/\s+/).includes('reading-group')));
-    assert.ok(!extractStartTags(html,'div').some(tag=>extractTagAttribute(tag,'class').split(/\s+/).includes('page-content')));
+    assert.equal(extractStartTags(html,'main').length,0);
     const [main]=extractBlocks(html,'div',tag=>extractTagAttribute(tag,'id')==='main');
     assert.equal(extractTagAttribute(main.open,'role'),'main');
     assert.ok(main.inner.includes('data-root-navigation'));
-    assert.equal(extractStartTags(html,'nav').filter(tag=>tag.includes('data-root-navigation')).length,1);
+    const roots=extractStartTags(html,'nav').filter(tag=>tag.includes('data-root-navigation'));
+    assert.equal(roots.length,1);
+    assert.ok(extractTagAttribute(roots[0],'class').split(/\s+/).includes('page-rail'));
     assert.equal(extractTagAttribute(extractStartTags(html,'body')[0],'data-home-navigation'),'true');
-    assert.equal(extractStartTags(html,'div').filter(tag=>extractTagAttribute(tag,'class').split(/\s+/).includes('page-rail')).length,1);
   }
   await checked(output);
 });

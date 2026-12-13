@@ -18,7 +18,7 @@ export const readCanvas=async page=>({...await page.evaluate(()=>{
   const breadcrumb=document.querySelector('[data-slot=breadcrumb]'),columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
   const probe=window.__shycCanvasStartup;
   if(probe?.shifts)for(const entry of probe.shifts.takeRecords())if(!entry.hadRecentInput)probe.layoutShift+=entry.value;
-  const collection=main.classList.contains('slot-main--collection');
+  const collection=content.classList.contains('slot-main--collection');
   const breadcrumbContent=columns.map(column=>{
     return {href:column.dataset.breadcrumbCollectionHref,
       rows:[...column.querySelectorAll('[data-list-entry]')].map(link=>({path:new URL(link.href).pathname,text:link.textContent.trim()}))};
@@ -46,6 +46,26 @@ export async function panCanvas(page,left) {
   },left);
 }
 
+// Measure from the shell's logical start. Its scrollable tail can extend past
+// its box, even when the no-script RTL page scrolls on body.
+export const readCanvasTail=page=>page.evaluate(()=>{
+  const shell=document.querySelector('.page-shell'),style=getComputedStyle(shell);
+  const view=window.visualViewport,offset=view?.offsetLeft??0,viewport=view?.width??innerWidth;
+  const rtl=style.direction==='rtl',rect=node=>{
+    const box=node.getBoundingClientRect();
+    return rtl?{start:viewport-box.right+offset,end:viewport-box.left+offset}
+      :{start:box.left-offset,end:box.right-offset};
+  };
+  const columns=[...shell.querySelectorAll(':scope > .page-content,:scope > .document-aside')]
+    .filter(node=>node.getClientRects().length);
+  const mainLeft=rect(columns[0]).start,lastRight=rect(columns.at(-1)).end;
+  const padding=parseFloat(style.paddingInlineEnd);
+  return {mainLeft,lastRight,readingWidth:lastRight-mainLeft,viewport,rtl,padding,
+    edge:parseFloat(getComputedStyle(document.body).paddingInlineStart),
+    canvasWidth:document.querySelector('.page').getBoundingClientRect().width,
+    tail:shell.scrollWidth-(lastRight-rect(shell).start)-padding};
+});
+
 export async function assertCanvasEnd(page) {
   const scripting=await page.evaluate(()=>{
     const direction=getComputedStyle(document.documentElement).direction==='rtl'?-1:1;
@@ -58,22 +78,12 @@ export async function assertCanvasEnd(page) {
     return matchMedia('(scripting: enabled)').matches;
   });
   if(scripting)await afterPaint(page);
-  const state=await page.evaluate(()=>{
-    const columns=[...document.querySelectorAll('.page-content,.document-aside')].filter(node=>node.getClientRects().length);
-    const first=columns[0].getBoundingClientRect(),last=columns.at(-1).getBoundingClientRect(),view=window.visualViewport;
-    const group=document.querySelector('.reading-group').getBoundingClientRect();
-    const style=getComputedStyle(document.querySelector('.page-shell')),offset=view?.offsetLeft??0;
-    const rtl=style.direction==='rtl',viewport=view?.width??innerWidth;
-    return {mainLeft:rtl?viewport-first.right+offset:first.left-offset,lastRight:rtl?viewport-last.left+offset:last.right-offset,groupWidth:rtl?first.right-last.left:last.right-first.left,
-      canvasWidth:document.querySelector('.page').getBoundingClientRect().width,viewport:view?.width??innerWidth,
-      edge:parseFloat(getComputedStyle(document.body).paddingInlineStart),padding:parseFloat(style.paddingInlineEnd),
-      tail:rtl?last.left-group.left:group.right-last.right};
-  });
-  assert.ok(Math.abs(state.tail-Math.max(0,state.canvasWidth-state.groupWidth))<=1,'Tail space must fill only the unused reading-group width.');
-  if(state.groupWidth<=state.canvasWidth+1)assert.ok(Math.abs(state.mainLeft-state.edge)<=1,
-    'At the canvas end, the final reading group must align with the page edge: '+JSON.stringify(state));
+  const state=await readCanvasTail(page);
+  assert.ok(Math.abs(state.tail-Math.max(0,state.canvasWidth-state.readingWidth))<=1,'Tail space must fill only the unused canvas width: '+JSON.stringify(state));
+  if(state.readingWidth<=state.canvasWidth+1)assert.ok(Math.abs(state.mainLeft-state.edge)<=1,
+    'At the canvas end, the main column must align with the page edge: '+JSON.stringify(state));
   else {
-    assert.ok(Math.abs(state.tail)<=1,'An oversized reading group must have no tail space.');
+    assert.ok(Math.abs(state.tail)<=1,'Reading columns wider than the canvas must have no tail space.');
     assert.ok(Math.abs(state.lastRight-state.viewport+state.padding)<=1,'At the canvas end, the last column must reach the inline-end page edge.');
   }
   return state;

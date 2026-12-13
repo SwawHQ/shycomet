@@ -96,7 +96,7 @@ test('wall validates options and can switch the home back to navigation',()=>{
   [s=>s.replace('details: title','caption: title'),/unsupported params.wall.caption/],
   ...[[0,/size must be a map/],[{width:'auto',height:'auto'},/cannot both be auto/],[{width:200},/requires both/],[{width:0,height:200},/size.width must be/],[{width:true,height:200},/size.width must be/],[{width:'200',height:200},/size.width must be/],[{width:200,height:641},/size.height must be/],[{width:200,height:200,depth:1},/unsupported params.wall.size.depth/]].map(([value,error])=>[s=>s.replace(JSON.stringify(sizes['equal-height']),JSON.stringify(value)),error])
  ]) {write(home,replace(section()));const result=build();assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,expected);}
- write(home,'---\ntitle: Home\ndescription: Home fixture.\nlayout: page-root-navigation\n---\n{{< art-wind >}}{}{{< /art-wind >}}');passed(build());assert.doesNotMatch(fs.readFileSync(path.join(output,'index.html'),'utf8'),/data-art=|class=.?reading-group/);
+ write(home,'---\ntitle: Home\ndescription: Home fixture.\nlayout: page-root-navigation\n---\n{{< art-wind >}}{}{{< /art-wind >}}');passed(build());assert.doesNotMatch(fs.readFileSync(path.join(output,'index.html'),'utf8'),/data-art=|<main\b/);
  write(home,original);passed(build());
 });
 for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RTL, details and homepage lineage',async()=>{
@@ -120,7 +120,10 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     if(sizes[layout].width!=='auto'&&sizes[layout].height!=='auto')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-sizes[layout].width/sizes[layout].height)<.03,'configured crop ratio');
     if(layout==='equal-height'||layout==='masonry')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-img.ratio)<.03,'original ratio');
     if(layout==='equal-height'&&direction==='vertical') {
-     const available=await page.locator('.reading-group').evaluate(el=>parseFloat(el.style.getPropertyValue('--wall-width')));
+     const {available,actual}=await page.locator('.page-content').evaluate(el=>({
+      available:parseFloat(el.style.getPropertyValue('--wall-width')),actual:el.getBoundingClientRect().width
+     }));
+     assert.ok(Math.abs(actual-available)<1,'The vertical wall must use the available column width.');
      for(const img of state.images) {
       assert.ok(img.width<=available+1,'wide cards fit the available width');
       assert.ok(Math.abs(img.height-Math.min(200,available/img.ratio))<1,'only an oversized card shrinks; other cards keep their target height');
@@ -156,7 +159,7 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     assert.equal(await page.locator('.breadcrumb-column').count(),depth);
     assert.equal(await page.locator('.breadcrumb-column .wall-card').count(),0);
     assert.equal(await page.locator('.wall-card-title').count(),0);assert.ok(await page.locator('.wall-dots').count()>0);
-    const sizes=await page.evaluate(()=>({columns:[...document.querySelectorAll('.breadcrumb-column')].map(el=>el.getBoundingClientRect().width),wall:parseFloat(document.querySelector('.reading-group').style.getPropertyValue('--wall-width'))}));
+    const sizes=await page.evaluate(()=>({columns:[...document.querySelectorAll('.breadcrumb-column')].map(el=>el.getBoundingClientRect().width),wall:parseFloat(document.querySelector('.page-content').style.getPropertyValue('--wall-width'))}));
     assert.ok(sizes.columns.every(w=>Math.abs(w-225)<1));
     if(width===1440)assert.ok(sizes.wall<1440-(depth+1)*225,'parent columns reduce available wall width');
    }

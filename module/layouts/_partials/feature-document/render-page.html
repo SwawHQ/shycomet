@@ -2,12 +2,10 @@
 {{- with .page -}}
 {{- partial "./validate-heading.html" . -}}
 {{- $aside := partialCached "./aside-model.html" . .RelPermalink -}}
-<article class="article">
-  <div class="prose">
-    {{ partial "./heading.html" (dict "page" . "aside" $aside) }}
-    {{- partial "./body.html" . -}}
-    {{ $appendix }}
-  </div>
+<article id="main" tabindex="-1" class="article prose">
+  {{ partial "./heading.html" (dict "page" . "aside" $aside) }}
+  {{- partial "./body.html" . -}}
+  {{ $appendix }}
 </article>
 {{- if and .IsPage (index (partial "system-ui/page-slots.html" (dict "ctx" .)) "meta") -}}
   {{- partial "./schema.html" . -}}

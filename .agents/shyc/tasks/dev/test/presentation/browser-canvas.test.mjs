@@ -74,8 +74,8 @@ test(name+' sizes collection columns from fixed lists and preserves reading widt
 
 test(name+' rejects collection width drift, narrowed reading columns and missing shared classes',{timeout:15000},()=>{
   for(const [id,rule,message] of [
-    ['main','.slot-main--collection{min-inline-size:88ch!important}',/Collection main width must fit/],
-    ['scrollbar','.page-content:has(> .slot-main--collection){inline-size:600px!important}',/reading column must fit/],
+    ['intro','.collection-body{inline-size:100px!important}',/introduction must follow/],
+    ['scrollbar','.slot-main--collection{inline-size:600px!important}',/reading column must fit/],
     ['list','.item-list--name{inline-size:100px!important}',/list width must match/]
   ]) {
     const broken=fixture('width-'+id+'-'+name);css(broken,rule,'d/canvas-names');
@@ -90,10 +90,10 @@ test(name+' rejects collection width drift, narrowed reading columns and missing
   assert.equal(column.status,1);assert.match(column.stderr,/Every scroll column must use \.page-column/);
 });
 
-test(name+' rejects a missing static reading-group minimum at wide viewports',{timeout:15000},()=>{
+test(name+' rejects missing static tail space at wide viewports',{timeout:15000},()=>{
   const args=['--page',route,'--widths','2560'];
   const valid=cli('layout'+suffix,args);assert.equal(valid.status,0,valid.stdout+valid.stderr);
-  const broken=fixture('static-group-minimum-'+name);css(broken,'@media (scripting:none){.reading-group{min-inline-size:0!important}}');
+  const broken=fixture('static-tail-'+name);css(broken,'@media (scripting:none){.page-shell::before{content:none!important}}');
   const result=cli('layout'+suffix,args,broken);
   assert.equal(result.status,1);assert.match(result.stderr,/Tail space must fill only/);
 });

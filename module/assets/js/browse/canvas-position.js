@@ -70,7 +70,7 @@ export function initCanvasPosition() {
             const delta = (window.visualViewport?.pageLeft ?? scrollX) - targetX;
             if (Math.abs(delta) > 1) {
                 // The shell supplies the scroll extent. Move its visible tracks inside it.
-                const tracks = main.closest('.page-shell').querySelectorAll('.page-rail, [data-breadcrumb-column], .reading-group');
+                const tracks = main.closest('.page-shell').querySelectorAll('.page-column');
                 for (const track of tracks) {
                     track.animate([{ transform: `translateX(${delta}px)` }, { transform: 'none' }],
                         { duration: 70, easing: 'ease-in-out' });

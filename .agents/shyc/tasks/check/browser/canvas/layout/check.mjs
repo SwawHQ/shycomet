@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {afterPaint,waitForBrowse} from '../../_shared/viewport.mjs';
-import {assertCanvasEnd} from '../_shared/state.mjs';
+import {assertCanvasEnd,readCanvasTail} from '../_shared/state.mjs';
 import {touchDrag} from '../_shared/touch.mjs';
 
 const staticState=page=>page.evaluate(()=>{
@@ -60,7 +60,7 @@ export async function checkStaticLayout({browser,baseUrl,options}) {
             for(const y of [Math.max(.5,padding/2),1,(view?.height??innerHeight)-1]) {
               let node=document.elementFromPoint(x+(view?.offsetLeft??0),y+(view?.offsetTop??0)),nested=false;
               for(;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement)
-                if(!node.matches('.page,.page-shell,.reading-group')&&/auto|scroll/.test(getComputedStyle(node).overflowX)
+                if(!node.matches('.page,.page-shell')&&/auto|scroll/.test(getComputedStyle(node).overflowX)
                   &&node.scrollWidth>node.clientWidth+1){nested=true;break;}
               if(!nested)return {x,y};
             }
@@ -104,8 +104,9 @@ export async function check({page,baseUrl,options}) {
         const box=node.getBoundingClientRect(),x=box.x-(view?.offsetLeft||0),right=box.right-(view?.offsetLeft||0);
         return {x:rtl?viewport-right:x,y:box.y-(view?.offsetTop||0),width:box.width,right:rtl?viewport-x:right,height:box.height};
       };
-      const nav=document.querySelector('[data-root-navigation]'),main=document.querySelector('#main'),content=document.querySelector('.page-content'),prose=document.querySelector('.prose'),footer=document.querySelector('.slot-footer');
-      const collection=main.classList.contains('slot-main--collection'),list=collection?main.querySelector('.item-list'):null;
+      const nav=document.querySelector('[data-root-navigation]'),main=document.querySelector('main.page-content'),prose=document.querySelector('.prose'),footer=document.querySelector('.slot-footer');
+      const start=main.querySelector(':scope > #main[tabindex="-1"]');
+      const collection=main.classList.contains('slot-main--collection'),list=collection?main.querySelector(':scope > .item-list'):null;
       const inlineSpace=(node,properties)=>properties.reduce((sum,key)=>sum+Number.parseFloat(getComputedStyle(node)[key]),0);
       const columns=[...document.querySelectorAll('[data-slot=breadcrumb] [data-breadcrumb-column]')];
       const probe=document.createElement('div');
@@ -115,16 +116,12 @@ export async function check({page,baseUrl,options}) {
       const declared={column:measure('var(--navigation-column-inline)'),gap:measure('var(--page-shell-gap-inline)'),main:measure('var(--main-column-inline)')};
       if(list){list.append(probe);declared.list=measure('var(--list-inline-size)');}
       probe.remove();
-      const tracks=[nav,...columns,main].filter(Boolean).map(rect),canvas=document.querySelector('.page-shell'),group=canvas.querySelector(':scope > .reading-group');
-      const tailColumns=[...canvas.querySelectorAll('.page-content,.document-aside')].filter(node=>node.getClientRects().length);
-      const tailColumnsWidth=rect(tailColumns.at(-1)).right-rect(tailColumns[0]).x;
-      const tail=rect(group).right-rect(tailColumns.at(-1)).right;
+      const tracks=[nav,...columns,main].filter(Boolean).map(rect),canvas=document.querySelector('.page-shell');
       const scrollColumns=[...document.querySelectorAll('.page-column,.page-rail,.breadcrumb-column,.page-content,.document-aside')];
-      const unifiedCanvas=document.querySelectorAll('.page-shell').length===1&&canvas.querySelectorAll('.reading-group').length===1
-        &&getComputedStyle(group).overflowX==='visible'&&getComputedStyle(group).overflowY==='visible'&&scrollColumns.every(column=>{
-        let parent=column.parentElement;
-        while(parent&&parent!==canvas&&getComputedStyle(parent).display==='contents')parent=parent.parentElement;
-        return parent===canvas||parent===group;
+      const unifiedCanvas=document.querySelectorAll('.page-shell').length===1&&scrollColumns.every(column=>{
+        const parent=column.parentElement;
+        return parent===canvas||(column.matches('.breadcrumb-column')&&parent.matches('[data-slot=breadcrumb]')
+          &&parent.parentElement===canvas&&getComputedStyle(parent).display==='contents');
       });
       const ancestors=new Set();
       for(const column of scrollColumns) {
@@ -135,9 +132,8 @@ export async function check({page,baseUrl,options}) {
       return {main:rect(main),nav:nav?rect(nav):null,navigationEnabled:document.body.dataset.homeNavigation!=='false',railCount:document.querySelectorAll('.page-rail').length,columns:columns.map(rect),columnLinks:columns.map(node=>node.querySelectorAll('[data-list-entry][href]').length),
         declared,gaps:tracks.slice(1).map((track,index)=>track.x-tracks[index].right),
         unifiedCanvas,nestedHorizontalScrollers,clientWidth:document.scrollingElement.clientWidth,
-        readingClientWidth:content.clientWidth,readingWidth:rect(content).width,
-        readingInlineSpace:content.offsetWidth-content.clientWidth+inlineSpace(content,['paddingLeft','paddingRight'])+inlineSpace(main,['marginLeft','marginRight']),
-        mainInlineSpace:inlineSpace(main,['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth']),
+        start:start?rect(start):null,
+        readingInlineSpace:main.offsetWidth-main.clientWidth+inlineSpace(main,['paddingLeft','paddingRight']),
         list:list?{...rect(list),margins:inlineSpace(list,['marginLeft','marginRight'])}:null,
         plainColumns:columns.every(node=>node.matches('.item-list.item-list--breadcrumb-column')&&!node.querySelector('[aria-expanded],[role="menu"],[hidden]')),
         sharedColumns:scrollColumns.every(node=>node.classList.contains('page-column')),
@@ -146,7 +142,6 @@ export async function check({page,baseUrl,options}) {
         rootEntriesVisible:[...nav?.querySelectorAll('[data-root-href]')??[]].every(link=>link.getClientRects().length>0&&getComputedStyle(link).visibility==='visible'),
         prose:prose?rect(prose):null,proseOverflow:prose?prose.scrollWidth-prose.clientWidth:0,
         collection,footer:footer?rect(footer):null,footerInRail:!footer||!!footer.closest('.page-rail'),
-        tail,tailColumnsWidth,canvasWidth:document.querySelector('.page').getBoundingClientRect().width,
         viewport:view?.width||innerWidth,scrollWidth:document.scrollingElement.scrollWidth,x:view?.pageLeft??scrollX};
     });
     if(state.navigationEnabled)assert.ok(state.rootCount>0,'The page must have root navigation entries.');
@@ -154,23 +149,25 @@ export async function check({page,baseUrl,options}) {
     assert.equal(state.rootNavigationCount,state.navigationEnabled?1:0,'Root navigation must match the declared visibility.');
     assert.equal(state.rootEntriesVisible,true,'Every root entry must remain visible.');
     assert.equal(state.sharedColumns,true,'Every scroll column must use .page-column.');
+    assert.ok(state.start,'Main must contain a direct, focusable skip-link target.');
     assert.equal(state.plainColumns,true,'Breadcrumb columns must use the shared plain list layout.');
     assert.ok(state.columns.every(column=>Math.abs(column.width-state.declared.column)<=1),'Navigation columns must share a width.');
     if(state.nav)assert.ok(state.declared.column>0&&Math.abs(state.nav.width-state.declared.column)<=1,'Navigation width must match --navigation-column-inline.');
     assert.deepEqual(state.nestedHorizontalScrollers,[],'Columns must not create a nested horizontal scroller.');
-    assert.equal(state.unifiedCanvas,true,'Every scroll column must belong to the canvas or its non-scrolling reading group.');
-    assert.ok(Math.abs(state.tail-Math.max(0,state.canvasWidth-state.tailColumnsWidth))<=1,'Tail space must subtract the final reading columns and their gap, and must not be negative.');
+    assert.equal(state.unifiedCanvas,true,'Every scroll column must belong to the canvas directly or through its breadcrumb navigation.');
     assert.ok(state.declared.gap>0&&state.gaps.every(gap=>Math.abs(gap-state.declared.gap)<=.1),'Root, path and main columns must share --page-shell-gap-inline.');
+    const {tail,canvasWidth,readingWidth}=await readCanvasTail(page);
+    assert.ok(Math.abs(tail-Math.max(0,canvasWidth-readingWidth))<=1,'Tail space must subtract the final reading columns and their gap, and must not be negative.');
     assert.ok(state.columnLinks.every(count=>count>0),'Each breadcrumb column must have links.');
     assert.ok([state.nav,...state.columns].filter(Boolean).every(column=>Math.abs(column.y-state.main.y)<=1),'Columns must begin at the same vertical position.');
     assert.equal(state.x,0,'Direct visits must preserve the canvas origin.');
     if(state.collection) {
       assert.ok(state.list&&state.declared.list>0&&Math.abs(state.list.width-state.declared.list)<=1,'Collection list width must match its determined field width.');
-      assert.ok(Math.abs(state.main.width-state.list.width-state.list.margins-state.mainInlineSpace)<=1,'Collection main width must fit its list and inline spacing.');
-      assert.ok(Math.abs(state.readingWidth-state.main.width-state.readingInlineSpace)<=1,'Collection reading column must fit its main width, scrollbar and inline spacing.');
+      assert.ok(Math.abs(state.main.width-state.list.width-state.list.margins-state.readingInlineSpace)<=1,'Collection reading column must fit its list, scrollbar and inline spacing.');
+      if(state.prose)assert.ok(Math.abs(state.prose.width-state.list.width)<=1,'The collection introduction must follow its list width.');
     } else {
       assert.ok(state.main.width<=state.viewport+1,'Reading and settings columns must fit the viewport.');
-      const minimumMain=Math.min(state.declared.main,state.readingClientWidth);
+      const minimumMain=Math.min(state.declared.main,canvasWidth);
       assert.ok(state.declared.main>0&&state.main.width+1>=minimumMain,'Main must not shrink below --main-column-inline within its reading column.');
     }
     if(state.main.right>state.viewport)assert.ok(state.scrollWidth>state.clientWidth,'Canvas overflow must reach the document scroller.');
@@ -182,7 +179,7 @@ export async function check({page,baseUrl,options}) {
     await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));await afterPaint(page);
     const bounds=await page.locator(state.navigationEnabled?'[data-root-navigation]':'#main').boundingBox();
     assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width,'The canvas origin must reveal the first content column.');
-    results.push({width,height:options.height??900,...state,end});
+    results.push({width,height:options.height??900,...state,tail,canvasWidth,readingWidth,end});
   }
   assert.ok(results.every(state=>state.columns.length===results[0].columns.length&&state.rootCount===results[0].rootCount),
     'The same page must expose the same navigation at every width.');

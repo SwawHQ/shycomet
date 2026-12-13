@@ -100,17 +100,18 @@
             <script>{{ $navigationStartupInline | safeJS }}</script>
             {{- end -}}
             {{- if not $navigationOnly -}}
-            <div class="reading-group">
-                <div class="page-column page-content" tabindex="0" role="group" aria-label="{{ .Title }}">
-                <main id="main" class="slot slot-main{{ if $navigation.sortable }} slot-main--collection{{ end }}" data-slot="main" tabindex="-1">
+            <main class="page-column page-content slot-main{{ if $navigation.sortable }} slot-main--collection{{ end }}" data-slot="main" tabindex="0" aria-label="{{ .Title }}">
+                {{- /* 原生 #main 跳转需要列内锚点。单根布局可直接用内容节点承接。 */ -}}
+                {{- block "main-root" . -}}
+                <div id="main" tabindex="-1">
                     {{- block "main" . -}}{{- end -}}
-                    {{- if $navigation.has_breadcrumb -}}
-                      {{- partial "system-metadata/seo/breadcrumb-list.html" (dict "ctx" $ "model" $navigation.breadcrumb_model) -}}
-                    {{- end -}}
-                </main>
                 </div>
-                {{- partial "feature-document/aside.html" (partialCached "feature-document/aside-model.html" . .RelPermalink) -}}
-            </div>
+                {{- end -}}
+                {{- if $navigation.has_breadcrumb -}}
+                  {{- partial "system-metadata/seo/breadcrumb-list.html" (dict "ctx" $ "model" $navigation.breadcrumb_model) -}}
+                {{- end -}}
+            </main>
+            {{- partial "feature-document/aside.html" (partialCached "feature-document/aside-model.html" . .RelPermalink) -}}
             {{- end -}}
         </div>
     </div>

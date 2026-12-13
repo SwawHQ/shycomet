@@ -3,7 +3,7 @@ const wall = document.querySelector('[data-wall]');
 if (wall) {
     const grid = wall.querySelector('.wall-grid');
     const cards = [...grid.children];
-    const group = wall.closest('.reading-group');
+    const column = wall.closest('.page-content');
     const equal = wall.dataset.wallLayout === 'equal-height';
     const fixed = wall.dataset.wallLayout === 'grid';
     const size = Number(equal ? wall.dataset.wallHeight : wall.dataset.wallWidth);
@@ -23,11 +23,11 @@ if (wall) {
         frame = requestAnimationFrame(() => {
             const canvasX = scrollX;
             const gap = parseFloat(getComputedStyle(grid).columnGap);
-            const before = [...group.parentElement.querySelectorAll('.page-rail,.breadcrumb-column')]
+            const before = [...column.parentElement.querySelectorAll('.page-rail,.breadcrumb-column')]
                 .filter(el => el.getClientRects().length && getComputedStyle(el).display !== 'none');
             const used = before.reduce((sum, el) => sum + el.getBoundingClientRect().width + gap, 0);
             const width = Math.max(1, innerWidth - (innerWidth - used >= 240 ? used : 0) - 16);
-            group.style.setProperty('--wall-width', `${width}px`);
+            column.style.setProperty('--wall-width', `${width}px`);
             wall.dataset.wallReady = '';
             if (!equal && !horizontal) {
                 wall.style.setProperty('--wall-column-width', `${fitWallSize(width, size, gap, 0, cards.length)}px`);

@@ -112,10 +112,10 @@ test(name+' moves RTL home art left and keeps keyboard skip links inside the can
         'Arabic homepage signals must move left as animation time advances.');
       assert.ok(motion.first.scaleX>0&&motion.second.scaleX>0,'Signal text must retain its normal orientation.');
       const read=()=>page.evaluate(()=>{
-        const root=document.documentElement,body=getComputedStyle(document.body),canvas=document.querySelector('.page-shell').getBoundingClientRect();
+        const root=document.documentElement,body=getComputedStyle(document.body),canvas=document.querySelector('.page-shell');
         const skip=document.querySelector('.skip-link'),rect=skip.getBoundingClientRect();
         return {direction:root.dir,scrollWidth:root.scrollWidth,canvasWidth:Math.max(root.clientWidth,
-          Math.ceil(canvas.width+parseFloat(body.paddingLeft)+parseFloat(body.paddingRight))),
+          Math.ceil(canvas.scrollWidth+parseFloat(body.paddingLeft))),
           focused:document.activeElement===skip,left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom};
       });
       const before=await read();assert.equal(before.direction,'rtl');

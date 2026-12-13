@@ -79,7 +79,7 @@ before(()=>{
   const icon=(name,href)=>'<a data-list-entry data-probe="'+name+'" href="'+href+'"><span class="item-icon"><svg class="icon icon-'+name+'"><use href="#icon-'+name+'"></use></svg></span><span class="item-title">'+name+'</span></a>';
   const anchors='<a data-probe="plain" href="/probe-dynamic/">Plain link</a>\n'+['folder','tag','product','file'].map(name=>(name==='product'?'<div aria-hidden="true">'+
     '<p>Viewport spacer</p>'.repeat(60)+'</div>':'')+icon(name,'/probe-'+name+'/')).join('\n');
-  write(path.join(layouts,'page-prefetch-probe.html'),'{{ define "main" }}<article class="article"><div class="prose"><h1>{{ .Title }}</h1>{{ .Content }}'+anchors+'</div></article>{{ end }}');
+  write(path.join(layouts,'page-prefetch-probe.html'),'{{ define "main" }}<article class="article prose"><h1>{{ .Title }}</h1>{{ .Content }}'+anchors+'</article>{{ end }}');
   for(const language of ['en','zh','ar']) {
     const prefix=language==='en'?'':'/'+language,suffix=language==='en'?'':'.'+language;
     write(path.join(content,'prefetch-probe/index'+suffix+'.md'),'---\ntitle: Prefetch probe\nurl: '+prefix+probePage+'\nlayout: page-prefetch-probe\n---\n');

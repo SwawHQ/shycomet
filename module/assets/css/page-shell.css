@@ -42,39 +42,42 @@ body {
 }
 
 .page-shell,
-.reading-group,
 .page-column,
 .slot {
     min-width: 0;
     min-block-size: 0;
 }
 
-.page-shell,
-.reading-group {
+.page-shell {
     display: flex;
     column-gap: var(--page-shell-gap-inline);
     inline-size: max-content;
     block-size: 100%;
     align-items: start;
-}
-
-.page-shell {
     box-sizing: border-box;
     min-inline-size: 100%;
     padding-inline-end: var(--page-edge-inline);
 }
 
-.reading-group {
-    min-inline-size: 100cqi;
-    justify-content: start;
-}
+@media screen {
+    .page-rail,
+    .breadcrumb-column {
+        order: -1;
+    }
 
-.page-column,
-.reading-group {
-    flex: none;
+    /* 从主列起点预留一屏滚动范围。抵消占位宽度和列间距，让主列仍从这里开始。 */
+    .page-shell:where(:has(> main))::before {
+        --span: calc(100cqi + var(--page-edge-inline));
+        content: "";
+        flex: none;
+        align-self: stretch;
+        inline-size: var(--span);
+        margin-inline-end: calc(0px - var(--span) - var(--page-shell-gap-inline));
+    }
 }
 
 .page-column {
+    flex: none;
     box-sizing: border-box;
     max-block-size: 100%;
     overflow-y: auto;
@@ -118,10 +121,11 @@ body {
     padding-block-end: var(--page-edge-block-end);
 }
 
-.slot-main {
-    inline-size: var(--main-column-inline);
-    max-inline-size: 100%;
-    display: flow-root;
+.page-content > :where(#main:not(.item-list), .preferences-body) {
+    max-inline-size: min(100%, var(--main-column-inline));
+}
+
+.page-content > :where(#main) {
     scroll-margin-block-start: var(--page-edge-block-start);
     scroll-margin-inline-start: var(--page-edge-inline);
 }
@@ -151,19 +155,13 @@ body {
 }
 
 /* Collection lists determine their own width and retain the external gap. */
-.page-content:has(> .slot-main--collection) {
+.slot-main--collection {
     inline-size: max-content;
 }
 
-.slot-main--collection {
-    inline-size: var(--list-inline-size, var(--navigation-column-inline));
-    max-inline-size: none;
-}
-
-.article {
-    box-sizing: border-box;
-    inline-size: 100%;
-    max-inline-size: 100%;
+/* 栏目说明随列表换行，不参与列宽计算。 */
+.collection-body {
+    contain: inline-size;
 }
 
 /* Printed pages must expand to include the full contents of every column. */
@@ -176,10 +174,6 @@ body {
         block-size: auto;
         max-block-size: none;
         overflow: visible;
-    }
-
-    .reading-group {
-        display: contents;
     }
 
     .page-shell {
@@ -218,7 +212,6 @@ body {
         scrollbar-gutter: auto;
     }
 
-    .slot-main,
     .page-rail,
     .breadcrumb-column {
         max-inline-size: 100%;

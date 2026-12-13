@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {afterPaint,waitForBrowse,visiblePoint,activate} from '../../_shared/viewport.mjs';
-import {assertCanvasEnd,panCanvas,waitCanvasIdle} from '../_shared/state.mjs';
+import {assertCanvasEnd,panCanvas,readCanvasTail,waitCanvasIdle} from '../_shared/state.mjs';
 import {checkKeyboard,checkKeyboardFallback,checkFirstKeyboardWheel} from './keyboard.mjs';
 
 const read=page=>page.evaluate(()=>({x:scrollX*(getComputedStyle(document.documentElement).direction==='rtl'?-1:1),maxX:document.scrollingElement.scrollWidth-document.scrollingElement.clientWidth,y:document.querySelector('.page-content').scrollTop,
@@ -173,26 +173,6 @@ async function checkNativeScrollbar(page,url) {
   return {...geometry,shifted,wheel,guards,paused,suspended,dragged,clicked};
 }
 
-async function tailState(page) {
-  return page.evaluate(()=>{
-    const shell=document.querySelector('.page-shell'),style=getComputedStyle(shell),group=shell.querySelector('.reading-group');
-    const rtl=style.direction==='rtl',rect=node=>{
-      const box=node.getBoundingClientRect();
-      return {x:rtl?innerWidth-box.right:box.left,right:rtl?innerWidth-box.left:box.right};
-    };
-    const lastRight=Math.max(...[...document.querySelectorAll('.page-column')].filter(node=>node.getClientRects().length)
-      .map(node=>rect(node).right+scrollX*(rtl?-1:1)));
-    const readingColumns=[...shell.querySelectorAll('.page-content,.document-aside')].filter(node=>node.getClientRects().length);
-    const tail=rect(group).right-rect(readingColumns.at(-1)).right;
-    return {tail,padding:parseFloat(style.paddingInlineEnd),edge:parseFloat(style.getPropertyValue('--page-edge-inline')),
-      width:document.querySelector('.page').getBoundingClientRect().width,
-      scrollWidth:document.scrollingElement.scrollWidth,lastRight,
-      rtl,readingWidth:rect(readingColumns.at(-1)).right-rect(readingColumns[0]).x,
-      snap:getComputedStyle(document.documentElement).scrollSnapType,
-      align:[...document.querySelectorAll('.page-column')].map(node=>getComputedStyle(node).scrollSnapAlign)};
-  });
-}
-
 export async function check({page,baseUrl,options}) {
   assert.notEqual(new URL(options.page,baseUrl).pathname,new URL(options.short,baseUrl).pathname,
     '--short must select a different article.');
@@ -202,14 +182,18 @@ export async function check({page,baseUrl,options}) {
     stage=width+' layout';
     await page.setViewportSize({width,height:900});await visit(page,baseUrl+options.page);
     await page.setViewportSize({width:width+160,height:900});await afterPaint(page);
-    const resized=await tailState(page);
-    assert.ok(Math.abs(resized.tail-Math.max(0,resized.width-resized.readingWidth))<=1,'Resizing must update the tail space.');
+    const resized=await readCanvasTail(page);
+    assert.ok(Math.abs(resized.tail-Math.max(0,resized.canvasWidth-resized.readingWidth))<=1,'Resizing must update the tail space.');
     await page.setViewportSize({width,height:900});await afterPaint(page);
-    const geometry=await tailState(page);
-    assert.ok(Math.abs(geometry.tail-Math.max(0,geometry.width-geometry.readingWidth))<=1,
+    const geometry={...await readCanvasTail(page),...await page.evaluate(()=>({
+      scrollWidth:document.scrollingElement.scrollWidth,offset:Math.abs(window.visualViewport?.pageLeft??scrollX),
+      snap:getComputedStyle(document.documentElement).scrollSnapType,
+      align:[...document.querySelectorAll('.page-column')].map(node=>getComputedStyle(node).scrollSnapAlign)
+    }))};
+    assert.ok(Math.abs(geometry.tail-Math.max(0,geometry.canvasWidth-geometry.readingWidth))<=1,
       'Tail space must equal the canvas width minus the final reading columns, with a zero minimum.');
     assert.ok(Math.abs(geometry.padding-geometry.edge)<=1,'Canvas padding must retain only the page edge.');
-    assert.ok(geometry.scrollWidth+1>=geometry.lastRight+geometry.tail,'The document scroll range must include the full tail space.');
+    assert.ok(geometry.scrollWidth+1>=geometry.offset+geometry.lastRight+geometry.tail+geometry.padding,'The document scroll range must include the full tail space.');
     assert.equal(geometry.snap,'none','Normal browsing must retain native scrolling without added snapping.');
     assert.ok(geometry.align.every(value=>value==='none'),'Normal columns must retain native scrollIntoView alignment.');
     stage=width+' first wheel after keyboard';
@@ -273,7 +257,9 @@ export async function check({page,baseUrl,options}) {
         const lastRight=Math.max(...[...document.querySelectorAll('.page-column')].filter(node=>node.getClientRects().length)
           .map(node=>rtl?innerWidth-node.getBoundingClientRect().left:node.getBoundingClientRect().right));
         if((rtl?innerWidth-x:x)<=lastRight)throw new Error('The tail cursor point must lie after the last visible column.');
-        return getComputedStyle(document.elementFromPoint(x,y)).cursor;
+        const target=document.elementFromPoint(x,y);
+        if(!target.matches('.page-shell'))throw new Error('The tail must accept wheel input on the canvas.');
+        return getComputedStyle(target).cursor;
       },tailPoint);
       assert.ok(!tailCursor.includes('url('),'Tail space must keep a native cursor.');
     }
@@ -296,9 +282,9 @@ export async function check({page,baseUrl,options}) {
     assert.equal((await read(page)).mode,'locked','A pause must not exit horizontal wheel mode.');
     await checkStatus(page,'Scrollbar help must remain visible after locked wheel input stops.');
     await page.setViewportSize({width:width+160,height:900});await afterPaint(page);
-    const lockedResize=await tailState(page);
-    assert.ok(Math.abs(lockedResize.tail-Math.max(0,lockedResize.width-lockedResize.readingWidth))<=1,
-      'Locked resizing must preserve the reading group tail space.');
+    const lockedResize=await readCanvasTail(page);
+    assert.ok(Math.abs(lockedResize.tail-Math.max(0,lockedResize.canvasWidth-lockedResize.readingWidth))<=1,
+      'Locked resizing must preserve the canvas tail space.');
     assert.ok((await read(page)).maxX>1,'Reading columns must remain horizontally reachable after resizing.');
     assert.equal((await read(page)).mode,'locked','Resizing must preserve horizontal wheel mode.');
     await checkStatus(page,'Resizing must preserve locked scrollbar help.');
@@ -420,21 +406,21 @@ export async function check({page,baseUrl,options}) {
       if(await page.locator('#document-aside-toggle').getAttribute('aria-expanded')!=='true')await activate(page,page.locator('#document-aside-toggle'));
       assert.equal(await page.locator('#document-aside-toggle').getAttribute('aria-expanded'),'true');
       await afterPaint(page);
-      const aside=await tailState(page);
-      assert.ok(Math.abs(aside.tail-Math.max(0,aside.width-aside.readingWidth))<=1,'Metadata tail space must subtract both reading columns and their gap.');
+      const aside=await readCanvasTail(page);
+      assert.ok(Math.abs(aside.tail-Math.max(0,aside.canvasWidth-aside.readingWidth))<=1,'Metadata tail space must subtract both reading columns and their gap.');
       await assertCanvasEnd(page);
-      const groupGap=await page.evaluate(()=>{
+      const asideGap=await page.evaluate(()=>{
         const content=document.querySelector('.page-content'),aside=document.querySelector('.document-aside');
         const middle=()=>getComputedStyle(content).direction==='rtl'
           ?(content.getBoundingClientRect().left+aside.getBoundingClientRect().right)/2
           :(content.getBoundingClientRect().right+aside.getBoundingClientRect().left)/2;
         scrollBy({left:middle()-innerWidth/2,top:0,behavior:'instant'});
         const point={x:middle(),y:120};
-        if(document.elementFromPoint(point.x,point.y)!==document.querySelector('.reading-group'))throw new Error('The reading-column gap must hit the reading group.');
+        if(document.elementFromPoint(point.x,point.y)!==document.querySelector('.page-shell'))throw new Error('The reading-column gap must hit the canvas.');
         return point;
       });
-      await afterPaint(page);await page.mouse.move(groupGap.x,groupGap.y);
-      await checkStatus(page,'Reading-group gap help must follow canvas scrollbar activity.');
+      await afterPaint(page);await page.mouse.move(asideGap.x,asideGap.y);
+      await checkStatus(page,'Help in the gap before the aside must follow canvas scrollbar activity.');
       const asideEdge=await columnEdge(page.locator('.document-aside'));
       await positionCanvas(page,asideEdge-20);await page.mouse.move(20,100);
       await page.evaluate(()=>document.querySelector('.page-shell').dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:8})));
@@ -444,7 +430,7 @@ export async function check({page,baseUrl,options}) {
       const expectedAsideX=asideEdge<=maxAsideX?asideEdge:Math.min(maxAsideX,asideEdge-12);
       assert.ok(Math.abs(asideX-expectedAsideX)<=1,'Metadata alignment must stay within the native scroll range: '+JSON.stringify({target:asideEdge,max:maxAsideX,actual:asideX}));
       await activate(page,page.locator('#document-aside-toggle'));await afterPaint(page);
-      assert.ok(Math.abs((await tailState(page)).tail-geometry.tail)<=1,'Closing metadata must restore the single-column tail space.');
+      assert.ok(Math.abs((await readCanvasTail(page)).tail-geometry.tail)<=1,'Closing metadata must restore the single-column tail space.');
       await assertCanvasEnd(page);
     }
 
@@ -557,9 +543,9 @@ export async function check({page,baseUrl,options}) {
     assert.equal((await read(page)).mode,'ready','Native wheel input must not activate horizontal conversion.');
     stage=width+' no horizontal overflow';
     await page.evaluate(()=>{
-      const shell=document.querySelector('.page-shell'),group=shell.querySelector('.reading-group'),content=document.createElement('div');
+      const shell=document.querySelector('.page-shell'),content=document.createElement('div');
       content.className='page-column page-content';content.textContent='No overflow';
-      content.style.cssText='inline-size:100px;block-size:80px;padding:0';group.replaceChildren(content);shell.replaceChildren(group);
+      content.style.cssText='inline-size:100px;block-size:80px;padding:0';shell.replaceChildren(content);
       shell.style.cssText='inline-size:100%;min-inline-size:0;padding:0;column-gap:0';
       scrollTo({left:0,top:0,behavior:'instant'});
     });await afterPaint(page);await page.mouse.move(40,await page.evaluate(()=>document.documentElement.clientHeight-8));

@@ -17,6 +17,7 @@
   {{- $items = $items | append (merge $item (dict "fields" (partial "./item-fields.html" (dict "row" $row "view" $config.view)))) -}}
 {{- end -}}
 {{- partial "system-ui/list/render.html" (dict
+  "main" true
   "class" (printf "item-list--%s" $config.view)
   "dataAttrs" (dict "sortable" "true" "sort-variant" $config.sort_variant "default-sort" $config.default_sort)
   "header" (partial "feature-browse/collection/sort/header.html" (dict "page" $page "config" $config))

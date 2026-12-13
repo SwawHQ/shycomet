@@ -23,7 +23,7 @@ export async function check({page,context,baseUrl,options}) {
   assert.ok(Number.isFinite(initial.firstFrameX)&&Math.abs(initial.firstFrameX)<=1,'The first mobile frame must start at the canvas origin.');
   assert.ok(await page.evaluate(()=>navigator.maxTouchPoints>0),'The browser context must support native touch input.');
   assert.ok(await page.evaluate(()=>Math.abs(document.querySelector('.page-shell').getBoundingClientRect().bottom
-    -document.querySelector('.reading-group').getBoundingClientRect().bottom)<=1),
+    -document.querySelector('.page-shell > .page-content').getBoundingClientRect().bottom)<=1),
     'Touch-only devices must not reserve footer space for mouse instructions.');
   assert.ok(initial.nav.x>=0&&initial.nav.x<=16&&initial.nav.right<=width,'Root navigation must be visible at the reading start before dragging.');
   const cdp=await context.newCDPSession(page),drags=[],documents=[];

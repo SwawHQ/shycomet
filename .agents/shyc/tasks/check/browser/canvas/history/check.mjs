@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {openArticle,openAside} from '../../aside/_shared/page.mjs';
 import {activate,afterPaint,waitForBrowse} from '../../_shared/viewport.mjs';
-import {panCanvas,waitForCanvasX} from '../_shared/state.mjs';
+import {panCanvas,readCanvasTail,waitForCanvasX} from '../_shared/state.mjs';
 
 const position=page=>page.evaluate(()=>({x:(window.visualViewport?.pageLeft??scrollX)*(getComputedStyle(document.documentElement).direction==='rtl'?-1:1),y:document.querySelector('.page-content').scrollTop}));
 async function pan(page,fraction) {
@@ -38,8 +38,10 @@ export async function check({page,baseUrl,options}) {
     if(expanded)await openAside(page,touch);
     else if(await page.locator('#document-aside-toggle').getAttribute('aria-expanded')==='true')await activate(page,page.locator('#document-aside-close'),touch);
     await afterPaint(page);
-    if(width===390&&expanded)assert.ok(await page.locator('.reading-group').evaluate(node=>node.getBoundingClientRect().width>document.querySelector('.page').clientWidth+1),
-      'The expanded mobile reading group must exceed the canvas width.');
+    if(width===390&&expanded) {
+      const {readingWidth,canvasWidth}=await readCanvasTail(page);
+      assert.ok(readingWidth>canvasWidth+1,'The main and expanded aside columns must exceed the mobile canvas width.');
+    }
     const end=await pan(page,1),label=`${width}px canvas with ${expanded?'expanded':'collapsed'} metadata`;
     // WebKit reload uses the scroll snapshot saved by history traversal.
     await openArticle(page,baseUrl+options.page);const away=await pan(page,1);

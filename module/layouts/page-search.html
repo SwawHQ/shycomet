@@ -3,14 +3,14 @@
 {{ $css := resources.Get "css/search.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}">
 {{ end }}
-{{ define "main" }}
+{{ define "main-root" }}
 {{ range slice "prompt" "loading" "count" "empty" "error" "more" "no_script" }}
   {{ $label := index $.Params.labels . }}
   {{ if or (ne (printf "%T" $label) "string") (eq (trim (printf "%v" $label) " \r\n\t") "") }}
     {{ errorf "Search page %s requires params.labels.%s." $.RelPermalink . }}
   {{ end }}
 {{ end }}
-<section class="search-page" data-search-page data-search-bundle="{{ "pagefind/pagefind.js" | relURL }}" data-search-home="{{ .Site.Home.RelPermalink }}" data-search-copy="{{ .Params.labels | jsonify }}">
+<section id="main" tabindex="-1" class="search-page" data-search-page data-search-bundle="{{ "pagefind/pagefind.js" | relURL }}" data-search-home="{{ .Site.Home.RelPermalink }}" data-search-copy="{{ .Params.labels | jsonify }}">
   {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
   <p class="search-status" role="status" aria-live="polite">{{ .Params.labels.prompt }}</p>
   <div class="search-results"></div>

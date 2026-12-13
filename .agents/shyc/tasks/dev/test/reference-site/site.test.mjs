@@ -186,7 +186,7 @@ test('the reference site owns its columns and links to its local documentation',
     assert.ok(!roots.includes('/'+prefix));
     assert.ok(roots.includes('/'+prefix+'home/'));
     assert.ok(rootLinks.every(tag=>!extractTagAttribute(tag,'aria-current')));
-    assert.doesNotMatch(stripRawText(home),/class=["']?reading-group|data-art=/);
+    assert.doesNotMatch(stripRawText(home),/<main\b|data-art=/);
     assert.ok(extractStartTags(home,'script').every(tag=>!extractTagAttribute(tag,'src').includes('/js/art-wind.')));
     const landing=fs.readFileSync(path.join(output,prefix,'home/index.html'),'utf8');
     const selected=extractStartTags(landing,'a').filter(tag=>extractTagAttribute(tag,'aria-current')==='page' && extractTagAttribute(tag,'data-root-href'));

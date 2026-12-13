@@ -16,7 +16,7 @@ params:
     # At the site root, ** also includes other language subdirectories.
     source: rss
     # Content scope: existing classes, IDs or attributes. Keep equal across languages.
-    selector: ".article .prose"
+    selector: ".article.prose"
   labels:
     prompt: "Type to search this language."
     loading: "Searching…"
