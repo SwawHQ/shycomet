@@ -1,5 +1,6 @@
 ---
 title: Through 2026-11-20
+description: Browse ShyComet articles last updated on or before November 20, 2026.
 layout: page-collection-directory-all
 params:
   aggregate: /articles
