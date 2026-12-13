@@ -19,3 +19,4 @@
 11. 开发和审查未发布的 Module 时，用 `shyc dev` 预览，用 `shyc dev/build` 构建验收。根目录 `go.mod` 固定已发布版本，由发布流程更新。
 12. 验收修订时，检查 pack.toml 和 .agents\shyc\tasks\deploy\release 对应逻辑以及 .agents\shyc\tasks\upgrade 中对应步骤是否需要调整
 13. 维护 content/articles/docs-** 文档，注意符合现有的排序和序号
+14. 遍历全站或整个栏目时，检查调用链中的 `partialCached`，避免按页面路径或网址逐项写入共享缓存，挤出全站检查和导航模型。

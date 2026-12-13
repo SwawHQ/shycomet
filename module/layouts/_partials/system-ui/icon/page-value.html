@@ -2,7 +2,8 @@
 {{- $value := partial "./resolve.html" . -}}
 {{- if and (reflect.IsMap $value) (isset $value "image") -}}
   {{- $owner := .page -}}
-  {{- $published := partialCached "system-assets/publish-local.html" (dict "ctx" (dict "Page" $owner) "src" $value.image) $owner.RelPermalink $value.image -}}
+  {{- /* The site-wide icon audit can visit a different owner for every image. */ -}}
+  {{- $published := partial "system-assets/publish-local.html" (dict "ctx" (dict "Page" $owner) "src" $value.image) -}}
   {{- with $published.resource -}}
     {{- if ne .MediaType.MainType "image" -}}
       {{- errorf "Build failed: %s icon.image must reference an image resource: %q." $owner.RelPermalink $value.image -}}

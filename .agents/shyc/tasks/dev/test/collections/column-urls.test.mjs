@@ -74,6 +74,34 @@ test('directory columns keep natural URLs while articles keep independent URLs',
   }
 });
 
+test('site-wide column checks and image icons keep shared partials cached',()=>{
+  const page=content('cache-probe.md'),layout=path.join(source,'layouts/page-cache-probe.html');
+  const adapter=content('docs/_content.gotmpl');
+  const marker=path.join(source,'layouts/_partials/cache-marker.html');
+  write(page,'---\ntitle: Cache probe\nurl: cache-probe/\nlayout: page-cache-probe\n---\n');
+  write(marker,'{{ return . }}');
+  // Exercise both real audits with more distinct URLs than the shared cache can hold.
+  write(adapter,`{{ $build := dict "render" "link" "list" "always" }}
+    {{ $params := dict "probe" true "icon" (dict "image" "site/favicon.link.svg") }}
+    {{ range seq 1001 }}
+      {{ $.AddPage (dict "path" (printf "probe-%d" .) "title" "Probe" "build" $build "params" $params) }}
+    {{ end }}`);
+  write(layout,`{{ $pages := where .Site.RegularPages "Params.probe" true }}
+    {{ $urls := slice }}
+    {{ range $pages }}{{ $urls = $urls | append .RelPermalink }}{{ end }}
+    {{ if ne (len (uniq $urls)) 1001 }}{{ errorf "Missing probe URLs" }}{{ end }}
+    {{ $before := partialCached "cache-marker.html" "before" "shared" }}
+    {{ partial "entry-baseof/audit-column-urls.html" .Site }}
+    {{ partial "entry-baseof/audit-content-icons.html" . }}
+    {{ if ne $before (partialCached "cache-marker.html" "after" "shared") }}
+      {{ errorf "Site-wide column or icon checks evicted a shared partial" }}
+    {{ end }}cache-probe-ok`);
+  try {
+    passed(build());
+    assert.match(fs.readFileSync(path.join(output,'cache-probe/index.html'),'utf8'),/cache-probe-ok/);
+  } finally {for(const file of [page,layout,marker,adapter])fs.rmSync(file);}
+});
+
 test('percent signs in deployment prefixes preserve column and article paths',()=>{
   for(const prefix of ['a%25b/','100%25/']) {
     const config='disablePathToLower=true\n'+configuration.replace('https://example.test/base/','https://example.test/'+prefix);
