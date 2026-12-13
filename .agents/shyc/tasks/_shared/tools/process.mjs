@@ -8,10 +8,10 @@ function terminateChild(child,tree = true) {
   } else child.kill('SIGTERM');
 }
 
-export function execute(executable, args, {env = process.env, cwd = process.cwd(), stdio = 'inherit', signal} = {}) {
+export function execute(executable, args, {env = process.env, cwd = process.cwd(), stdio = 'inherit', signal, interact} = {}) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
-    const child = spawn(executable, args, {env, cwd, stdio, shell:false});
+    const child = spawn(executable, args, {env, cwd, stdio:interact ? ['pipe','pipe','inherit'] : stdio, shell:false});
     const interrupt = () => child.kill('SIGINT');
     // Windows signals terminate the wrapper before it can stop its children.
     const terminate = () => terminateChild(child,!!signal);
@@ -23,8 +23,16 @@ export function execute(executable, args, {env = process.env, cwd = process.cwd(
     if (!signal) { process.on('SIGINT', interrupt); process.on('SIGTERM', terminate); }
     signal?.addEventListener('abort',terminate,{once:true});
     child.once('error', error => { cleanup(); reject(error); });
-    child.once('exit', (code, signal) => {
+    // Keep the working directory alive until the subprocess has released its files.
+    let failure;
+    const exchange = interact && Promise.resolve().then(() => interact(child)).catch(error => {
+      failure = error;
+      child.kill();
+    });
+    child.once('exit', async (code, signal) => {
       cleanup();
+      if (exchange) await exchange;
+      if (failure) return reject(failure);
       resolve(code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
     });
   });

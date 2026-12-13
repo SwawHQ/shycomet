@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {probe} from '../process.mjs';
+import {execute,probe} from '../process.mjs';
 
 async function fixture(run) {
   const parent = fs.realpathSync.native(os.tmpdir()),work = fs.mkdtempSync(path.join(parent,'shyc-probe-'));
@@ -13,6 +13,22 @@ async function fixture(run) {
     fs.rmSync(work,{recursive:true,force:true});
   }
 }
+
+test('execute waits for pipe exchanges and stops the child if an exchange fails',async()=>{
+  const echo=['-e','process.stdin.pipe(process.stdout)'];
+  let reply='';
+  const code=await execute(process.execPath,echo,{interact:async({stdin,stdout})=>{
+    stdin.end('message');
+    for await(const chunk of stdout)reply+=chunk;
+  }});
+  assert.equal(code,0);assert.equal(reply,'message');
+  let child;
+  await assert.rejects(execute(process.execPath,echo,{interact:async running=>{
+    child=running;
+    throw new Error('failed exchange');
+  }}),/failed exchange/);
+  assert.ok(child.exitCode!==null||child.signalCode!==null);
+});
 
 test('probe runs the child in the requested working directory',()=>fixture(async work=>{
   const result = await probe(process.execPath,['-e','console.log(process.cwd())'],{cwd:work});

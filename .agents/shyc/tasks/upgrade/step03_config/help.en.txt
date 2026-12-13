@@ -7,6 +7,7 @@ Target state:
 - If the site uses _vendor/, run shyc base/hugo mod vendor from the site root to refresh the copy. Then use shyc base/hugo mod graph to verify the active ShyComet version.
 - Run shyc base/hugo config mounts from the site root and report its Module directory. paths.moduleDir identifies the starter’s Module directory.
 - Maintain a root hugo.toml containing the required starter fields, ordered like the starter for clean comparison.
+- Review services.rss.limit. The starter keeps the latest 100 articles per feed. The limit also applies to search pages that use source: rss.
 - Preserve domain, languages, URL rules and valid site values; resolve split configs first; map non-Hugo settings into a new hugo.toml.
 - Confirm conflicts, unclear fields or custom overrides with the user.
 

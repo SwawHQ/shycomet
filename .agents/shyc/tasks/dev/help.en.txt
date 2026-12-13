@@ -5,8 +5,8 @@ The local Module uses HUGO_MODULE_WORKSPACE=hugo.work and HUGO_IGNOREVENDORPATHS
 hugo server --buildDrafts --disableFastRender --noHTTPCache --port 5678 --bind 127.0.0.1 --renderToMemory=false --cleanDestinationDir=false
 Preview includes drafts and live reload. Output stays in Hugo’s publishDir (default public/). Additional arguments go to Hugo.
 
-Pagefind reads a temporary pagefind.json. site is the Hugo output directory and output_subdir is pagefind.
-The search page’s index.source sets glob (files to index). Its index.selector sets root_selector (content within each file).
+On each search page, params.index.source selects pages and params.index.selector selects content.
+Set pagefind.max_fragments in assets/deploy/settings.toml to limit fragment files per language.
 Indexing runs once at startup. Restart to index content changes.
 
 shyc dev/lan                  #Preview the local Module on the LAN

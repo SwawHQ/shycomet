@@ -7,6 +7,7 @@ shyc upgrade/step03_config <旧站目录>  #确保 go.mod 主题依赖与 hugo.t
 - 使用 _vendor/ 的旧站：在旧站根目录运行 shyc base/hugo mod vendor 重新生成副本，再用 shyc base/hugo mod graph 核对实际使用的 ShyComet 版本。
 - 从旧站根目录运行 shyc base/hugo config mounts，报告旧站使用的 Module 目录。paths.moduleDir 显示参考包使用的目录。
 - 站点根目录存在 hugo.toml，包含参考包内所需配置字段，并建议按参考包字段顺序排列以便比对。
+- 核对 services.rss.limit。参考包每份订阅最多保留最新 100 篇。使用 source: rss 的搜索页也受此限制。
 - 保留本站域名、语言、URL 规则及明确有效的自有配置；拆分配置先看生效值；非 Hugo 源站提取原配置转换新建。
 - 冲突、用途不明或清单以外的定制先与用户对齐。
 

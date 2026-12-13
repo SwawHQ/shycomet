@@ -20,12 +20,16 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
   const module=new URL('../run.mjs',import.meta.url).href;
   try {
     write('preview.toml','baseURL = "https://preview.test/docs/"\npublishDir = "preview-output"\n');
+    // A stopped first pass may have left a script without the index entry.
+    write('preview-output/pagefind/pagefind.js','interrupted');
+    write('preview-output/pagefind/keep.txt','site file');
     write('config/preview/hugo.toml','baseURL = "https://example.org/preview/"\n');
     write('config/staging/hugo.toml','baseURL = "https://example.org/staging/"\n');
     const configuration=await readHugoConfig(root,'',['--environment','development','--config','preview.toml']);
     assert.equal(configuration.baseurl,'https://preview.test/docs/');
     const scenarios=[
-      {pagefind:true,flags:['--quiet'],suffix:'/'},
+      {pagefind:true,flags:['--quiet'],suffix:'/',retain:true},
+      {pagefind:true,flags:['--quiet'],suffix:'/',restart:true},
       {flags:['--config','preview.toml'],suffix:'/docs/',publishDir:'preview-output',pagefind:true},
       {environment:{HUGO_ENVIRONMENT:'preview'},suffix:'/preview/'},
       {environment:{HUGO_ENV:'preview'},suffix:'/preview/'},
@@ -33,11 +37,16 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
       {environment:{HUGO_ENVIRONMENT:'preview'},flags:['--environment','staging'],suffix:'/staging/'},
       {environment:{HUGO_ENVIRONMENT:'preview'},flags:['-e','staging'],suffix:'/staging/'},
     ];
-    for(const {pagefind=false,flags=[],suffix,environment={},publishDir='public'} of scenarios) {
+    for(const {pagefind=false,flags=[],suffix,environment={},publishDir='public',retain,restart} of scenarios) {
+      if(restart) {
+        write('static/site/search-index.json',JSON.stringify({base:'http://example.org/',groups:[
+          {source:{layout:'page-article-rss'},selector:'article',urls:['/draft/']}
+        ]}));
+      }
       const reservation=net.createServer();await new Promise(resolve=>reservation.listen(0,'127.0.0.1',resolve));
       const port=reservation.address().port;await new Promise(resolve=>reservation.close(resolve));
       const code=`import {main} from ${JSON.stringify(module)}; process.on('message',()=>process.emit('SIGINT')); process.argv=[process.execPath,'dev','--port','${port}',...${JSON.stringify(flags)}]; try {await main({pagefind:${pagefind}});} finally {process.disconnect();}`;
-      const env={...process.env};delete env.HUGO_ENVIRONMENT;delete env.HUGO_ENV;
+      const env={...process.env,PAGEFIND_MAX_FRAGMENTS:'0'};delete env.HUGO_ENVIRONMENT;delete env.HUGO_ENV;
       const child=spawn(process.execPath,['--input-type=module','-e',code],{cwd:root,env:{...env,...environment},stdio:['ignore','pipe','pipe','ipc']});
       let output='';child.stdout.on('data',chunk=>output+=chunk);child.stderr.on('data',chunk=>output+=chunk);
       const exit=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve);});
@@ -56,6 +65,15 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
         const index=await fetch(url+'/pagefind/pagefind-entry.json');assert.equal(index.status,pagefind?200:404);
         if(pagefind) {
           const before=await index.text();
+          if(publishDir==='preview-output') {
+            assert.notEqual(fs.readFileSync(path.join(destination,'pagefind/pagefind.js'),'utf8'),'interrupted');
+            assert.equal(fs.readFileSync(path.join(destination,'pagefind/keep.txt'),'utf8'),'site file');
+          }
+          if(retain||restart) {
+            const count=restart?1:2;
+            assert.equal(JSON.parse(before).languages.en.page_count,count);
+            assert.equal(fs.readdirSync(path.join(destination,'pagefind/fragment')).filter(file=>file.endsWith('.pf_fragment')).length,count);
+          }
           write('content/draft.md','---\ntitle: Draft\ndraft: true\n---\nUpdated searchable content.\n');
           await wait(async()=>/Updated searchable/.test(await (await fetch(url+'/draft/')).text()));
           assert.equal(await (await fetch(url+'/pagefind/pagefind-entry.json')).text(),before);
@@ -64,6 +82,7 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
       } finally {if(child.connected)child.send('SIGINT');await exit;}
       assert.ok(fs.existsSync(path.join(destination,'index.html')),'output must remain after exit');
       assert.ok(destination.startsWith(root+path.sep));
+      if(retain)continue;
       fs.rmSync(destination,{recursive:true,force:true});
     }
   } finally {fs.rmSync(root,{recursive:true,force:true});}

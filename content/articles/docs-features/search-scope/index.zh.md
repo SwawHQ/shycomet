@@ -1,36 +1,39 @@
 ---
 title: 搜索：怎么设置搜索范围？
 date: 2026-11-17
-lastmod: 2026-11-17
+lastmod: 2026-12-13
 url: p/search-scope/
 description: 选择搜索收录的页面和正文范围，并重新生成索引。
 ---
 
 ## 选择页面范围
 
-打开各语言的 `content/search/_index*.md`，修改已有的 `params.index`。参考站按当前语言的首页 RSS 收录文章：
+打开各语言的 `content/search/_index*.md`，修改已有的 `params.index`。参考站按页面布局收录文章。
 
 ```yaml
 params:
   index:
-    source: rss
+    source:
+      layout: page-article-rss
     selector: ".page-content"
 ```
 
-`rss` 使用首页 RSS 的实际条目，包括订阅条数限制。调整 RSS 后，搜索收录也会变化，见[RSS 订阅](/zh/p/rss-subscriptions/)。
+搜索从当前语言可列出且生成 HTML 的普通页面中，选取使用指定布局的页面。继承的布局也生效。即使关闭 RSS 或限制订阅条数，按布局收录的范围也保持不变。
 
-要搜索指定发布目录中的页面，可将 `source` 改为目录或文件匹配规则：
+通过 `source` 选择布局、[首页订阅](/zh/p/rss-subscriptions/)或发布路径。
 
 | source 示例 | 收录范围 |
 | --- | --- |
+| `{layout: [page-article-rss, page-article-norss]}` | 当前语言中使用这两种布局的页面 |
+| `rss` | 当前语言首页订阅的实际条目，遵循订阅条数限制 |
 | `"p/"` | 当前语言发布根目录下 `p/` 中的全部 HTML |
 | `"*.html"` | 当前语言发布根目录直属的 HTML |
 | `"**/*.html"` | 从当前语言发布根目录递归查找 HTML |
 | `["p/", "notes/**/*.html"]` | 合并多个目录或匹配规则 |
 
-这里使用发布路径。例如中文的 `"p/"` 对应 `/zh/p/`，而非 `content/` 中的文件位置。默认语言位于站点根目录时，递归规则也会选中其他语言子目录；搜索结果仍按页面语言分组。
+路径相对当前语言的发布根目录。例如，中文的 `"p/"` 对应 `/zh/p/`。默认语言位于站点根目录时，递归规则也会选中其他语言子目录。搜索结果仍按页面语言分组。
 
-文件范围由路径和下方选择器决定。`noindex` 和 sitemap 排除设置不会自动过滤这类索引，需在选择范围时排除相应内容。
+`noindex` 和 sitemap 排除设置不影响站内搜索。要排除某些页面，请调整搜索范围。
 
 ## 选择页面中的内容
 
@@ -41,11 +44,17 @@ params:
 在站点根目录运行：
 
 ```text
-shyc build  #构建页面和搜索索引
-shyc server    #启动本地预览并建立搜索索引
+shyc build   #构建页面和搜索索引
+shyc server  #启动本地预览并建立搜索索引
 ```
 
 两条命令按用途选择。预览中修改内容后，重启 `shyc server` 更新搜索索引。正式发布时上传完整构建产物，其中包含 `pagefind/`。
+
+## 减少搜索片段文件
+
+在 `assets/deploy/settings.toml` 的 `[pagefind]` 下设置 `max_fragments`。默认值 `0` 让每个收录页面使用一个片段文件。部署文件数接近平台上限时，可改为 `1000`，让 Pagefind 为每种语言最多生成 1,000 个片段文件。
+
+搜索时会加载命中页面所在的整组片段。长文较多时，可调高上限或恢复为 `0`。构建环境中的 [`PAGEFIND_MAX_FRAGMENTS`](https://pagefind.app/docs/config-options/#max-fragments) 优先于站点设置。
 
 ## 检查结果
 

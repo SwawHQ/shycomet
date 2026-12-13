@@ -2,6 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {hugoEnvironment} from '../../../base/hugo/run.mjs';
 import {loadDependency} from '../../../_shared/dependencies.mjs';
+import {parseFrontMatter,splitFrontMatter} from '../../../_shared/parsers.mjs';
 
 export const fixtureSiteMounts='\n[[module.mounts]]\nsource = "assets"\ntarget = "assets"\n'+
   '[[module.mounts]]\nsource = "layouts"\ntarget = "layouts"\n';
@@ -20,18 +21,27 @@ export function fixtureSitePages(directory,names) {
     fs.cpSync(new URL('../../../../../../content/'+name+'/',import.meta.url),path.join(directory,'content',name),{recursive:true});
 }
 
+export function setSearchSource(content,source,suffixes=['','.zh','.ar']) {
+  for(const suffix of suffixes) {
+    const file=path.join(content,'search','_index'+suffix+'.md');
+    const text=fs.readFileSync(file,'utf8'),page=parseFrontMatter(text);
+    page.params.index.source=source;
+    fs.writeFileSync(file,JSON.stringify(page)+splitFrontMatter(text).body);
+  }
+}
+
 export function fixtureDelivery(...tables) {
   const toml=loadDependency('@iarna/toml');
   const source=file=>toml.parse(fs.readFileSync(new URL('../../../../../../'+file,import.meta.url),'utf8'));
   const settings=source('assets/deploy/settings.toml'),policy=source('module/assets/deploy/policy.toml');
-  return toml.stringify(Object.assign({...policy,platform:settings.platform,sw:settings.sw,prefetch:{...settings.prefetch,...policy.prefetch}},
+  return toml.stringify(Object.assign({...policy,...settings,prefetch:{...settings.prefetch,...policy.prefetch}},
     ...tables.map(table=>toml.parse(table??''))));
 }
 
 export function writeDelivery(assets,text) {
   const toml=loadDependency('@iarna/toml');
-  const {platform,redirects,sw,prefetch,...policy}=toml.parse(text);
-  const settings={platform,sw};
+  const {platform,redirects,sw,prefetch,pagefind,...policy}=toml.parse(text);
+  const settings={platform,sw,pagefind};
   if (prefetch && typeof prefetch === 'object') {
     const {enabled,...rules}=prefetch;
     settings.prefetch=enabled===undefined?{}:{enabled};

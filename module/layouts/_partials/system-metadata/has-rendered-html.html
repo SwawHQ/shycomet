@@ -1,0 +1,6 @@
+{{- /* Run after HTML rendering. Content adapters keep build.render outside .Params.
+       Site.Store survives preview rebuilds, so match the current page object. */ -}}
+{{- if and .File .File.IsContentAdapter -}}
+  {{- return (eq (index (.Site.Store.Get "shycomet.sitemap.pages" | default dict) .Path) .) -}}
+{{- end -}}
+{{- return (partial "feature-browse/is-rendered-html.html" .) -}}

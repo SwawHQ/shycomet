@@ -85,8 +85,9 @@ test('the project manifest prepares the starter with the SW off and other deploy
   const root=fileURLToPath(new URL('../../../../../../../',import.meta.url));
   const manifest=parseToml(fs.readFileSync(path.join(root,'pack.toml'),'utf8'));
   const deploy='assets/deploy/settings.toml';
+  const searches=['','.zh','.ar'].map(suffix=>'content/search/_index'+suffix+'.md');
   const files=new Map();
-  for (const name of [deploy,...Object.keys(manifest.toml),...Object.keys(manifest.go_module),
+  for (const name of [deploy,...searches,...Object.keys(manifest.toml),...Object.keys(manifest.go_module),
     ...Object.keys(manifest.welcome),...articleSources(manifest)]) {
     files.set(name,{name,bytes:fs.readFileSync(path.join(root,name))});
   }
@@ -99,6 +100,12 @@ test('the project manifest prepares the starter with the SW off and other deploy
   const config=parseToml(read('hugo.toml'));
   assert.equal(config.baseURL,'https://example.org/');
   assert.equal(config.params.content_source,undefined);
+  assert.equal(config.services.rss.limit,100);
+  assert.equal(expected.pagefind.max_fragments,0);
+  assert.ok(manifest.include.includes('content/search/'));
+  const search=parseFrontMatter(fs.readFileSync(path.join(root,'module/archetypes/page-search.md'),'utf8'));
+  assert.deepEqual(search.params.index,{source:{layout:'page-article-rss'},selector:'.page-content'});
+  for(const name of searches)assert.deepEqual(parseFrontMatter(read(name)).params.index,search.params.index,name);
   assert.match(read('go.mod'),/^module example\.org\/my-site/m);
   for (const [name,welcome] of Object.entries(manifest.welcome)) {
     assert.equal(parseFrontMatter(read(name)).description,welcome);

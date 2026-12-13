@@ -1,8 +1,17 @@
 {{- range $key, $value := . -}}
-  {{- if not (in (slice "platform" "routes" "redirects" "prefetch" "sw") $key) -}}
+  {{- if not (in (slice "platform" "routes" "redirects" "prefetch" "sw" "pagefind") $key) -}}
     {{- errorf "Delivery config: unknown field %q." $key -}}
   {{- end -}}
   {{- if and (not (in (slice "routes" "redirects") $key)) (not (reflect.IsMap $value)) -}}{{- errorf "Delivery config: %s must be a table." $key -}}{{- end -}}
+{{- end -}}
+{{- if reflect.IsMap .pagefind -}}
+  {{- range $key, $value := .pagefind -}}
+    {{- if ne $key "max_fragments" -}}
+      {{- errorf "Delivery config: unsupported pagefind.%s." $key -}}
+    {{- else if not (and (in (slice "int" "int64") (printf "%T" $value)) (ge $value 0) (le $value 4294967295)) -}}
+      {{- errorf "Delivery config: pagefind.max_fragments must be an integer from 0 to 4294967295." -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 {{- if and (isset . "redirects") (not (reflect.IsSlice .redirects)) -}}
   {{- errorf "Delivery config: redirects must be an array." -}}

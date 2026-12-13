@@ -4,18 +4,41 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,setSearchSource} from '../fixtures/site.mjs';
+import {loadDependency} from '../../../_shared/dependencies.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
 import {loadChromium} from '../../../_shared/browser/runtime.mjs';
+
+function checkFragments(output,limit) {
+  const bundle=path.join(output,'pagefind');
+  const {languages}=JSON.parse(fs.readFileSync(path.join(bundle,'pagefind-entry.json'),'utf8'));
+  const fragments=fs.readdirSync(path.join(bundle,'fragment')).filter(file=>file.endsWith('.pf_fragment'));
+  for(const [lang,{page_count}] of Object.entries(languages)) {
+    const count=fragments.filter(file=>file.startsWith(lang+'_')).length;
+    assert.ok(limit===0?count===page_count:count>0&&count<=limit,
+      `${lang}: ${count} fragments for ${page_count} pages with max_fragments=${limit}`);
+  }
+}
 
 test('reference search: isolated assets, CSP, live results, history, languages and subdirectory',async()=>{
   const parent=path.join(os.tmpdir(),'swaw/shycomet/search-tests');fs.mkdirSync(parent,{recursive:true});
   const work=fs.mkdtempSync(path.join(parent,'run-')),output=path.join(work,'site');
   let server,browser;
   try {
+    const assets=path.join(work,'assets');fs.cpSync('assets',assets,{recursive:true});
+    const settingsFile=path.join(assets,'deploy/settings.toml'),toml=loadDependency('@iarna/toml');
+    const settings=toml.parse(fs.readFileSync(settingsFile,'utf8'));
+    const setLimit=limit=>fs.writeFileSync(settingsFile,toml.stringify({...settings,
+      pagefind:limit===undefined?undefined:{max_fragments:limit}}));
+    const env={...referenceSiteEnvironment(work),HUGO_ASSETDIR:assets};
+    delete env.PAGEFIND_MAX_FRAGMENTS;
+    setLimit(0);
     const build=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',output,'--baseURL','http://localhost/sub/'],
-      {env:referenceSiteEnvironment(work),encoding:'utf8',windowsHide:true});
+      {env:{...env,HUGO_SERVICES_RSS_LIMIT:'1',PAGEFIND_MAX_FRAGMENTS:'1'},encoding:'utf8',windowsHide:true});
     assert.equal(build.status,0,build.stdout+build.stderr);
+    const feed=fs.readFileSync(path.join(output,'zh/index.xml'),'utf8');
+    assert.equal([...feed.matchAll(/<item>/g)].length,1,'The search results must extend past the single feed entry.');
+    checkFragments(output,1);
     assert(!fs.existsSync(path.join(output,'site/search-index.json')));
     for(const relative of fs.readdirSync(output,{recursive:true}).filter(file=>file.endsWith('.html'))){
       assert(!fs.readFileSync(path.join(output,relative),'utf8').includes('data-pagefind-'));
@@ -155,31 +178,26 @@ test('reference search: isolated assets, CSP, live results, history, languages a
       await keyboardPage.close();
     }
     const content=path.join(work,'content');fs.cpSync('content',content,{recursive:true});
-    for(const file of fs.readdirSync(path.join(content,'search'))){
-      const target=path.join(content,'search',file);
-      if(file.endsWith('.md'))fs.writeFileSync(target,fs.readFileSync(target,'utf8').replace('source: rss','source: ["p/", "search/**/*.html"]'));
-    }
+    setSearchSource(content,['p/','search/**/*.html']);
+    env.HUGO_CONTENTDIR=content;
+    setLimit(1);
     const selected=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',path.join(work,'selector-site')],
-      {env:{...referenceSiteEnvironment(work),HUGO_CONTENTDIR:content},encoding:'utf8',windowsHide:true});
+      {env,encoding:'utf8',windowsHide:true});
     assert.equal(selected.status,0,selected.stdout+selected.stderr);
+    checkFragments(path.join(work,'selector-site'),1);
     assert(!fs.existsSync(path.join(work,'selector-site/site/search-index.json')));
     assert.match(selected.stdout,/p\/\*\*\/\*\.html/);
     assert.match(selected.stdout,/Indexed 3 languages/);
-    for(const file of fs.readdirSync(path.join(content,'search'))){
-      const target=path.join(content,'search',file);
-      if(file.endsWith('.md'))fs.writeFileSync(target,fs.readFileSync(target,'utf8').replace('source: ["p/", "search/**/*.html"]','source: "**/*.html"'));
-    }
+    setSearchSource(content,'**/*.html');
     const globbed=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',path.join(work,'glob-site')],
-      {env:{...referenceSiteEnvironment(work),HUGO_CONTENTDIR:content},encoding:'utf8',windowsHide:true});
+      {env:{...env,PAGEFIND_MAX_FRAGMENTS:'0'},encoding:'utf8',windowsHide:true});
     assert.equal(globbed.status,0,globbed.stdout+globbed.stderr);
+    checkFragments(path.join(work,'glob-site'),0);
     assert.match(globbed.stdout,/Indexed 3 languages/);
-    for(const directory of ['articles','products','search'])for(const file of fs.readdirSync(path.join(content,directory))){
-      if(!file.startsWith('_index')||!file.endsWith('.md'))continue;
-      const target=path.join(content,directory,file);
-      fs.writeFileSync(target,fs.readFileSync(target,'utf8').replaceAll('layout: page-article-rss','layout: page-article-norss').replace('source: "**/*.html"','source: rss'));
-    }
+    setSearchSource(content,{layout:'fixture-empty'});
+    setLimit();
     const empty=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',output,'--baseURL','http://localhost/sub/'],
-      {env:{...referenceSiteEnvironment(work),HUGO_CONTENTDIR:content},encoding:'utf8',windowsHide:true});
+      {env,encoding:'utf8',windowsHide:true});
     assert.equal(empty.status,0,empty.stdout+empty.stderr);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output,'pagefind/pagefind-entry.json'),'utf8')),{languages:{}});
     assert(!fs.existsSync(path.join(output,'pagefind/pagefind.js')));

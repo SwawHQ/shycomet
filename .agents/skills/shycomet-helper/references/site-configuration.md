@@ -145,27 +145,34 @@ For SW, prefetch and platform output, see [Delivery configuration](delivery.md).
 
 ## Search
 
-Add a translated `content/search/_index.md` with `layout: page-search`,
+Edit each language's `content/search/_index*.md` with `layout: page-search`,
 `outputs: [HTML]`, `params.icon: search`, `params.slots: []` and
 `params.robots: noindex, follow`. Copy its `params.labels` and the `search` icon
 from the reference site. The search page loads its own script and stylesheet.
 
+Set `params.index.source` on each search page.
+
+- The starter uses `{layout: page-article-rss}` to select listed regular pages
+  in the current language that use this layout and render HTML. Inherited
+  layouts count. RSS output and feed limits do not affect this selection.
+- Use `{layout: [page-article-rss, page-article-norss]}` to include both layouts.
+- Use `rss` to follow the language homepage feed, including its item limit.
+- Use `"*.html"` for root files or `"**/*.html"` for a recursive search.
+  Arrays such as `["p/", "docs/**/*.html"]` combine directories and globs.
+  Directory paths end in `/` and match HTML recursively.
+
+Paths start at the language output root. At the site root, recursive globs also
+include other language subdirectories. Pagefind groups results by HTML language.
+Use the same `params.index.selector` in every translation. The starter uses
+`.page-content` for the title and body. Robots and sitemap exclusions do not
+filter the search index.
+
 Run `shyc build` to generate HTML and the Pagefind extended index.
-`base/hugo server` alone does not update the index. Set `params.index.source`
-on the search page: `rss` follows the language homepage RSS entries, including
-its item limit. A glob such as `"**/*.html"` selects HTML files recursively;
-`"*.html"` selects root files only. Arrays such as `["p/", "docs/**/*.html"]`
-combine directories and globs. Directory paths end in `/` and select HTML
-recursively. Paths are relative to the language output root, not `content/`.
-At the site root, recursive globs also include other language subdirectories;
-Pagefind still groups indexed content by its HTML language.
-The build passes the combined glob to Pagefind for file matching.
-All sources index the text selected by `params.index.selector`. The reference
-site uses `.page-content` to include the title and body of each article.
-Use the same selector in all translations. No Pagefind HTML
-attributes are required. RSS follows RSS membership; file sources follow the
-glob and CSS selector, without additional sitemap or robots exclusions.
-An empty RSS selection still builds successfully. A search language without an
-index shows no results instead of using another language's index.
+For local previews, restart `shyc server` to refresh the index. A language
+without an index shows no results.
+
+Set `pagefind.max_fragments` in `assets/deploy/settings.toml` to limit fragment
+files per language. The default `0` keeps one file per page. Set it to `1000`
+to group pages on larger sites. `PAGEFIND_MAX_FRAGMENTS` overrides the site setting.
 Keep the reference `/pagefind/*` delivery route. Search pages and the Pagefind
 worker receive the generated WASM CSP permission.

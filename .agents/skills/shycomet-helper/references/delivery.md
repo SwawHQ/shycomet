@@ -13,7 +13,7 @@ set `--base-path` to that prefix, as in the example above.
 
 ## Configuration
 
-Choose platforms, SW mode, content check interval and prefetch in `assets/deploy/settings.toml`. Add ordered URL redirects to the optional `assets/deploy/redirects.toml`. The Module supplies `assets/deploy/policy.toml` with cache routes and prefetch profiles. To customize these rules, copy the complete policy to the same path in the site.
+Set platforms, SW mode, content check interval, prefetch and the Pagefind fragment limit in `assets/deploy/settings.toml`. Add ordered URL redirects to the optional `assets/deploy/redirects.toml`. The Module supplies `assets/deploy/policy.toml` with cache routes and prefetch profiles. To customize these rules, copy the complete policy to the same path in the site.
 
 Keep general routes first and exceptions last. HTTP output retains declaration
 order. SW uses only routes with `sw`, reverses them and takes the first match.

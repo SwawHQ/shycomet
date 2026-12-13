@@ -3,23 +3,43 @@
   {{- $site := . -}}
   {{- range where .Pages "Layout" "page-search" -}}
     {{- $config := .Params.index -}}
-    {{- if not $config.source -}}
+    {{- if and (not $config.source) (not (reflect.IsMap $config.source)) -}}
       {{- errorf "Search page %s requires params.index.source." .RelPermalink -}}
     {{- end -}}
     {{- if not $config.selector -}}{{- errorf "Search page %s requires params.index.selector." .RelPermalink -}}{{- end -}}
     {{- $pages := slice -}}
-    {{- if eq (printf "%v" $config.source) "rss" -}}
+    {{- if reflect.IsMap $config.source -}}
+      {{- $layouts := $config.source.layout -}}
+      {{- if not (reflect.IsSlice $layouts) -}}{{- $layouts = slice $layouts -}}{{- end -}}
+      {{- $valid := and (eq (len $config.source) 1) (gt (len $layouts) 0) -}}
+      {{- range $layout := $layouts -}}
+        {{- if or (ne (printf "%T" $layout) "string") (not $layout) (ne $layout (trim $layout " \t\r\n")) -}}
+          {{- $valid = false -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $valid -}}
+        {{- errorf "Search page %s requires params.index.source.layout as a layout name or a nonempty list of layout names." .RelPermalink -}}
+      {{- else -}}
+        {{- /* RegularPages uses this language's listed pages and their inherited layouts. */ -}}
+        {{- $pages = where $site.RegularPages "Layout" "in" $layouts -}}
+      {{- end -}}
+    {{- else if eq (printf "%v" $config.source) "rss" -}}
       {{- if not ($site.Home.OutputFormats.Get "RSS") -}}{{- errorf "Search RSS source requires homepage RSS output." -}}{{- end -}}
-      {{- $pages = partial "system-metadata/rss/entries.html" $site.Home -}}
+      {{- $pages = partial "system-metadata/rss/entries.html" (partial "system-metadata/rss/candidates.html" $site.Home) -}}
     {{- end -}}
     {{- $urls := slice -}}
     {{- range $pages -}}
-      {{- if partial "feature-browse/is-rendered-html.html" . -}}
+      {{- if partial "system-metadata/has-rendered-html.html" . -}}
         {{- $urls = $urls | append (urls.Parse (.OutputFormats.Get "HTML").Permalink).EscapedPath -}}
       {{- end -}}
     {{- end -}}
     {{- $groups = $groups | append (dict "source" $config.source "root" (urls.Parse $site.Home.Permalink).EscapedPath "selector" $config.selector "urls" $urls) -}}
   {{- end -}}
 {{- end -}}
-{{- $resource := resources.FromString "site/search-index.json" (jsonify (dict "base" ("" | absURL) "groups" $groups)) -}}
+{{- $delivery := partialCached "system-delivery/config/model.html" site "delivery" -}}
+{{- $manifest := dict "base" ("" | absURL) "groups" $groups -}}
+{{- if and (reflect.IsMap $delivery.pagefind) (isset $delivery.pagefind "max_fragments") -}}
+  {{- $manifest = merge $manifest (dict "max_fragments" $delivery.pagefind.max_fragments) -}}
+{{- end -}}
+{{- $resource := resources.FromString "site/search-index.json" (jsonify $manifest) -}}
 {{- $published := $resource.RelPermalink -}}

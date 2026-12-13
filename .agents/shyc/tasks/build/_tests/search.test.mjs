@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {searchArguments,sourceGlobs} from '../search.mjs';
+import {gunzipSync} from 'node:zlib';
+import {indexSite} from '../run.mjs';
+import {searchSelection,sourceGlobs} from '../search.mjs';
 
 test('source globs expand directories and preserve native patterns',()=>{
   assert.deepEqual(sourceGlobs(['p/','docs/**/*.html'],'zh/'),['zh/p/**/*.html','zh/docs/**/*.html']);
   assert.deepEqual(sourceGlobs('*.html'),['*.html']);
   assert.deepEqual(sourceGlobs('**/*.html'),['**/*.html']);
+  assert.deepEqual(sourceGlobs('(?i)docs/[a-z]*.html','zh(1)/'),['zh\\(1\\)/(?i)docs/[a-z]*.html']);
   for(const source of [[],['rss'],'selector','*','a.txt','../','/p/','C:/p/','a/../../',42])
     assert.throws(()=>sourceGlobs(source),/Search source/);
 });
@@ -17,19 +20,288 @@ test('search file selection preserves subpaths and rejects invalid selections',(
   const parent=path.join(os.tmpdir(),'swaw/shycomet/search-selection');fs.mkdirSync(parent,{recursive:true});
   const root=fs.mkdtempSync(path.join(parent,'run-'));
   try {
-    assert.equal(searchArguments(root),null);
+    assert.equal(searchSelection(root),null);
     fs.mkdirSync(path.join(root,'site'));fs.mkdirSync(path.join(root,'zh/post'),{recursive:true});
     fs.writeFileSync(path.join(root,'zh/post/index.html'),'<article>body</article>');
     const file=path.join(root,'site/search-index.json');
     const write=groups=>fs.writeFileSync(file,JSON.stringify({base:'https://example.org/sub/',groups:groups.map(g=>({source:'rss',root:'/sub/zh/',...g}))}));
     write([{selector:'.page-content',urls:['/sub/zh/post/']}]);
-    const args=searchArguments(root);assert.equal(args.at(-1),'zh/post/index.html');assert.equal(args[5],'.page-content');
+    const selection=searchSelection(root);assert.equal(selection.glob,'zh/post/index.html');assert.equal(selection.root_selector,'.page-content');
+    fs.writeFileSync(path.join(root,'zh/post/notice(1).html'),'<article>notice</article>');
+    write([{selector:'.page-content',urls:['/sub/zh/post/notice%281%29.html']}]);
+    assert.equal(searchSelection(root).glob,'zh/post/notice\\(1\\).html');
+    for(const layout of ['page-article-rss',['page-article-rss','page-article-norss']]) {
+      write([{source:{layout},selector:'.page-content',urls:['/sub/zh/post/']},
+        {source:'rss',selector:'.page-content',urls:['/sub/zh/post/']},
+        {source:'docs/',selector:'.page-content'}]);
+      assert.equal(searchSelection(root).glob,'{zh/docs/**/*.html,zh/post/index.html}');
+      write([{source:{layout},selector:'article',urls:['/sub/zh/%2e%2e%2f%2e%2e%2foutside.html']}]);
+      assert.throws(()=>searchSelection(root),/Invalid search file path/);
+    }
     write([{selector:'.article',urls:['https://other.org/sub/zh/post/']}]);
-    assert.throws(()=>searchArguments(root),/outside site/);
+    assert.throws(()=>searchSelection(root),/outside site/);
     write([{selector:'.article',urls:['/sub/zh/post/']},{selector:'main',urls:[]}]);
-    assert.throws(()=>searchArguments(root),/same nonempty/);
-    write([{selector:'.article',urls:[]}]);assert.deepEqual(searchArguments(root),[]);
+    assert.throws(()=>searchSelection(root),/same nonempty/);
+    write([{selector:'.article',urls:[]}]);assert.deepEqual(searchSelection(root),{});
     write([{selector:'.article',source:['p/','docs/**/*.html']}]);
-    assert.equal(searchArguments(root).at(-1),'{zh/p/**/*.html,zh/docs/**/*.html}');
+    assert.equal(searchSelection(root).glob,'{zh/p/**/*.html,zh/docs/**/*.html}');
   } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('large RSS lists only combine fully selected HTML directories and stage sparse language unions',async t=>{
+  const parent=path.join(os.tmpdir(),'swaw/shycomet/search-selection');fs.mkdirSync(parent,{recursive:true});
+  const root=fs.mkdtempSync(path.join(parent,'large-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const write=(relative,text)=>{
+    const target=path.join(root,relative);
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,text);
+  };
+  const slug='product-'+'x'.repeat(88);
+  const files=Array.from({length:400},(_,i)=>'p/'+slug+i+'.html');
+  for(const file of files)write(file,file);
+  write('index.html','home');
+  write('zh/docs/.guide/index.html','guide');
+  write('zh/docs/目录.html','Chinese');
+  write('zh/other/index.html','excluded');
+  write('ar/posts/first.html','Arabic');
+  write('ar/posts/more/second.html','excluded');
+  const manifest='site/search-index.json',selector='article';
+  const save=(source='docs/')=>write(manifest,JSON.stringify({base:'https://example.org/docs/',max_fragments:0,groups:[
+    {source:'rss',selector,urls:[...files,files[0]].map(file=>'/docs/'+file)},
+    {source,root:'/docs/zh/',selector},
+    {source:'posts/*.html',root:'/docs/ar/',selector}
+  ]}));
+  save();
+  const compact=searchSelection(root);
+  assert.equal(compact.paths,undefined);
+  assert.deepEqual(new Set(compact.glob.slice(1,-1).split(',')),new Set(['p/**/*.html','zh/docs/**/*.html','ar/posts/*.html']));
+  write('p/alias/index.html','excluded');
+  const expected=new Set([...files,'zh/docs/.guide/index.html','zh/docs/目录.html','ar/posts/first.html']);
+  assert.deepEqual(searchSelection(root).paths,expected);
+  save('docs/[a-z]*.html');
+  const mixed=searchSelection(root);
+  assert(mixed.glob.includes('zh/docs/[a-z]*.html'));
+  assert(mixed.glob.includes('p/**/*.html'));
+  assert(!mixed.glob.includes('zh/docs/**/*.html'));
+  assert(!mixed.paths.has('p/alias/index.html'));
+  save();
+  let work;
+  const deps={prepare:async()=>{},executable:()=> 'pagefind',index:async(exe,args,{cwd})=>{
+    work=cwd;
+    const config=JSON.parse(fs.readFileSync(path.join(cwd,'pagefind.json'),'utf8'));
+    assert.equal(config.output_path,path.join(work,'output'));
+    assert(!fs.existsSync(path.join(root,'pagefind')));
+    assert.equal(config.output_subdir,undefined);assert.equal(config.glob,'**/*.html');
+    assert.equal(config.root_selector,selector);assert.equal(config.max_fragments,0);
+    assert.equal(path.dirname(config.site),work);
+    const staged=fs.readdirSync(config.site,{recursive:true}).filter(f=>f.endsWith('.html'));
+    assert.deepEqual(new Set(staged.map(f=>f.split(path.sep).join('/'))),expected);
+    assert.equal(fs.readFileSync(path.join(config.site,files[0]),'utf8'),files[0]);
+    return 3;
+  }};
+  // A cross-volume destination must use a copy without changing the source.
+  const link=fs.linkSync;
+  t.mock.method(fs,'linkSync',(source,target)=>{
+    if(source===path.join(root,files[0]))throw Object.assign(new Error('cross-device'),{code:'EXDEV'});
+    link(source,target);
+  });
+  assert.equal(await indexSite(root,deps),3);
+  assert(!fs.existsSync(work));assert(!fs.existsSync(path.join(root,manifest)));
+  assert.equal(fs.readFileSync(path.join(root,'p/alias/index.html'),'utf8'),'excluded');
+  save();
+  await assert.rejects(indexSite(root,{...deps,index:async(exe,args,{cwd})=>{work=cwd;throw new Error('interrupted');}}),/interrupted/);
+  assert(!fs.existsSync(work));
+});
+
+function searchFixture(t,folders) {
+  const parent=path.join(os.tmpdir(),'swaw/shycomet/search-selection');fs.mkdirSync(parent,{recursive:true});
+  const root=fs.mkdtempSync(path.join(parent,'native-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  for(const name of ['site',...folders])fs.mkdirSync(path.join(root,name),{recursive:true});
+  const write=(file,lang)=>{
+    fs.writeFileSync(path.join(root,file),
+      '<!doctype html><html lang="'+lang+'"><body><article>Searchable article '+file+'</article></body></html>');
+    return '/docs/'+file;
+  };
+  const manifest=path.join(root,'site/search-index.json');
+  const save=groups=>fs.writeFileSync(manifest,JSON.stringify({
+    base:'https://example.org/docs/',max_fragments:1,groups:groups.map(group=>({selector:'article',...group}))
+  }));
+  const counts=async groups=>{
+    save(groups);
+    assert.equal(await indexSite(root),0);
+    assert(!fs.existsSync(manifest));
+    const {languages}=JSON.parse(fs.readFileSync(path.join(root,'pagefind/pagefind-entry.json'),'utf8'));
+    return Object.fromEntries(Object.entries(languages).map(([lang,entry])=>[lang,entry.page_count]));
+  };
+  return {root,write,save,counts};
+}
+
+test('large layout selections with custom HTML suffixes keep the Pagefind glob bounded',t=>{
+  const {root,write,save}=searchFixture(t,['p']);
+  const slug='product-'+'自定义文章路径'.repeat(9);
+  const urls=Array.from({length:200},(_,i)=>write('p/'+slug+i+'.htm','zh'));
+  write('p/unlisted.htm','zh');
+  save([{source:{layout:'page-article-rss'},urls}]);
+  const {glob,paths}=searchSelection(root);
+  assert.ok(Buffer.byteLength(glob)<=32*1024);
+  assert.deepEqual(paths,new Set(urls.map(url=>url.slice('/docs/'.length))));
+});
+
+function mixedCaseFixture(t) {
+  const fixture=searchFixture(t,['zh','docs','fr/posts','fr/guide']);
+  const {write}=fixture,slug='product-'+'x'.repeat(88);
+  const urls=Array.from({length:360},(_,i)=>write('zh/'+slug+i+'.html','zh'));
+  urls.push(write('zh/Listed.HTML','zh'));
+  write('docs/Post.HTML','en');
+  for(const dir of ['fr/posts','fr/guide']) {
+    write(dir+'/one.html','fr');write(dir+'/two.HTML','fr');
+  }
+  const groups=[
+    {source:{layout:'page-article-rss'},root:'/docs/zh/',urls},
+    {source:'(?i)docs/*.html',root:'/docs/'},
+    {source:['posts/*.html','guide/'],root:'/docs/fr/'}
+  ];
+  return {...fixture,groups};
+}
+
+test('case-sensitive staging keeps mixed-case suffixes for native globs and explicit URLs',t=>{
+  const {root,write,save,groups}=mixedCaseFixture(t);
+  save(groups);
+  const platform=Object.getOwnPropertyDescriptor(process,'platform');
+  try {
+    // Exercise the case-sensitive planner on Windows without changing the native indexer.
+    Object.defineProperty(process,'platform',{value:'linux'});
+    const compact=searchSelection(root);
+    assert.equal(compact.paths,undefined);
+    assert.ok(compact.glob.includes('zh/Listed.HTML'));
+    write('zh/unlisted.html','zh');
+    const {paths,additional}=searchSelection(root);
+    assert.equal(additional.glob,'(?i)docs/*.html');
+    assert.ok(additional.paths.has('docs/Post.HTML'));
+    assert.ok(paths.has('zh/Listed.HTML'));
+    for(const dir of ['fr/posts','fr/guide']) {
+      assert.ok(paths.has(dir+'/one.html'));
+      assert.ok(!paths.has(dir+'/two.HTML'));
+    }
+  } finally {Object.defineProperty(process,'platform',platform);}
+});
+
+test('native Pagefind applies case flags alongside ordinary globs in a staged index',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {write,counts,groups}=mixedCaseFixture(t);
+  write('zh/unlisted.html','zh');
+  assert.deepEqual(await counts(groups),{zh:groups[0].urls.length,en:1,fr:process.platform==='win32'?4:2});
+});
+
+test('native Pagefind keeps literal parentheses when staging a single match beside a native glob',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {write,counts}=searchFixture(t,['zh','p','ar']);
+  const slug='product-'+'x'.repeat(88);
+  const urls=Array.from({length:360},(_,i)=>write('zh/'+slug+i+'.html','zh'));
+  write('zh/unlisted.html','zh');
+  write('p/notice(1).html','en');
+  write('ar/alpha.html','ar');write('ar/other.html','ar');
+  assert.deepEqual(await counts([
+    {source:{layout:'page-article-rss'},root:'/docs/zh/',urls},
+    {source:'p/*.html',root:'/docs/'},
+    {source:'[ab]*.html',root:'/docs/ar/'}
+  ]),{zh:urls.length,en:1,ar:1});
+});
+
+test('native Pagefind excludes unlisted siblings when Windows directory casing differs',{skip:!process.env.SHYC_TEST_DEV||process.platform!=='win32'},async t=>{
+  const {write,counts}=searchFixture(t,['Posts/omit','posts']);
+  write('Posts/manual.html','en');write('Posts/omit/index.html','en');
+  const slug='product-'+'x'.repeat(88);
+  const urls=Array.from({length:360},(_,i)=>write('posts/'+slug+i+'.html','en'));
+  assert.deepEqual(await counts([{source:{layout:'page-article-rss'},urls}]),{en:urls.length});
+});
+
+test('native Pagefind combines 10,000 selected pages with root and language globs',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {write,counts}=searchFixture(t,['zh','ar','fr']);
+  const urls=Array.from({length:10000},(_,i)=>write('zh/long-product-name-for-search-'+i+'.html','zh'));
+  write('zh/unlisted.html','zh');
+  for(const [prefix,lang] of [['','en'],['ar/','ar']]) {
+    for(const file of ['alpha.html','beta.html','c.html'])write(prefix+file,lang);
+  }
+  const custom=write('fr/article.htm','fr');
+  write('fr/unlisted.htm','fr');
+  assert.deepEqual(await counts([
+    {source:{layout:'page-article-rss'},root:'/docs/zh/',urls},
+    {source:'[ab]*.html',root:'/docs/'},
+    {source:'[ab]*.html',root:'/docs/ar/'},
+    {source:'rss',root:'/docs/fr/',urls:[custom]}
+  ]),{zh:10000,en:2,ar:2,fr:1});
+});
+
+test('native Pagefind uses the same environment for single and mixed inputs',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {root}=searchFixture(t,['p','q']);
+  for(const dir of ['p','q'])fs.writeFileSync(path.join(root,dir,'index.html'),
+    '<html lang="en"><body><article>Outside</article><main>Inside <i>omit</i><b>skip</b></main></body></html>');
+  const overrides={
+    PAGEFIND_KEEP_INDEX_URL:'true',PAGEFIND_WRITE_PLAYGROUND:'true',PAGEFIND_MAX_FRAGMENTS:'+0',
+    PAGEFIND_GLOB:'{p,q}/index.html',
+    PAGEFIND_ROOT_SELECTOR:'main',PAGEFIND_EXCLUDE_SELECTORS:'i,b',
+    PAGEFIND_FORCE_LANGUAGE:'fr',PAGEFIND_INCLUDE_CHARACTERS:'@'
+  };
+  for(const [key,value] of Object.entries(overrides)) {
+    const previous=process.env[key];
+    t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous;});
+    process.env[key]=value;
+  }
+  const bundle=path.join(root,'pagefind'),fragments=path.join(bundle,'fragment');
+  const build=async input=>{
+    assert.equal(await indexSite(root,{selection:()=>({root_selector:'article',max_fragments:1,...input})}),0);
+    const entry=JSON.parse(fs.readFileSync(path.join(bundle,'pagefind-entry.json'),'utf8'));
+    const pages=fs.readdirSync(fragments).map(file=>{
+      const data=gunzipSync(fs.readFileSync(path.join(fragments,file))).toString();
+      const {url,content}=JSON.parse(data.slice('pagefind_dcd'.length));
+      return [url,content];
+    }).sort();
+    return {pages,languages:Object.keys(entry.languages),include:entry.include_characters.includes('@'),
+      playground:fs.existsSync(path.join(bundle,'playground/index.html'))};
+  };
+  const direct=await build({glob:'p/*.html'});
+  assert.deepEqual(direct,{pages:[['/p/index.html','Inside'],['/q/index.html','Inside']],
+    languages:['fr'],include:true,playground:true});
+  const mixed={paths:new Set(['p/index.html']),glob:'p/*.html',
+    additional:{paths:new Set(['q/index.html']),glob:'q/*.html'}};
+  assert.deepEqual(await build(mixed),direct);
+  process.env.PAGEFIND_KEEP_INDEX_URL='false';
+  process.env.PAGEFIND_WRITE_PLAYGROUND='false';
+  assert.deepEqual(await build(mixed),{...direct,pages:[['/p/','Inside'],['/q/','Inside']],playground:false});
+  process.env.PAGEFIND_GLOB='q/*.html';
+  assert.deepEqual(await build(mixed),{...direct,pages:[['/q/','Inside']],playground:false});
+  process.env.PAGEFIND_KEEP_INDEX_URL='1';
+  await assert.rejects(build(mixed),/PAGEFIND_KEEP_INDEX_URL/);
+});
+
+test('mixed Pagefind inputs share selector, fragment limit and rollback',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {root,write}=searchFixture(t,['p']);
+  write('p/one.htm','en');write('p/two.html','en');
+  fs.writeFileSync(path.join(root,'p/skip.html'),'<html lang="en"><body>Outside article</body></html>');
+  const rebuild=glob=>indexSite(root,{selection:()=>({
+    paths:new Set(['p/one.htm']),glob:'**/*.htm',root_selector:'article',max_fragments:1,
+    additional:{paths:new Set(['p/two.html','p/skip.html']),glob}
+  })});
+  const entry=path.join(root,'pagefind/pagefind-entry.json');
+  const fragments=()=>fs.readdirSync(path.join(root,'pagefind/fragment')).filter(name=>name.endsWith('.pf_fragment'));
+  const previous=process.env.PAGEFIND_MAX_FRAGMENTS;
+  t.after(()=>{
+    if(previous===undefined)delete process.env.PAGEFIND_MAX_FRAGMENTS;
+    else process.env.PAGEFIND_MAX_FRAGMENTS=previous;
+  });
+  delete process.env.PAGEFIND_MAX_FRAGMENTS;
+  assert.equal(await rebuild('p/[z]*.html'),0);
+  assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,1);
+  assert.equal(await rebuild('p/*.html'),0);
+  assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,2);
+  assert.equal(fragments().length,1);
+  process.env.PAGEFIND_MAX_FRAGMENTS='0';
+  assert.equal(await rebuild('p/*.html'),0);
+  assert.equal(fragments().length,2);
+  const before=fs.readFileSync(entry,'utf8');
+  await assert.rejects(rebuild('p/[.html'),/Pagefind/);
+  process.env.PAGEFIND_MAX_FRAGMENTS='-1';
+  await assert.rejects(rebuild('p/*.html'),/PAGEFIND_MAX_FRAGMENTS/);
+  assert.equal(fs.readFileSync(entry,'utf8'),before);
+  assert.equal(fragments().length,2);
 });

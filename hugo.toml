@@ -34,6 +34,10 @@ defaultContentLanguageInSubdir = false
 # Customize crawler rules in assets/site/robots.txt.tmpl.
 enableRobotsTXT = true
 
+[services.rss]
+# Maximum number of articles in each feed.
+limit = 100
+
 [params]
 # Publish the web app manifest and its install icons.
 manifest.enabled = true

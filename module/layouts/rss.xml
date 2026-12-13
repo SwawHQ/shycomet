@@ -1,4 +1,16 @@
+{{- /* Only adapter feeds need the completed HTML registry. Keep Hugo's XML minifier
+       on the normal render path for other feeds. */ -}}
+{{- $feed := partial "system-metadata/rss/candidates.html" . -}}
+{{- if where $feed.pages "File.IsContentAdapter" true -}}
+  {{- with (templates.Defer (dict "data" $feed)) -}}
+    {{- template "shycomet.rss" . -}}
+  {{- end -}}
+{{- else -}}
+  {{- template "shycomet.rss" $feed -}}
+{{- end -}}
+{{- define "shycomet.rss" -}}
 {{- $pages := partial "system-metadata/rss/entries.html" . -}}
+{{- with .page -}}
 {{- $siteTitle := partial "system-metadata/site/title.html" .Site -}}
 {{- $authorEmail := "" -}}
 {{- $authorName := "" -}}
@@ -50,3 +62,5 @@
     {{- end }}
   </channel>
 </rss>
+{{- end -}}
+{{- end -}}

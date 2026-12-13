@@ -121,6 +121,10 @@ Sections default to HTML and RSS outputs. Set
 `outputs: [HTML]` to disable a section's feed. Its articles can still appear
 in the site feed when they use `page-article-rss`.
 
+The starter sets `services.rss.limit = 100` in `hugo.toml` to keep the latest
+100 articles in each feed. Its [search pages](site-configuration.md#search)
+select articles by layout, so older articles remain searchable.
+
 `--kind` selects the archetype. Articles created with `page-article-rss` inherit their layout unless you set `layout` on the article.
 Use `_index.<lang>.md` for sections and `index.<lang>.md` for leaf bundles. Edit the generated text for the target language.
 

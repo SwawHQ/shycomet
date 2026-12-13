@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage} from '../fixtures/site.mjs';
+import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage,setSearchSource} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
 import {extractTagAttribute as attr,extractStartTags} from '../../../_shared/html/markup.mjs';
@@ -14,19 +14,33 @@ const repository=fileURLToPath(new URL('../../../../../../',import.meta.url));
 const parent=path.join(os.tmpdir(),'swaw/shycomet/rss-tests');
 let work,source,output,limited;
 const write=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);};
-function build(name,extra='') {
+function build(name,extra='',sources={}) {
   const configuration=path.join(work,name+'.toml');write(configuration,extra);
   const destination=path.join(work,name);
-  const result=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+configuration,'--destination',destination],
-    {cwd:source,env:fixtureEnvironment(path.join(work,name+'-tools')),encoding:'utf8',timeout:60000,windowsHide:true});
-  assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);return destination;
+  try {
+    for(const [suffix,selection] of Object.entries(sources))
+      setSearchSource(path.join(source,'content'),selection,[suffix]);
+    const result=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+configuration,'--destination',destination],
+      {cwd:source,env:fixtureEnvironment(path.join(work,name+'-tools')),encoding:'utf8',timeout:60000,windowsHide:true});
+    assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);return destination;
+  } finally {
+    if(Object.keys(sources).length)fixtureSitePages(source,['search']);
+  }
 }
 const read=(directory,prefix,route)=>fs.readFileSync(path.join(directory,prefix,route),'utf8');
 const urls=xml=>[...xml.matchAll(/<guid>([^<]+)<\/guid>/g)].map(match=>match[1]);
+const limitOne='[services.rss]\nlimit=1\n';
+const noFeeds='ignoreFiles=["/rss/"]\n[outputs]\nhome=["HTML"]\nsection=["HTML"]\n';
+const rssSources={'':'rss','.zh':'rss','.ar':'rss'};
+function searchGroups(destination) {
+  const {groups}=JSON.parse(read(destination,'site','search-index.json'));
+  assert.equal(groups.length,3);
+  return Object.fromEntries(groups.map(group=>[group.root,group]));
+}
 
 before(()=>{
   fs.mkdirSync(parent,{recursive:true});work=fs.mkdtempSync(path.join(parent,'run-'));
-  source=path.join(work,'site');fixtureSiteFiles(source);fixtureSitePages(source,['rss']);
+  source=path.join(work,'site');fixtureSiteFiles(source);fixtureSitePages(source,['rss','search']);
   fs.cpSync(path.join(repository,'module'),path.join(source,'themes/shycomet'),{recursive:true});
   write(path.join(source,'hugo.toml'),[
     'theme="shycomet"','baseURL="https://example.test/base/"','defaultContentLanguage="en"','panicOnWarning=true',
@@ -45,9 +59,13 @@ before(()=>{
   }
   for(const suffix of ['','.zh'])for(const [name,date] of [['alpha','2026-01-01'],['nested/beta','2026-02-01'],['note','2026-03-01']])
     write(path.join(source,'content/posts',name,'index'+suffix+'.md'),'---\ntitle: '+name+'\nurl: p/'+path.basename(name)+'/\ndate: '+date+
-      (name==='note'?'\nlayout: page-article-norss':'')+'\n---\nArticle.\n');
+      (name==='note'?'\nlayout: page-article-norss':'')+
+      (name==='alpha'&&!suffix?'\naliases: [/old-alpha/]':'')+'\n---\nArticle.\n');
+  for(const [name,fields] of Object.entries({unlisted:'build: {list: never}',draft:'draft: true',
+    never:'build: {render: never}',linked:'build: {render: link}'}))
+    write(path.join(source,'content/posts',name,'index.md'),'---\ntitle: '+name+'\nurl: p/'+name+'/\n'+fields+'\n---\nArticle.\n');
   write(path.join(source,'content/category/_map.toml'),'refs = ["/posts/alpha"]\n');
-  output=build('normal');limited=build('limited','[services.rss]\nlimit=1\n');
+  output=build('normal');limited=build('limited',limitOne);
 });
 after(()=>{if(work){assert.equal(path.dirname(fs.realpathSync(work)),fs.realpathSync(parent));fs.rmSync(work,{recursive:true,force:true});}});
 
@@ -84,9 +102,78 @@ test('RSS item limits apply to home, parent and nested category feeds',()=>{
   }
 });
 
-test('rss-link reports a missing language-home RSS output',()=>{
-  assert.throws(()=>build('missing-home-feed','[outputs]\nhome=["HTML"]\n'),
+test('layout search keeps listed HTML articles when feeds are limited or disabled',()=>{
+  const disabled=build('no-feeds',noFeeds);
+  assert(!fs.existsSync(path.join(disabled,'index.xml')));
+  assert(fs.existsSync(path.join(output,'old-alpha/index.html')));
+  assert(fs.existsSync(path.join(output,'p/unlisted/index.html')));
+  for(const destination of [output,limited,disabled]) {
+    const groups=searchGroups(destination);
+    for(const root of ['/base/','/base/zh/','/base/ar/']) {
+      const group=groups[root];
+      assert.deepEqual(group.source,{layout:'page-article-rss'});
+      assert.deepEqual(group.urls.sort(),root==='/base/ar/'?[]:[root+'p/alpha/',root+'p/beta/']);
+    }
+  }
+});
+
+test('content adapters contribute only rendered articles to feeds and search',()=>{
+  const adapter=path.join(source,'content/posts/_content.gotmpl');
+  write(adapter,`{{ range slice "always" "link" "never" }}
+    {{ $name := printf "adapter-%s" . }}
+    {{ $url := printf "p/%s/" $name }}
+    {{ $.AddPage (dict "path" $name "title" $name "url" $url "params" (dict "url" $url)
+      "layout" "page-article-rss" "build" (dict "render" . "list" "always")) }}
+  {{ end }}`);
+  try {
+    const expected=['/base/p/adapter-always/','/base/p/alpha/','/base/p/beta/'];
+    const layout=build('adapter-layout');
+    for(const mode of ['always','link','never'])
+      assert.equal(fs.existsSync(path.join(layout,'p/adapter-'+mode+'/index.html')),mode==='always');
+    // A preview directory can retain an HTML file from an earlier render.
+    const stale=path.join(work,'adapter-rss/p/adapter-link/index.html');
+    write(stale,'Earlier article');
+    for(const destination of [layout,build('adapter-rss','',rssSources)]) {
+      assert.deepEqual(searchGroups(destination)['/base/'].urls.sort(),expected);
+      for(const route of ['index.xml','posts/index.xml'])
+        assert.deepEqual(urls(read(destination,'',route)).map(url=>new URL(url).pathname).sort(),expected);
+    }
+    assert.equal(fs.readFileSync(stale,'utf8'),'Earlier article');
+  } finally {fs.rmSync(adapter);}
+});
+
+test('languages can mix several layouts, limited RSS and a directory source',()=>{
+  const layouts={layout:['page-article-rss','page-article-norss']};
+  const groups=searchGroups(build('mixed',limitOne,{'':layouts,'.zh':'rss','.ar':'p/'}));
+  assert.deepEqual(groups['/base/'].source,layouts);
+  assert.deepEqual(groups['/base/'].urls.sort(),['/base/p/alpha/','/base/p/beta/','/base/p/note/','/base/rss/']);
+  assert.deepEqual(groups['/base/zh/'].urls,['/base/zh/p/beta/']);
+  assert.equal(groups['/base/ar/'].source,'p/');
+  assert.deepEqual(groups['/base/ar/'].urls,[]);
+});
+
+test('layout search rejects empty names, empty lists and non-string layouts',()=>{
+  for(const [i,layout] of [' ',[],42,['page-article-rss',false]].entries())
+    assert.throws(()=>build('invalid-layout-'+i,'',{'':{layout}}),/params\.index\.source\.layout/);
+});
+
+test('RSS search follows each language homepage feed, including its limit and empty feeds',()=>{
+  for(const destination of [build('rss-all-entries','',rssSources),build('rss-limited',limitOne,rssSources)]) {
+    const groups=searchGroups(destination);
+    for(const prefix of ['','zh/','ar/']) {
+      const group=groups['/base/'+prefix];
+      assert.equal(group.source,'rss');
+      assert.deepEqual(group.urls,urls(read(destination,prefix,'index.xml')).map(url=>new URL(url).pathname));
+    }
+  }
+});
+
+test('rss-link and RSS search each require the language homepage feed',()=>{
+  const noFeed='[outputs]\nhome=["HTML"]\n';
+  assert.throws(()=>build('missing-home-feed','ignoreFiles=["/search/"]\n'+noFeed),
     /uses rss-link, but the language homepage has no RSS output/);
+  assert.throws(()=>build('missing-search-feed',noFeeds,rssSources),
+    /Search RSS source requires homepage RSS output/);
 });
 
 test('articles inherit each reference home layout unless a section or article overrides it',()=>{

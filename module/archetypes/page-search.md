@@ -9,12 +9,14 @@ params:
   slots: []
   # Run shyc build to update the search index; Hugo alone does not update it.
   index:
-    # rss: language homepage RSS entries, including its item limit.
+    # layout: one layout or a list, e.g. [page-article-rss, page-article-norss].
+    # source: rss follows this language's homepage feed and its item limit.
     # "**/*.html": recursive HTML match; "*.html": root files only.
     # Arrays form a union, e.g. ["p/", "docs/**/*.html"]. End directories with /.
     # Paths use the language output root, not content/. Directories match HTML recursively.
     # At the site root, ** also includes other language subdirectories.
-    source: rss
+    source:
+      layout: page-article-rss
     # Content scope: existing classes, IDs or attributes. Keep equal across languages.
     selector: ".page-content"
   labels:

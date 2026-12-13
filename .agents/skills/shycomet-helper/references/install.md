@@ -28,7 +28,7 @@ Review these site-owned files when adapting an existing site:
 | `assets/site/favicon.link.svg` or `favicon.link.ico` | Fingerprinted icon link; SVG takes priority |
 | `assets/site/apple-touch-icon.png` | Apple touch icon |
 | `assets/site/pwa-192.png`, `pwa-256.png`, `pwa-512.png` | Manifest icons |
-| `assets/deploy/settings.toml` | Platform switches, SW mode and prefetch switch |
+| `assets/deploy/settings.toml` | Platform switches, SW settings, prefetch and Pagefind fragment limit |
 | `assets/deploy/redirects.toml` | Optional URL redirects in declaration order |
 | `assets/deploy/external-resources.toml` | Optional files downloaded by `shyc sync/resources` |
 | `assets/site/avatar.github.svg` | Avatar shared by the reference site’s GitHub pages |

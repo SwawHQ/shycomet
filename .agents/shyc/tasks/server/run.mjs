@@ -88,7 +88,7 @@ export async function dev(input,options={}) {
     if(options.pagefind!==false) {
       const status=await indexSite(destination,{index:(exe,indexArgs,settings)=>{
         printCommand(exe,indexArgs,settings);
-        console.log(`[shyc] Pagefind config: ${path.join(settings.cwd,'pagefind.json')}`);
+        if(!settings.interact)console.log(`[shyc] Pagefind config: ${path.join(settings.cwd,'pagefind.json')}`);
         return execute(exe,indexArgs,{...settings,signal:controller.signal});
       }});
       if(status!==0){stop();await server;return status;}

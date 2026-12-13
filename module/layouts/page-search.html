@@ -1,5 +1,7 @@
 {{ define "head-extra" }}
-{{ partialCached "feature-search/manifest.html" . "search-index" }}
+{{ with (templates.Defer (dict "key" "shycomet.search-index")) }}
+  {{ partial "feature-search/manifest.html" . }}
+{{ end }}
 {{ $css := resources.Get "css/search.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}">
 {{ end }}

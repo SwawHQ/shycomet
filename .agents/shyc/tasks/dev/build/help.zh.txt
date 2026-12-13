@@ -5,8 +5,8 @@ shyc dev/build [--destination <目录>] [--baseURL <URL>]  #用本地 Module 构
 hugo --minify --noBuildLock --cleanDestinationDir --destination <输出目录>
 输出目录默认为 public/。指定 --baseURL 时将其传给 Hugo，否则使用站点配置。
 
-Pagefind 读取临时 pagefind.json。site 为 Hugo 输出目录，output_subdir 为 pagefind。
-搜索页的 index.source 决定 glob（索引文件），index.selector 决定 root_selector（页内索引范围）。
+搜索页的 params.index.source 选择收录页面，params.index.selector 选择页内内容。
+在 assets/deploy/settings.toml 设置 pagefind.max_fragments，限制每种语言的片段文件数。
 
 shyc dev/build --destination ./preview         #构建到 preview
 shyc dev/build --baseURL https://example.org/  #指定站点地址

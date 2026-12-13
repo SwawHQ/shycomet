@@ -16,3 +16,8 @@ content_check_interval = 21
 [prefetch]
 # 总开关；开启后依次选择原生 Speculation Rules、本站活动 SW、浏览器 link prefetch。
 enabled = false
+
+[pagefind]
+# 每种语言的搜索片段文件上限。0 表示每页一份。环境变量 PAGEFIND_MAX_FRAGMENTS 优先。
+# 部署文件较多时可设为 1000。长文较多时可调高，减少每份包含的页面数。
+max_fragments = 0

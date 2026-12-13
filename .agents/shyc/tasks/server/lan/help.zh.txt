@@ -4,8 +4,8 @@ hugo server --buildDrafts --disableFastRender --noHTTPCache --port 5678 --bind :
 预览包含草稿，实时刷新。产物保存在 Hugo 的 publishDir（默认 public/）。附加参数传给 Hugo。
 同一局域网中的设备可通过电脑的局域网地址和端口访问。
 
-Pagefind 读取临时 pagefind.json。site 为 Hugo 输出目录，output_subdir 为 pagefind。
-搜索页的 index.source 决定 glob（索引文件），index.selector 决定 root_selector（页内索引范围）。
+搜索页的 params.index.source 选择收录页面，params.index.selector 选择页内内容。
+在 assets/deploy/settings.toml 设置 pagefind.max_fragments，限制每种语言的片段文件数。
 启动时建立一次索引。修改内容后，重启命令更新索引。
 
 shyc server/lan -p 8080         #改用 8080 端口
