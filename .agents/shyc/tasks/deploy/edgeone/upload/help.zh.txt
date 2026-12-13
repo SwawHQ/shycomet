@@ -6,10 +6,10 @@ shyc help/zh deploy/edgeone/upload  #准备 EdgeOne Makers 产物上传
 1. 在 assets/deploy/settings.toml 中设置 platform.edgeone.makers.enabled = true，并将 hugo.toml 的 baseURL 设为 <url>。
 
 2. 构建并检查：
-shyc base/hugo --minify --gc --cleanDestinationDir --destination "<build>"  #构建静态产物
-shyc check/delivery "<build>"                                               #检查交付规则
-shyc check/csp "<build>"                                                    #检查 CSP 与脚本
-shyc check/browser/site "<build>"                                           #检查代表页面
+shyc build --destination "<build>"  #构建站点和搜索索引
+shyc check/delivery "<build>"       #检查交付规则
+shyc check/csp "<build>"            #检查 CSP 与脚本
+shyc check/browser/site "<build>"   #检查代表页面
 产物目录包含 index.html、资源及 edgeone.json。
 生成的 edgeone.json 只含交付规则，随产物目录上传即可，无需同步到源码根目录。
 

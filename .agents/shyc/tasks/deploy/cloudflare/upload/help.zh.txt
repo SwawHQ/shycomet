@@ -6,10 +6,10 @@ shyc help/zh deploy/cloudflare/upload  #准备 Cloudflare Pages 产物上传
 1. 在 assets/deploy/settings.toml 中设置 platform.cloudflare.pages.enabled = true，并将 hugo.toml 的 baseURL 设为 <url>。
 
 2. 构建并检查：
-shyc base/hugo --minify --gc --cleanDestinationDir --destination "<build>"  #构建静态产物
-shyc check/delivery "<build>"                                               #检查交付规则
-shyc check/csp "<build>"                                                    #检查 CSP 与脚本
-shyc check/browser/site "<build>"                                           #检查代表页面
+shyc build --destination "<build>"  #构建站点和搜索索引
+shyc check/delivery "<build>"       #检查交付规则
+shyc check/csp "<build>"            #检查 CSP 与脚本
+shyc check/browser/site "<build>"   #检查代表页面
 产物目录包含 index.html、资源、_headers 和 _redirects；没有重定向规则时，_redirects 为空文件。
 
 3. 将产物绝对路径交给 Swaw Clouds 的上传专项：
