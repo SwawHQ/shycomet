@@ -8,7 +8,8 @@ import {
     buildCurrentPageSortsTokens,
 } from './navigation-state.js';
 import { readRequestedSortToken } from './collection-items.js';
-import { collectionEntry, collectionRowSelector, mainCollectionSelector, readPageCollectionSource } from './collection-source.js';
+import { collectionEntry, collectionRowSelector, mainCollectionSelector } from './collection-dom.js';
+import { readPageCollectionSource } from './collection-source.js';
 import { readCollectionSortCopy, formatSortAction } from './collection-sort-copy.js';
 
 function buildSortHref(token, defaultToken, source) {

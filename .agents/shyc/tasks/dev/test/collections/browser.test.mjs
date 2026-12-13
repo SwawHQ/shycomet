@@ -262,7 +262,7 @@ test('multi-field headers and rows keep their tracks outside a collection',async
   } finally {await server.stop();}
 });
 
-test('navigation and chapter controls keep their styles when exchanged between columns',async()=>{
+test('navigation and chapter controls keep their styles and chapter tracking across columns',async()=>{
   const server=await createStaticSiteServer(output);await server.start();let browser;
   try {
     const chromium=loadChromium();browser=await chromium.launch({executablePath:chromium.executablePath()});
@@ -286,6 +286,17 @@ test('navigation and chapter controls keep their styles when exchanged between c
     assert.deepEqual(after,before,'Navigation icons and the selected marker travel with the controls.');
     assert.ok(entry.height>0&&entry.overflow&&entry.ellipsis==='ellipsis');
     assert.ok(chapter.height>entry.height&&!chapter.overflow);
+
+    // Move the chapter before deferred scripts run, ahead of the article-start link in DOM order.
+    await page.addInitScript(()=>document.addEventListener('readystatechange',()=>{
+      document.querySelector('[data-root-navigation]').append(document.querySelector('a.document-toc__h2'));
+    },{once:true}));
+    await page.setViewportSize({width:1440,height:180});
+    await page.reload();await waitForBrowse(page);
+    const moved=page.locator('[data-root-navigation] a.document-toc__h2');
+    await moved.click();await afterPaint(page);
+    assert.equal(await moved.getAttribute('aria-current'),'location');
+    assert.equal(await page.locator('a.document-toc.is-current').count(),1);
   } finally {await browser?.close();await server.stop();}
 });
 
@@ -318,6 +329,18 @@ test('sorting keeps fixed controls in place and leaves their links and focus int
     assert.deepEqual(await page.locator('[data-sortable][hidden] > [data-kind]').evaluateAll(rows=>rows.map(row=>row.dataset.sortName)),
       ['1','2','3'],'The main sort must not reorder another list.');
     await toggle();assert.deepEqual(await snapshot(),before);
+    const first=list.locator('[data-kind]').first();
+    await first.focus();
+    await toggle();
+    assert.ok(await list.locator('[data-kind]').last().evaluate(row=>row===document.activeElement),
+      'A focused data link must retain focus when sorting moves it to the last row.');
+
+    await page.addInitScript(()=>document.addEventListener('readystatechange',()=>{
+      const fixed=document.querySelector('[data-root-navigation] [data-list-item]')?.cloneNode(true);
+      if(fixed)document.querySelector('main [data-kind]').after(fixed);
+    },{once:true}));
+    await checkCollectionLayout({page,baseUrl:server.getBaseUrl(),options:{page:'/all/',widths:'390'}});
+    assert.equal(await page.locator('main > [data-list-item]:not([data-kind])').count(),1);
   } finally {await browser?.close();await server.stop();}
 });
 

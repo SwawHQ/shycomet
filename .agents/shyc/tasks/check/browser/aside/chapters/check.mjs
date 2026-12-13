@@ -40,8 +40,9 @@ export async function check({page,baseUrl,options}) {
     const assertTarget=async(document=page)=>{
       await document.waitForFunction(id=>{
         const target=document.getElementById(id),content=document.querySelector('.page-content');
-        const active=document.querySelector('a.document-toc[aria-current="location"]');
-        if(!target||!active)return false;
+        const selected=document.querySelectorAll('a.document-toc:is(.is-current,[aria-current])');
+        const active=selected[0];
+        if(!target||selected.length!==1||!active.matches('.is-current[aria-current="location"]'))return false;
         const box=target.getBoundingClientRect(),main=content.getBoundingClientRect(),view=window.visualViewport;
         return box.top>=main.top-1&&box.top<=main.top+24
           &&main.left-(view?.offsetLeft||0)>=-1&&main.right-(view?.offsetLeft||0)<=(view?.width||innerWidth)+1

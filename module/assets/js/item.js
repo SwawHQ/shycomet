@@ -5,8 +5,8 @@ export function isPlainPrimaryClick(event, link) {
         && !link.hasAttribute('download') && (!link.target || link.target === '_self');
 }
 
-export function setCurrentPage(link, current) {
+export function setCurrent(link, current, kind = 'page') {
     link.classList.toggle('is-current', Boolean(current));
-    if (current) link.setAttribute('aria-current', 'page');
+    if (current) link.setAttribute('aria-current', kind);
     else link.removeAttribute('aria-current');
 }

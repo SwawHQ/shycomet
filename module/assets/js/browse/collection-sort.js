@@ -5,7 +5,8 @@ import {
     toggleSortOrder
 } from './sort-policy.js';
 import { isPlainPrimaryClick } from '../item.js';
-import { collectionEntry, collectionRowSelector, mainCollectionSelector, readPageCollectionSource } from './collection-source.js';
+import { collectionEntry, collectionRowSelector, mainCollectionSelector, reorderCollectionRows } from './collection-dom.js';
+import { readPageCollectionSource } from './collection-source.js';
 import { refreshCollectionNavigation } from './collection-navigation.js';
 import { readRequestedSortToken } from './collection-items.js';
 import { applyFromPathToUrl, readCurrentFromPath, applySortsTokensToUrl, buildCurrentPageSortsTokens } from './navigation-state.js';
@@ -62,22 +63,7 @@ function applyMainSort() {
         });
     });
 
-    if (sortedRows.some((row, index) => row !== rows[index])) {
-        // 从末尾回填原有数据行的位置。固定控件始终留在 DOM 中，保留焦点和自身状态。
-        const children = Array.from(list.children);
-        let next = null;
-        let index = rows.length - 1;
-        for (const child of children.reverse()) {
-            if (child === rows[index]) {
-                const row = sortedRows[index--];
-                if (row.nextElementSibling !== next) list.insertBefore(row, next);
-                next = row;
-            } else {
-                next = child;
-            }
-        }
-    }
-
+    reorderCollectionRows(list, rows, sortedRows);
     refreshCollectionNavigation(list, variantName, currentToken, pageCollectionSource);
 }
 

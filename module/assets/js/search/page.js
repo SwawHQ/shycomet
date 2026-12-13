@@ -147,5 +147,5 @@ input.focus({preventScroll:true});
 if (linkedQuery === null && input.value) input.select();
 try { navigator.virtualKeyboard?.show(); }
 catch { /* Keyboard availability must not interrupt search. */ }
-document.querySelector('.page-rail').scrollIntoView({inline:'start', block:'nearest'});
+(input.closest('.page-column') ?? input).scrollIntoView({inline:'start', block:'nearest'});
 if (input.value) search(++sequence);

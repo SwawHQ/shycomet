@@ -48,11 +48,11 @@ export async function check({page,baseUrl,options}) {
       await toggle.hover();await setTheme(page,theme);
       assert.deepEqual(await paint(toggle),preview,'The collapsed toggle must reuse navigation hover styles.');
       await page.mouse.move(0,0);await openAside(page);await setTheme(page,theme);
-      const metadata=await page.locator('.document-meta__row').evaluateAll(rows=>{
-        const boxes=rows.map(row=>row.getBoundingClientRect());
-        return boxes.slice(1).map((box,index)=>box.top-boxes[index].bottom);
-      });
-      if(metadata.length)assert.ok(Math.max(...metadata)-Math.min(...metadata)<=1,'Metadata rows must have uniform spacing.');
+      assert.ok(await page.locator('#document-aside').evaluate(aside=>{
+        const gap=parseFloat(getComputedStyle(document.querySelector('[data-root-navigation]')).rowGap);
+        const boxes=Array.from(aside.children,row=>row.getBoundingClientRect()).filter(box=>box.height);
+        return boxes.slice(1).every((box,index)=>Math.abs(box.top-boxes[index].bottom-gap)<0.1);
+      }),'Metadata rows must have uniform spacing matching navigation and chapters.');
       const directory=page.locator('.document-meta__row--breadcrumb').first();
       if(await directory.count()) {
         await directory.hover();

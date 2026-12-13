@@ -1,14 +1,5 @@
 import { normalizeFromPath } from './navigation-state.js';
 
-export const mainCollectionSelector = '[data-slot="main"][data-sortable="true"][data-sort-variant]';
-
-// 只有栏目数据行携带 row-item.html 输出的 data-kind。普通控件也可以使用 data-list-item。
-export const collectionRowSelector = ':scope > [data-list-item][data-kind]';
-
-export function collectionEntry(row) {
-    return row.matches('[data-list-entry]') ? row : row.querySelector(':scope > [data-list-entry]');
-}
-
 export function normalizeCollectionSource(source) {
     if (!source || typeof source !== 'object') {
         return null;

@@ -128,6 +128,17 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     assert.equal(await escapedPage.locator('.search-excerpt').textContent(),'<img src=x onerror=alert(1)> &lt;literal&gt;');
     assert.equal(await escapedPage.locator('.search-excerpt img').count(),0);
     await escapedPage.close();
+    const narrow=await browser.newPage({viewport:{width:390,height:844}});
+    await narrow.addInitScript(()=>document.addEventListener('readystatechange',()=>{
+      document.querySelector('main').prepend(document.querySelector('[data-search-input]'));
+    },{once:true}));
+    await narrow.goto(base+'/sub/zh/search/#q=配置');
+    await narrow.locator('.search-result').first().waitFor();
+    assert.ok(await narrow.locator('main [data-search-input]').evaluate(input=>{
+      const box=input.getBoundingClientRect();
+      return input===document.activeElement&&box.left>=0&&box.right<=innerWidth;
+    }),'Search must bring the focused input column into view.');
+    await narrow.close();
     for(const mode of ['supported','unsupported','throws']) {
       const keyboardPage=await browser.newPage();
       const keyboardErrors=[];keyboardPage.on('pageerror',e=>keyboardErrors.push(e.message));

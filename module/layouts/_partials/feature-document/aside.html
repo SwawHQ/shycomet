@@ -1,5 +1,5 @@
 {{- if .visible -}}
-<aside id="document-aside" class="page-column document-aside{{ if .collapsible }} document-aside--collapsible{{ end }}" tabindex="0" aria-label="{{ i18n .label }}">
+<aside id="document-aside" class="page-column item-list document-aside{{ if .collapsible }} document-aside--collapsible{{ end }}" tabindex="0" aria-label="{{ i18n .label }}">
   {{- with .updated -}}{{ partial "./aside-items/date.html" (dict "value" . "label" "label_updated") }}{{- end -}}
   {{- with .published -}}{{ partial "./aside-items/date.html" (dict "value" . "label" "label_published") }}{{- end -}}
   {{- range .paths -}}{{ partial "./aside-items/path.html" . }}{{- end -}}

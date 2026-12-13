@@ -15,8 +15,7 @@
     flex: none;
 }
 
-.item-list,
-.document-aside {
+.item-list {
     --item-row-gap: 0.08rem;
     row-gap: var(--item-row-gap);
 }

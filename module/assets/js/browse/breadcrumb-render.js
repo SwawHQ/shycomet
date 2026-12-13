@@ -9,7 +9,16 @@ import { normalizePathname } from './navigation-state.js';
 import { initAutoScrollbar } from './auto-scrollbar.js';
 import { readCollectionSortCopy, formatSortAction } from './collection-sort-copy.js';
 import { createBreadcrumbColumn } from './breadcrumb-column.js';
-import { setCurrentPage } from '../item.js';
+import { setCurrent } from '../item.js';
+
+export function readBreadcrumbRows(payload) {
+    const state = getBreadcrumbSortState(payload);
+    // Hugo 已按默认顺序生成片段。首次填充和后续刷新共用同一份排序规则。
+    const rows = state && state.sortToken !== payload.defaultSort
+        ? sortItemsRows(payload.rows, state.sortVariant, payload.logicalPath, state.defaultSort).rows
+        : payload.rows;
+    return { rows, state, linkState: state || readRequestedSortState(payload, '', '') };
+}
 
 export function updateBreadcrumbColumnHeader(header, source, state, lineageLogicalPath) {
     const copy = readCollectionSortCopy();
@@ -31,21 +40,14 @@ export function renderBreadcrumbColumn(column, payload, { selectedPathname = '',
     range.selectNodeContents(source);
     const list = range.cloneContents();
     const elements = [...list.querySelectorAll('[data-list-item]')];
-    const state = getBreadcrumbSortState(payload);
-    const linkState = state || readRequestedSortState(payload, '', '');
-    // Hugo has already ordered the fragment for its default sort.
-    const reordered = state && state.sortToken !== payload.defaultSort;
-    const rows = reordered
-        ? sortItemsRows(payload.rows, payload.sortVariant, payload.logicalPath, payload.defaultSort).rows : payload.rows;
-    const ordered = reordered ? document.createDocumentFragment() : null;
+    const { rows, state, linkState } = readBreadcrumbRows(payload);
     for (const row of rows) {
         const link = elements[row._originalIndex];
         link.href = buildBreadcrumbRowHref(row, payload, linkState);
         const current = selectedPathname && normalizePathname(new URL(row.href, window.location.origin).pathname) === selectedPathname;
-        setCurrentPage(link, current);
-        ordered?.appendChild(link);
+        setCurrent(link, current);
+        if (rows !== payload.rows) list.appendChild(link);
     }
-    if (ordered) list.appendChild(ordered);
     if (state) updateBreadcrumbColumnHeader(list.querySelector('[data-list-header]'), payload, state, lineageLogicalPath);
     column.removeAttribute('data-breadcrumb-failed');
     column.dataset.breadcrumbColumnPath = payload.logicalPath;

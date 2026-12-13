@@ -665,12 +665,20 @@ try {
                 'Native fragment cloning must retain tooltip and text-icon markup.');
             check(slots[0].querySelector('[aria-current=page]').title === 'Windows development', 'Ancestor selection retains its title.');
             const oldLinks = [...slots[1].querySelectorAll('[data-list-entry]')];
+            const fixed = document.createElement('a');
+            fixed.dataset.listItem = fixed.dataset.listEntry = '';
+            fixed.href = '/zh/discover/windows/?keep=1#guide';
+            oldLinks[0].after(fixed);
             oldLinks[0].focus();const focused = document.activeElement;
             setLocation('/zh/p/contract-beta/?keep=%2f+value#from=discover/windows&sorts=_,name-asc&anchor=chapter');
             sort.refreshBreadcrumbColumns('/discover/windows/');
             check(oldLinks.every(link => link.isConnected), 'Sorting must retain live nodes.');
             check(document.activeElement === focused, 'Sorting must retain focus when rows move.');
             check(slots[1].querySelector('[data-list-entry]').title === 'Alpha', 'Sorting reorders cloned row elements.');
+            check(fixed.previousElementSibling === oldLinks[1] && fixed.nextElementSibling === oldLinks[0],
+                'A fixed link must keep its position between sorted breadcrumb rows.');
+            check(fixed.getAttribute('href') === '/zh/discover/windows/?keep=1#guide',
+                'A fixed link to a collection must not inherit its column sort.');
             check(selected.hash.includes('from=discover/windows'), 'Row links inherit source state.');
             const parentLink = slots[0].querySelector('[aria-current=page]');
             check(parentLink.hash === '#sorts=_,name-asc', 'Parent links retain the child sort even when the parent column did not refresh.');

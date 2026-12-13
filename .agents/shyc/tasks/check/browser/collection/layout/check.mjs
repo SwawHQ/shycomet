@@ -12,7 +12,9 @@ async function readList(list) {
   return list.evaluate(node=>{
     const heading=node.querySelector(':scope > [data-list-header]');
     const header=heading?.querySelector('[data-item-field="name"]'),label=header?.querySelector('a');
-    const items=[...node.querySelectorAll(':scope > [data-list-item]')];
+    const controls=[...node.querySelectorAll(':scope > [data-list-item]')];
+    // 固定控件占据列表位置，只有栏目数据行需要按表头对齐字段。
+    const items=controls.filter(item=>item.hasAttribute('data-kind'));
     const rows=items.map(item=>item.matches('[data-list-entry]')?item:item.querySelector(':scope > [data-list-entry]'));
     const link=rows[0],icon=link?.querySelector('.item-icon'),title=link?.querySelector('.item-title');
     if(!header||!label?.textContent.trim()||!link||!icon||!title)return null;
@@ -29,7 +31,7 @@ async function readList(list) {
       fields:(row.matches('[data-list-entry]')?[row]:[...row.children]).map(cell=>({field:cell.dataset.itemField,x:cell.getBoundingClientRect().left-box.left,width:cell.getBoundingClientRect().width,contentWidth:cell.scrollWidth}))});
     return {top:box.top,nameWidth:header.getBoundingClientRect().width,headerX:header.getBoundingClientRect().left-box.left,declaredWidth,
       fields,heading:readFields(heading),items:items.map(readFields),headerTrack:heading.getBoundingClientRect().height,
-      rowY:row.top-box.top,rowHeight:row.height,rowWidth:row.width,
+      rowY:controls[0].getBoundingClientRect().top-box.top,rowHeight:row.height,rowWidth:row.width,
       iconX:separator.direction==='rtl'?row.right-mark.right:mark.left-row.left,
       titleGap:separator.direction==='rtl'?mark.left-title.getBoundingClientRect().right:title.getBoundingClientRect().left-mark.right,
       separatorY:heading.getBoundingClientRect().bottom-box.top,separatorWidth:Number.parseFloat(separator.borderBottomWidth),
@@ -37,7 +39,7 @@ async function readList(list) {
       rows:rows.map(row=>({x:row.getBoundingClientRect().left-box.left,width:row.getBoundingClientRect().width,height:row.getBoundingClientRect().height})),
       rootWidth:root.width,rootHeight:root.height,rootScrollbar:rail.offsetWidth-rail.clientWidth,
       breadcrumbScrollbar:breadcrumbColumn?breadcrumbColumn.offsetWidth-breadcrumbColumn.clientWidth:0,
-      completeRows:children.length===items.length+1&&children.every(child=>child===heading||child.hasAttribute('data-list-item')),
+      completeRows:children[0]===heading&&children.slice(1).every(child=>child.hasAttribute('data-list-item')),
       breadcrumbGrid:node.matches('.item-list.item-list--breadcrumb-column'),
       nameOnly:fields.length===1&&fields[0]==='name'&&items.every(item=>item.matches('a[data-list-entry][data-item-field=name]')),
       documentWidth:document.scrollingElement.clientWidth,documentScrollWidth:document.scrollingElement.scrollWidth};
