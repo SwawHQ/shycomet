@@ -33,7 +33,8 @@ const limitOne='[services.rss]\nlimit=1\n';
 const noFeeds='ignoreFiles=["/rss/"]\n[outputs]\nhome=["HTML"]\nsection=["HTML"]\n';
 const rssSources={'':'rss','.zh':'rss','.ar':'rss'};
 function searchGroups(destination) {
-  const {groups}=JSON.parse(read(destination,'site','search-index.json'));
+  const {groups,disabledRoots}=JSON.parse(read(destination,'site','search-index.json'));
+  assert.deepEqual(disabledRoots,[]);
   assert.equal(groups.length,3);
   return Object.fromEntries(groups.map(group=>[group.root,group]));
 }
@@ -115,6 +116,47 @@ test('layout search keeps listed HTML articles when feeds are limited or disable
       assert.deepEqual(group.urls.sort(),root==='/base/ar/'?[]:[root+'p/alpha/',root+'p/beta/']);
     }
   }
+});
+
+test('only rendered search entries enable indexing and WebAssembly for their language',()=>{
+  const entry=suffix=>path.join(source,'content/search/_index'+suffix+'.md');
+  const configure=(suffix,fields)=>write(entry(suffix),fs.readFileSync(entry(suffix),'utf8').replace('outputs: [HTML]',fields));
+  function check(destination,roots,disabledRoots) {
+    if(roots.length) {
+      const manifest=JSON.parse(read(destination,'site','search-index.json'));
+      assert.deepEqual(manifest.groups.map(group=>group.root),roots);
+      assert.deepEqual(manifest.disabledRoots,disabledRoots);
+    } else {
+      for(const name of ['site/search-index.json','pagefind','js/search'])
+        assert.equal(fs.existsSync(path.join(destination,name)),false,name);
+    }
+    for(const root of [...roots,...disabledRoots])
+      assert.equal(fs.existsSync(path.join(destination,root.slice('/base/'.length),'search/index.html')),roots.includes(root),root);
+    const expected=roots.map(root=>root+'search/');
+    if(roots.length)expected.push('/base/pagefind/pagefind-worker.js');
+    const cloudflare=read(destination,'','_headers').split(/\r?\n\r?\n/)
+      .filter(block=>block.includes('wasm-unsafe-eval')).map(block=>block.split(/\r?\n/)[0]);
+    const edgeone=JSON.parse(read(destination,'','edgeone.json')).headers
+      .filter(route=>route.headers.some(header=>header.value.includes('wasm-unsafe-eval'))).map(route=>route.source);
+    assert.deepEqual(cloudflare.sort(),expected.sort());
+    assert.deepEqual(edgeone.sort(),expected);
+  }
+  const rssOnly=build('search-rss-only','[languages.ar]\ndisableKinds=["404","section","page"]\n[languages.ar.outputs]\nhome=["RSS"]\n');
+  assert.ok(fs.existsSync(path.join(rssOnly,'ar/index.xml')));
+  assert.equal(fs.existsSync(path.join(rssOnly,'ar/index.html')),false);
+  check(rssOnly,['/base/','/base/zh/'],['/base/ar/']);
+  try {
+    configure('','outputs: [HTML]\nbuild: {list: never}');
+    configure('.zh','outputs: [HTML]\nbuild: {render: never}');
+    configure('.ar','outputs: [HTML]\nbuild: {render: link}');
+    check(build('search-unlisted'),['/base/'],['/base/zh/','/base/ar/']);
+    fixtureSitePages(source,['search']);
+    configure('','outputs: [RSS]');
+    fs.rmSync(entry('.zh'));
+    check(build('search-missing'),['/base/ar/'],['/base/','/base/zh/']);
+    configure('.ar','outputs: [HTML]\nbuild: {render: never}');
+    check(build('search-disabled'),[],['/base/','/base/zh/','/base/ar/']);
+  } finally {fixtureSitePages(source,['search']);}
 });
 
 test('content adapters contribute only rendered articles to feeds and search',()=>{

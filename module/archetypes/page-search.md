@@ -3,6 +3,7 @@ title: Search
 layout: page-search
 weight: 25
 outputs: [HTML]
+# Use build: {list: never} to hide the link or build: {render: never} to turn off search for this language.
 params:
   icon: search
   robots: noindex, follow
@@ -14,7 +15,7 @@ params:
     # "**/*.html": recursive HTML match; "*.html": root files only.
     # Arrays form a union, e.g. ["p/", "docs/**/*.html"]. End directories with /.
     # Paths use the language output root, not content/. Directories match HTML recursively.
-    # At the site root, ** also includes other language subdirectories.
+    # Recursive matches skip the output directories of other languages.
     source:
       layout: page-article-rss
     # Content scope: existing classes, IDs or attributes. Keep equal across languages.

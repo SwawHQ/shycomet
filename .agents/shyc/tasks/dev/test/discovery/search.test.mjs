@@ -12,12 +12,14 @@ import {loadChromium} from '../../../_shared/browser/runtime.mjs';
 function checkFragments(output,limit) {
   const bundle=path.join(output,'pagefind');
   const {languages}=JSON.parse(fs.readFileSync(path.join(bundle,'pagefind-entry.json'),'utf8'));
+  assert.deepEqual(Object.keys(languages).sort(),['ar','en','zh']);
   const fragments=fs.readdirSync(path.join(bundle,'fragment')).filter(file=>file.endsWith('.pf_fragment'));
   for(const [lang,{page_count}] of Object.entries(languages)) {
     const count=fragments.filter(file=>file.startsWith(lang+'_')).length;
     assert.ok(limit===0?count===page_count:count>0&&count<=limit,
       `${lang}: ${count} fragments for ${page_count} pages with max_fragments=${limit}`);
   }
+  return languages;
 }
 
 test('reference search: isolated assets, CSP, live results, history, languages and subdirectory',async()=>{
@@ -30,7 +32,10 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     const settings=toml.parse(fs.readFileSync(settingsFile,'utf8'));
     const setLimit=limit=>fs.writeFileSync(settingsFile,toml.stringify({...settings,
       pagefind:limit===undefined?undefined:{max_fragments:limit}}));
-    const env={...referenceSiteEnvironment(work),HUGO_ASSETDIR:assets};
+    const content=path.join(work,'content');fs.cpSync('content',content,{recursive:true});
+    const unlisted=path.join(content,'search/_index.md');
+    fs.writeFileSync(unlisted,fs.readFileSync(unlisted,'utf8').replace('outputs: [HTML]','outputs: [HTML]\nbuild: {list: never}'));
+    const env={...referenceSiteEnvironment(work),HUGO_ASSETDIR:assets,HUGO_CONTENTDIR:content};
     delete env.PAGEFIND_MAX_FRAGMENTS;
     setLimit(0);
     const build=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',output,'--baseURL','http://localhost/sub/'],
@@ -54,6 +59,8 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     assert(!normal.headers()['content-security-policy'].includes('wasm-unsafe-eval'));
     await page.locator('[data-root-href$="/search/"]').click();
     const input=page.locator('[data-search-input]');await input.waitFor();
+    assert.equal(await input.count(),1);
+    assert.equal(new URL(page.url()).search,'');
     const borders=await input.evaluate(field=>{
       const rail=field.closest('[data-root-navigation]'),probe=field.cloneNode();
       rail.prepend(probe);
@@ -96,9 +103,14 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     await page.locator('[data-root-href$="/search/"]').click();await first.waitFor();
     await first.click();await page.waitForURL(url=>!url.pathname.endsWith('/search/'));
     assert.notEqual(new URL(page.url()).pathname,'/sub/zh/');
+    await page.goto(base+'/sub/');
+    assert.equal(await page.locator('[data-root-href$="/search/"],[data-search-input]').count(),0);
     for(const [lang,query] of [['en','Hugo'],['ar','المقال']]){
       const prefix=lang==='en'?'':lang+'/';
-      await page.goto(base+'/sub/'+prefix+'search/');assert.equal(await input.inputValue(),'');
+      await page.goto(base+'/sub/'+prefix+'search/');
+      assert.equal(await input.count(),1);
+      assert.equal(await input.evaluate(field=>!!field.closest('[data-root-navigation]')&&document.activeElement===field),true);
+      assert.equal(await input.inputValue(),'');
       await input.fill(query);await first.waitFor();
       assert.equal(await page.locator('html').getAttribute('lang'),lang);
       const links=await page.locator('.search-result a').evaluateAll(nodes=>nodes.map(n=>n.pathname));
@@ -177,23 +189,20 @@ test('reference search: isolated assets, CSP, live results, history, languages a
       assert.deepEqual(keyboardErrors,[]);
       await keyboardPage.close();
     }
-    const content=path.join(work,'content');fs.cpSync('content',content,{recursive:true});
     setSearchSource(content,['p/','search/**/*.html']);
-    env.HUGO_CONTENTDIR=content;
     setLimit(1);
     const selected=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',path.join(work,'selector-site')],
       {env,encoding:'utf8',windowsHide:true});
     assert.equal(selected.status,0,selected.stdout+selected.stderr);
-    checkFragments(path.join(work,'selector-site'),1);
+    const selectedLanguages=checkFragments(path.join(work,'selector-site'),1);
     assert(!fs.existsSync(path.join(work,'selector-site/site/search-index.json')));
-    assert.match(selected.stdout,/p\/\*\*\/\*\.html/);
-    assert.match(selected.stdout,/Indexed 3 languages/);
     setSearchSource(content,'**/*.html');
     const globbed=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',path.join(work,'glob-site')],
       {env:{...env,PAGEFIND_MAX_FRAGMENTS:'0'},encoding:'utf8',windowsHide:true});
     assert.equal(globbed.status,0,globbed.stdout+globbed.stderr);
-    checkFragments(path.join(work,'glob-site'),0);
-    assert.match(globbed.stdout,/Indexed 3 languages/);
+    const recursiveLanguages=checkFragments(path.join(work,'glob-site'),0);
+    assert.ok(recursiveLanguages.en.page_count>selectedLanguages.en.page_count,
+      'A recursive search must also include English pages outside p/ and search/.');
     setSearchSource(content,{layout:'fixture-empty'});
     setLimit();
     const empty=spawnSync(process.execPath,['.agents/shyc/tasks/build/entry.mjs','--destination',output,'--baseURL','http://localhost/sub/'],

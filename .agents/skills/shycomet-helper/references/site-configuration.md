@@ -161,8 +161,9 @@ Set `params.index.source` on each search page.
   Arrays such as `["p/", "docs/**/*.html"]` combine directories and globs.
   Directory paths end in `/` and match HTML recursively.
 
-Paths start at the language output root. At the site root, recursive globs also
-include other language subdirectories. Pagefind groups results by HTML language.
+Paths start at the language output root. Recursive globs skip other language
+directories. Set `build: {render: never}` on a language's search page to disable
+that search page and its index. Use a fresh output directory to verify removal.
 Use the same `params.index.selector` in every translation. The starter uses
 `.page-content` for the title and body. Robots and sitemap exclusions do not
 filter the search index.
@@ -173,6 +174,7 @@ without an index shows no results.
 
 Set `pagefind.max_fragments` in `assets/deploy/settings.toml` to limit fragment
 files per language. The default `0` keeps one file per page. Set it to `1000`
-to group pages on larger sites. `PAGEFIND_MAX_FRAGMENTS` overrides the site setting.
+to group pages on larger sites. shyc accepts only `PAGEFIND_MAX_FRAGMENTS`
+as a Pagefind environment override.
 Keep the reference `/pagefind/*` delivery route. Search pages and the Pagefind
 worker receive the generated WASM CSP permission.

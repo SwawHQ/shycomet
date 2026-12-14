@@ -26,10 +26,8 @@
 {{- $searchCsp := replace $csp "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'" -}}
 {{- $searchPaths := slice -}}
 {{- range hugo.Sites -}}
-  {{- range .Pages -}}
-    {{- if eq .Layout "page-search" -}}
-      {{- $searchPaths = $searchPaths | append .RelPermalink -}}
-    {{- end -}}
+  {{- range partial "feature-search/pages.html" . -}}
+    {{- $searchPaths = $searchPaths | append (.OutputFormats.Get "HTML").RelPermalink -}}
   {{- end -}}
 {{- end -}}
 {{- if $searchPaths -}}{{- $searchPaths = $searchPaths | append ("pagefind/pagefind-worker.js" | relURL) -}}{{- end -}}

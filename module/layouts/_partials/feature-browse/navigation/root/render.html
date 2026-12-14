@@ -2,10 +2,16 @@
 {{- $defaultHref := "" -}}
 {{- with partial "./selected.html" . -}}{{- $defaultHref = (urls.Parse .Permalink).EscapedPath -}}{{- end -}}
 {{- $items := partialCached "./model.html" .Site.Home .Language.Lang -}}
+{{- $input := "" -}}
+{{- if eq .Layout "page-search" -}}
+  {{- $input = partial "system-ui/list/item.html" (dict "control" "search" "title" .Title) -}}
+{{- end -}}
 <nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ .Site.Home.RelPermalink }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
+  {{- /* An unlisted search page has no navigation link to replace. */ -}}
+  {{- if and $input (not (where $items "href" .RelPermalink)) -}}{{- $input -}}{{- end -}}
   {{- range $item := $items -}}
-    {{- if and (eq $ctx.Layout "page-search") (eq $item.href $ctx.RelPermalink) -}}
-      {{- partial "system-ui/list/item.html" (dict "control" "search" "title" $ctx.Title) -}}
+    {{- if and $input (eq $item.href $ctx.RelPermalink) -}}
+      {{- $input -}}
     {{- else -}}
       {{- if not (reflect.IsMap $item.icon) -}}{{- $ctx.Store.SetInMap "used_icons" $item.icon true -}}{{- end -}}
       {{- if eq $item.href $defaultHref -}}{{- $item.current -}}{{- else -}}{{- $item.link -}}{{- end -}}

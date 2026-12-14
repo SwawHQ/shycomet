@@ -3,7 +3,8 @@ shyc upgrade/step10_entries  #确保其余参考包功能入口与根导航列
 期望终态：
 - 对照参考包默认发布的其余 5 个功能根入口：content/search/、content/language/、content/appearance/、content/rss/、content/powered-by/，逐项确认保留、补齐或按需剔除。
 - 确认每种启用语言的功能根入口齐全。对照目标 Module 的原型核对页面元数据，尤其是 powered-by 的 params.site_status/diagnostics/prefetch_debug。
-- 核对搜索页的 params.index.source。参考包按布局 page-article-rss 收录文章。保留 rss 时，搜索范围跟随当前语言的首页订阅。
+- 逐语言核对搜索页。关闭搜索页的 HTML 输出会停用该语言的索引。递归路径会跳过其他语言的目录。
+- 核对 params.index.source。参考包按布局 page-article-rss 收录文章。保留 rss 时，搜索范围跟随当前语言的首页订阅。
 - 将 content/home/、其余功能根入口与业务顶层栏目合并核对，确认根导航列全部根入口的排序权重（weight）、图标与链接目标。
 
 完成本步后，列出改动项、保留项和待定项，请用户核对。获准后提交，保持工作区干净再进入下一步。

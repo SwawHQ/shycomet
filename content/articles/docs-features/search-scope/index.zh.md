@@ -31,13 +31,22 @@ params:
 | `"**/*.html"` | 从当前语言发布根目录递归查找 HTML |
 | `["p/", "notes/**/*.html"]` | 合并多个目录或匹配规则 |
 
-路径相对当前语言的发布根目录。例如，中文的 `"p/"` 对应 `/zh/p/`。默认语言位于站点根目录时，递归规则也会选中其他语言子目录。搜索结果仍按页面语言分组。
+路径相对当前语言的发布根目录。例如，中文的 `"p/"` 对应 `/zh/p/`。递归匹配会跳过其他语言的发布目录。
 
 `noindex` 和 sitemap 排除设置不影响站内搜索。要排除某些页面，请调整搜索范围。
 
 ## 选择页面中的内容
 
 `selector` 指定提取哪些 HTML 内容。参考站使用 `.page-content`，收录主内容列中的标题和正文，排除导航和文档辅助列。使用现有的 class、id 或属性选择器，各语言保持相同值。
+
+## 隐藏搜索入口或关闭搜索
+
+在对应语言搜索页的前言中设置 `build`，然后重新构建。以 `content/search/_index.zh.md` 为例。
+
+- `build: {list: never}` 隐藏中文根导航中的搜索入口。直接打开中文搜索页，仍可在根导航列顶部输入关键词。
+- `build: {render: never}` 关闭中文搜索页和中文索引。其他语言仍按各自的设置收录页面。
+
+关闭所有语言的搜索后，构建会跳过 Pagefind。
 
 ## 重新生成索引
 
@@ -48,13 +57,13 @@ shyc build   #构建页面和搜索索引
 shyc server  #启动本地预览并建立搜索索引
 ```
 
-两条命令按用途选择。预览中修改内容后，重启 `shyc server` 更新搜索索引。正式发布时上传完整构建产物，其中包含 `pagefind/`。
+预览中修改内容后，重启 `shyc server` 更新搜索索引。复用预览目录时会保留旧文件。核对停用效果或正式发布时，请使用空的输出目录完整构建。
 
 ## 减少搜索片段文件
 
 在 `assets/deploy/settings.toml` 的 `[pagefind]` 下设置 `max_fragments`。默认值 `0` 让每个收录页面使用一个片段文件。部署文件数接近平台上限时，可改为 `1000`，让 Pagefind 为每种语言最多生成 1,000 个片段文件。
 
-搜索时会加载命中页面所在的整组片段。长文较多时，可调高上限或恢复为 `0`。构建环境中的 [`PAGEFIND_MAX_FRAGMENTS`](https://pagefind.app/docs/config-options/#max-fragments) 优先于站点设置。
+搜索时会加载命中页面所在的整组片段。长文较多时，可调高上限或恢复为 `0`。shyc 只接受 [`PAGEFIND_MAX_FRAGMENTS`](https://pagefind.app/docs/config-options/#max-fragments) 这一项 Pagefind 环境变量，优先于站点设置。
 
 ## 检查结果
 

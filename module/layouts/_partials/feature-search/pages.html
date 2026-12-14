@@ -1,0 +1,13 @@
+{{- /* A search page may use list: never. Read the HTML registry after rendering
+      and discard obsolete entries retained across preview rebuilds. */ -}}
+{{- $site := . -}}
+{{- $pages := slice -}}
+{{- range $path, $registered := $site.Store.Get "shycomet.sitemap.pages" -}}
+  {{- if ne $registered.Layout "page-search" -}}{{- continue -}}{{- end -}}
+  {{- with $site.GetPage $path -}}
+    {{- if and (eq . $registered) (partial "system-metadata/has-rendered-html.html" .) -}}
+      {{- $pages = $pages | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $pages -}}

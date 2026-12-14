@@ -34,11 +34,12 @@ try {
     const port = portProbe.address().port;
     await new Promise((resolve, reject) => portProbe.close((error) => error ? reject(error) : resolve()));
     const base = `http://127.0.0.1:${port}`;
+    const env = {...referenceSiteEnvironment(work), HUGO_SHYC_SEARCH_SESSION:'preview-test'};
     const server = spawn(toolExecutable('hugo'), ['--noBuildLock',
         'server', '--config', `hugo.toml,${relative(config)}`, '--bind', '127.0.0.1',
         '--port', String(port), '--baseURL', base, '--disableLiveReload',
         '--enableGitInfo=false', '--destination', relative(path.join(work, 'public')),
-    ], { cwd: root, env:referenceSiteEnvironment(work), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    ], { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let logs = '';
     let launchError;
     server.on('error', (error) => { launchError = error; });
@@ -82,6 +83,7 @@ try {
     }
     try {
         await until(async () => (await html('/zh/d/')).includes('Before rename'));
+        assert.equal(JSON.parse(await html('/site/search-index.json')).previewSession, env.HUGO_SHYC_SEARCH_SESSION);
         for (const [, prefix] of locales) {
             const document=await html(`${prefix}/d/shycomet-path-rebuild-probe/`);
             checkRootLink(document, prefix, 'Before rename', 'appearance-light', true);

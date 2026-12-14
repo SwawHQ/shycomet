@@ -23,6 +23,11 @@ test('build argument errors name the invoked command, including dev/build',()=>{
 });
 
 test('build passes search settings through pagefind.json and stops on failure',async t=>{
+  const override=process.env.PAGEFIND_MAX_FRAGMENTS;
+  if(override!==undefined) {
+    delete process.env.PAGEFIND_MAX_FRAGMENTS;
+    t.after(()=>{process.env.PAGEFIND_MAX_FRAGMENTS=override;});
+  }
   const parent=path.join(os.tmpdir(),'swaw/shycomet/build-tests');fs.mkdirSync(parent,{recursive:true});
   const destination=fs.mkdtempSync(path.join(parent,'run-'));
   t.after(()=>fs.rmSync(destination,{recursive:true,force:true}));
@@ -39,7 +44,8 @@ test('build passes search settings through pagefind.json and stops on failure',a
   assert.equal(await build(options,deps),2);assert.equal(calls.length,1);
   fs.mkdirSync(path.join(destination,'site'));
   const file=path.join(destination,'site/search-index.json');
-  const groups=[{source:'posts/',root:'/docs/',selector:'.page-content'}];
+  fs.writeFileSync(path.join(destination,'post.html'),'<article class="page-content">Post</article>');
+  const groups=[{source:{layout:'page-article-rss'},urls:['/docs/post.html'],root:'/docs/',selector:'.page-content'}];
   deps.render=async args=>{calls.push(args);return 0;};
   for(const settings of [{},{max_fragments:0},{max_fragments:1000}]) {
     calls.length=0;
@@ -48,7 +54,7 @@ test('build passes search settings through pagefind.json and stops on failure',a
     assert.equal(calls[0][calls[0].indexOf('--destination')+1],destination);
     const [exe,args,config,work]=calls[2];
     assert.equal(exe,'pagefind');assert.deepEqual(args,[]);
-    assert.deepEqual(config,{site:destination,output_path:path.join(work,'output'),root_selector:'.page-content',glob:'posts/**/*.html',...settings});
+    assert.deepEqual(config,{site:destination,output_path:path.join(work,'output'),root_selector:'.page-content',glob:'post.html',...settings});
     assert(!fs.existsSync(work));
     assert(!fs.existsSync(file));
   }
@@ -79,8 +85,9 @@ test('build skips Pagefind for absent search and emits an empty entry for empty 
 
 function searchFixture(t) {
   const parent=path.join(os.tmpdir(),'swaw/shycomet/build-tests');fs.mkdirSync(parent,{recursive:true});
-  const site=fs.mkdtempSync(path.join(parent,'rebuild-'));
-  t.after(()=>fs.rmSync(site,{recursive:true,force:true}));
+  const work=fs.mkdtempSync(path.join(parent,'rebuild-'));
+  t.after(()=>fs.rmSync(work,{recursive:true,force:true}));
+  const site=path.join(work,'site');fs.mkdirSync(site);
   const output=path.join(site,'pagefind'),entry=path.join(output,'pagefind-entry.json');
   return {site,output,entry};
 }
@@ -88,7 +95,7 @@ function searchFixture(t) {
 test('first indexing publishes only a validated bundle and can retry after interruption',async t=>{
   const {site,output,entry}=searchFixture(t);
   let work;
-  const attempt=(status,manifest)=>indexSite(site,{
+  const attempt=(status,manifest,link)=>indexSite(site,{
     selection:()=>({glob:'*.html'}),prepare:async()=>{},executable:()=> 'pagefind',
     index:async(exe,args,{cwd})=>{
       work=cwd;
@@ -96,6 +103,7 @@ test('first indexing publishes only a validated bundle and can retry after inter
       fs.mkdirSync(target);
       fs.writeFileSync(path.join(target,'pagefind.js'),'script');
       if(manifest)fs.writeFileSync(path.join(target,'pagefind-entry.json'),JSON.stringify(manifest));
+      if(link)fs.symlinkSync(link,path.join(target,'fragment'),'junction');
       return status;
     }
   });
@@ -103,6 +111,7 @@ test('first indexing publishes only a validated bundle and can retry after inter
   assert(!fs.existsSync(output));assert(!fs.existsSync(work));
   await assert.rejects(attempt(0),/valid search entry/);
   await assert.rejects(attempt(0,{languages:[]}),/valid search entry/);
+  await assert.rejects(attempt(0,{languages:{}},site),/link or special file/);
   assert(!fs.existsSync(output));assert(!fs.existsSync(work));
   assert.equal(await attempt(0,{languages:{en:{page_count:1}}}),0);
   assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,1);
@@ -135,6 +144,69 @@ test('failed indexing and failed replacement both leave the previous search bund
   assert.equal(fs.readFileSync(entry,'utf8'),original);
 });
 
+test('a failed rollback reports both failures and retains the recoverable directory',async t=>{
+  const {site,output,entry}=searchFixture(t);
+  fs.mkdirSync(output);fs.writeFileSync(entry,'{"languages":{"en":{}}}');
+  const rename=fs.renameSync;
+  let previous;
+  t.mock.method(fs,'renameSync',(from,to)=>{
+    if(from===output)previous=to;
+    if(to===output)throw new Error(from===previous?'restore denied':'publish denied');
+    rename(from,to);
+  });
+  await assert.rejects(indexSite(site,{selection:()=>({})}),error=>{
+    assert.match(error.message,/publish denied/);
+    assert.match(error.message,/restore denied/);
+    assert.equal(path.basename(previous),'previous');
+    assert.ok(error.message.includes(previous));
+    return true;
+  });
+  assert.equal(fs.readFileSync(path.join(previous,'pagefind-entry.json'),'utf8'),'{"languages":{"en":{}}}');
+});
+
+test('empty indexing retains files that look like Pagefind output and writes arriving before replacement',async t=>{
+  const {site,output,entry}=searchFixture(t);
+  fs.mkdirSync(output);fs.writeFileSync(entry,'{"languages":{"en":{}}}');
+  const names=['playground/index.html','fragment/custom.pf_fragment','index/custom.pf_index',
+    'filter/custom.pf_filter','pagefind.custom.pf_meta','wasm.custom.pagefind','pagefind.js'];
+  for(const name of names) {
+    const file=path.join(output,name);
+    fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'site file');
+  }
+  fs.mkdirSync(path.join(output,'empty'));
+  const rename=fs.renameSync;
+  t.mock.method(fs,'renameSync',(from,to)=>{
+    if(from===output)fs.writeFileSync(path.join(output,'late.txt'),'late write');
+    rename(from,to);
+  });
+  assert.equal(await indexSite(site,{selection:()=>({})}),0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(entry,'utf8')),{languages:{}});
+  for(const name of names)assert.equal(fs.readFileSync(path.join(output,name),'utf8'),'site file',name);
+  assert.equal(fs.readFileSync(path.join(output,'late.txt'),'utf8'),'late write');
+  assert.deepEqual(fs.readdirSync(path.join(output,'empty')),[]);
+});
+
+test('new files replace matching files and conflicts with a directory restore the previous tree',async t=>{
+  const {site,output,entry}=searchFixture(t);
+  fs.mkdirSync(output);fs.writeFileSync(entry,'{"languages":{}}');
+  const target=path.join(output,'custom.txt');
+  fs.writeFileSync(target,'old');
+  const publish=()=>indexSite(site,{
+    selection:()=>({glob:'*.html'}),prepare:async()=>{},executable:()=> 'pagefind',
+    index:async(exe,args,{cwd})=>{
+      const fresh=path.join(cwd,'output');
+      fs.mkdirSync(fresh);fs.writeFileSync(path.join(fresh,'pagefind-entry.json'),'{"languages":{"en":{}}}');
+      fs.writeFileSync(path.join(fresh,'custom.txt'),'new');
+      return 0;
+    }
+  });
+  assert.equal(await publish(),0);
+  assert.equal(fs.readFileSync(target,'utf8'),'new');
+  fs.unlinkSync(target);fs.mkdirSync(target);fs.writeFileSync(path.join(target,'keep.txt'),'keep');
+  await assert.rejects(publish());
+  assert.equal(fs.readFileSync(path.join(target,'keep.txt'),'utf8'),'keep');
+});
+
 test('reindexing refuses linked output paths',async t=>{
   const {site,output}=searchFixture(t);
   const other=path.join(site,'other');fs.mkdirSync(other);
@@ -150,7 +222,7 @@ test('reindexing refuses linked output paths',async t=>{
   assert.deepEqual(fs.readdirSync(other),[]);
 });
 
-test('native reindexing removes obsolete bundles and fragments while preserving site files',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+test('native reindexing updates the entry and keeps unused fragments and site files',{skip:!process.env.SHYC_TEST_DEV},async t=>{
   const {site,output,entry}=searchFixture(t);
   for(const [name,lang] of [['one','en'],['two','en'],['three','zh']]) {
     fs.writeFileSync(path.join(site,name+'.html'),'<html lang="'+lang+'"><body>Article '+name+'</body></html>');
@@ -160,41 +232,29 @@ test('native reindexing removes obsolete bundles and fragments while preserving 
   const lang=()=>JSON.parse(fs.readFileSync(entry,'utf8')).languages;
   assert.equal(lang().en.page_count,2);assert.equal(lang().zh.page_count,1);
   const extra=path.join(output,'fragment/keep.txt');fs.writeFileSync(extra,'site file');
+  const initial=fs.readdirSync(output,{recursive:true}).filter(name=>/\.pf_(fragment|meta)$/.test(name));
+  assert.ok(initial.length);
   assert.equal(await rebuild('one.html'),0);
   assert.equal(lang().en.page_count,1);assert(!lang().zh);
-  assert.equal(fs.readdirSync(path.join(output,'fragment')).filter(name=>name.endsWith('.pf_fragment')).length,1);
-  assert.equal(fs.readdirSync(output).filter(name=>name.endsWith('.pf_meta')).length,1);
+  for(const file of initial)assert.ok(fs.existsSync(path.join(output,file)),file);
+  const beforeEmpty=fs.readdirSync(output,{recursive:true}).sort();
   assert.equal(await rebuild(null),0);
   assert.deepEqual(lang(),{});
   assert.equal(fs.readFileSync(extra,'utf8'),'site file');
-  assert.deepEqual(fs.readdirSync(output).sort(),['fragment','pagefind-entry.json']);
-  assert.deepEqual(fs.readdirSync(path.join(output,'fragment')),['keep.txt']);
+  assert.deepEqual(fs.readdirSync(output,{recursive:true}).sort(),beforeEmpty);
 });
 
-test('native reindexing replaces and removes the Pagefind playground while preserving site files',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+test('native indexing preserves site files under Pagefind names and replaces matching output',{skip:!process.env.SHYC_TEST_DEV},async t=>{
   const {site,output}=searchFixture(t);
   fs.writeFileSync(path.join(site,'article.html'),'<html lang="en"><body>Article</body></html>');
-  const playground=path.join(output,'playground'),extra=path.join(playground,'custom.css');
-  const previous=process.env.PAGEFIND_WRITE_PLAYGROUND;
-  t.after(()=>{
-    if(previous===undefined)delete process.env.PAGEFIND_WRITE_PLAYGROUND;
-    else process.env.PAGEFIND_WRITE_PLAYGROUND=previous;
-  });
-  const rebuild=async enabled=>{
-    process.env.PAGEFIND_WRITE_PLAYGROUND=String(enabled);
-    assert.equal(await indexSite(site,{selection:()=>({glob:'*.html',root_selector:'body'})}),0);
-  };
-  const files=['index.html','pagefind-playground.css','pagefind-playground.js'];
-  await rebuild(true);
-  assert.deepEqual(fs.readdirSync(playground).sort(),files);
-  fs.writeFileSync(extra,'site file');
-  await rebuild(true);
-  assert.deepEqual(fs.readdirSync(playground).sort(),['custom.css',...files]);
-  await rebuild(false);
-  assert.deepEqual(fs.readdirSync(playground),['custom.css']);
-  assert.equal(fs.readFileSync(extra,'utf8'),'site file');
-  fs.unlinkSync(extra);
-  await rebuild(true);
-  await rebuild(false);
-  assert(!fs.existsSync(playground));
+  const page=path.join(output,'playground/index.html'),fragment=path.join(output,'fragment/custom.pf_fragment');
+  const script=path.join(output,'pagefind.js');
+  for(const file of [page,fragment,script]) {
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,'site file');
+  }
+  assert.equal(await indexSite(site,{selection:()=>({glob:'*.html',root_selector:'body'})}),0);
+  assert.equal(fs.readFileSync(page,'utf8'),'site file');
+  assert.equal(fs.readFileSync(fragment,'utf8'),'site file');
+  assert.notEqual(fs.readFileSync(script,'utf8'),'site file');
 });

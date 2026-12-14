@@ -1,31 +1,18 @@
-// NewIndex starts from Pagefind defaults, even when the CLI read PAGEFIND_*.
-// Forward the index options supported by Pagefind 1.6's PagefindServiceConfig.
-function serviceConfig({root_selector,max_fragments},env) {
-  const config={root_selector,max_fragments};
-  for(const key of ['root_selector','force_language','include_characters','logfile']) {
-    const value=env['PAGEFIND_'+key.toUpperCase()];
-    if(value!==undefined)config[key]=value;
-  }
-  if(env.PAGEFIND_EXCLUDE_SELECTORS!==undefined)
-    config.exclude_selectors=env.PAGEFIND_EXCLUDE_SELECTORS.split(',');
-  for(const key of ['keep_index_url','write_playground','verbose']) {
-    const name='PAGEFIND_'+key.toUpperCase(),value=env[name];
-    if(value===undefined)continue;
-    if(value!=='true'&&value!=='false')throw new Error(name+' must be true or false.');
-    config[key]=value==='true';
-  }
-  const override=env.PAGEFIND_MAX_FRAGMENTS;
+// CLI environment variables override pagefind.json, while NewIndex starts from
+// Pagefind defaults. Resolve the one supported override before either launch.
+export function pagefindOptions({root_selector,max_fragments}) {
+  const env=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^PAGEFIND_/i.test(name)));
+  const override=process.env.PAGEFIND_MAX_FRAGMENTS;
   if(override!==undefined) {
     if(!/^\+?\d+$/.test(override)||Number(override)>4294967295)
       throw new Error('PAGEFIND_MAX_FRAGMENTS must be an integer from 0 to 4294967295.');
-    config.max_fragments=Number(override);
+    max_fragments=Number(override);
   }
-  return config;
+  return {env,config:{root_selector,max_fragments}};
 }
 
 // Keep the trees disjoint: each AddDir appends every match. The CLI accepts one glob.
-export async function indexDirectories({stdin,stdout},inputs,output,settings) {
-  const config=serviceConfig(settings,process.env),overrideGlob=process.env.PAGEFIND_GLOB;
+export async function indexDirectories({stdin,stdout},inputs,output,config) {
   stdin.on('error',error=>stdout.destroy(error));
   const replies=stdout[Symbol.asyncIterator]();
   let id=0;
@@ -48,7 +35,7 @@ export async function indexDirectories({stdin,stdout},inputs,output,settings) {
   }
   const {index_id}=await request({type:'NewIndex',config});
   for(const {path,glob} of inputs)
-    await request({type:'AddDir',index_id,path,glob:overrideGlob??glob},'IndexedDir');
+    await request({type:'AddDir',index_id,path,glob},'IndexedDir');
   await request({type:'WriteFiles',index_id,output_path:output});
   stdin.end();
 }

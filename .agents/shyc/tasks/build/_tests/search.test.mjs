@@ -49,6 +49,7 @@ test('search file selection preserves subpaths and rejects invalid selections',(
 });
 
 test('large RSS lists only combine fully selected HTML directories and stage sparse language unions',async t=>{
+  setEnvironment(t,{PAGEFIND_MAX_FRAGMENTS:undefined});
   const parent=path.join(os.tmpdir(),'swaw/shycomet/search-selection');fs.mkdirSync(parent,{recursive:true});
   const root=fs.mkdtempSync(path.join(parent,'large-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -124,11 +125,11 @@ function searchFixture(t,folders) {
     return '/docs/'+file;
   };
   const manifest=path.join(root,'site/search-index.json');
-  const save=groups=>fs.writeFileSync(manifest,JSON.stringify({
-    base:'https://example.org/docs/',max_fragments:1,groups:groups.map(group=>({selector:'article',...group}))
+  const save=(groups,disabledRoots=[])=>fs.writeFileSync(manifest,JSON.stringify({
+    base:'https://example.org/docs/',max_fragments:1,disabledRoots,groups:groups.map(group=>({selector:'article',...group}))
   }));
-  const counts=async groups=>{
-    save(groups);
+  const counts=async (groups,disabledRoots)=>{
+    save(groups,disabledRoots);
     assert.equal(await indexSite(root),0);
     assert(!fs.existsSync(manifest));
     const {languages}=JSON.parse(fs.readFileSync(path.join(root,'pagefind/pagefind-entry.json'),'utf8'));
@@ -136,6 +137,58 @@ function searchFixture(t,folders) {
   };
   return {root,write,save,counts};
 }
+
+test('root filename patterns skip staging even with a child language directory',t=>{
+  const {root,write,save}=searchFixture(t,['p','zh']);
+  write('index.html','en');write('p/one.html','en');write('zh/index.html','zh');
+  for(const source of ['*.html','index.html','[a-z]*.html',['*.html','p/']]) {
+    save([{root:'/docs/',source}],['/docs/zh/']);
+    assert.equal(searchSelection(root).paths,undefined);
+  }
+});
+
+test('recursive search respects disabled and narrower language roots under a base path',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {write,counts}=searchFixture(t,['p','zh','ar','中文']);
+  write('p/one.html','en');
+  write('zh/one.html','zh');
+  write('中文/other.html','zh');
+  const ar=write('ar/one.html','ar');
+  write('ar/two.html','ar');
+  const broad={source:'**/*.html',root:'/docs/'};
+  const disabled=['/docs/zh/','/docs/%E4%B8%AD%E6%96%87/'];
+  assert.deepEqual(await counts([broad,{root:'/docs/ar/',source:'rss',urls:[ar]}],disabled),{en:1,ar:1});
+  assert.deepEqual(await counts([broad,{root:'/docs/ar/',source:'[o]*.html'}],disabled),{en:1,ar:1});
+  assert.deepEqual(await counts([{...broad,source:['zh/','p/']}],disabled),{en:1});
+  assert.deepEqual(await counts([{root:'/docs/ar/',source:'**/*.html'}],['/docs/',...disabled]),{ar:2});
+  assert.deepEqual(await counts([broad],[...disabled,'/docs/ar/']),{en:1});
+});
+
+test('a disabled subtree must not supply the only matches for the root language',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {write,counts}=searchFixture(t,['zh']);
+  write('zh/one.html','zh');
+  assert.deepEqual(await counts([{root:'/docs/',source:'*.html'}],['/docs/zh/']),{});
+  assert.deepEqual(await counts([{root:'/docs/',source:'**/*.html'}],['/docs/zh/']),{});
+  await assert.rejects(counts([{root:'/docs/',source:'zh/[.html'}],['/docs/zh/']),/Pagefind/);
+  write('index.html','en');
+  for(const source of ['*.html','index.html',['*.html','*/one.html']])
+    assert.deepEqual(await counts([{root:'/docs/',source}],['/docs/zh/']),{en:1});
+  for(const source of ['zh/','[z]h/'])
+    assert.deepEqual(await counts([{root:'/docs/',source}],['/docs/zh/']),{});
+});
+
+test('native Pagefind publishes empty directory selections and rejects malformed globs',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {root,write,counts}=searchFixture(t,['p','zh']);
+  const en={root:'/docs/',source:'p/'};
+  const zh={root:'/docs/zh/',source:{layout:'page-article-rss'},urls:[write('zh/one.html','zh')]};
+  assert.deepEqual(await counts([en,zh]),{zh:1});
+  assert.deepEqual(await counts([en],[zh.root]),{});
+  assert.deepEqual(await counts([en,{...zh,urls:[]}]),{});
+  write('p/one.html','en');
+  assert.deepEqual(await counts([en]),{en:1});
+  const entry=path.join(root,'pagefind/pagefind-entry.json'),before=fs.readFileSync(entry,'utf8');
+  await assert.rejects(counts([{...en,source:'p/[.html'}]),/Pagefind/);
+  assert.equal(fs.readFileSync(entry,'utf8'),before);
+});
 
 test('large layout selections with custom HTML suffixes keep the Pagefind glob bounded',t=>{
   const {root,write,save}=searchFixture(t,['p']);
@@ -177,8 +230,8 @@ test('case-sensitive staging keeps mixed-case suffixes for native globs and expl
     assert.ok(compact.glob.includes('zh/Listed.HTML'));
     write('zh/unlisted.html','zh');
     const {paths,additional}=searchSelection(root);
-    assert.equal(additional.glob,'(?i)docs/*.html');
-    assert.ok(additional.paths.has('docs/Post.HTML'));
+    assert.equal(additional[0].glob,'(?i)docs/*.html');
+    assert.ok(additional[0].paths.has('docs/Post.HTML'));
     assert.ok(paths.has('zh/Listed.HTML'));
     for(const dir of ['fr/posts','fr/guide']) {
       assert.ok(paths.has(dir+'/one.html'));
@@ -232,23 +285,60 @@ test('native Pagefind combines 10,000 selected pages with root and language glob
   ]),{zh:10000,en:2,ar:2,fr:1});
 });
 
-test('native Pagefind uses the same environment for single and mixed inputs',{skip:!process.env.SHYC_TEST_DEV},async t=>{
-  const {root}=searchFixture(t,['p','q']);
-  for(const dir of ['p','q'])fs.writeFileSync(path.join(root,dir,'index.html'),
-    '<html lang="en"><body><article>Outside</article><main>Inside <i>omit</i><b>skip</b></main></body></html>');
-  const overrides={
-    PAGEFIND_KEEP_INDEX_URL:'true',PAGEFIND_WRITE_PLAYGROUND:'true',PAGEFIND_MAX_FRAGMENTS:'+0',
-    PAGEFIND_GLOB:'{p,q}/index.html',
-    PAGEFIND_ROOT_SELECTOR:'main',PAGEFIND_EXCLUDE_SELECTORS:'i,b',
-    PAGEFIND_FORCE_LANGUAGE:'fr',PAGEFIND_INCLUDE_CHARACTERS:'@'
-  };
+function setEnvironment(t,overrides) {
   for(const [key,value] of Object.entries(overrides)) {
     const previous=process.env[key];
     t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous;});
-    process.env[key]=value;
+    if(value===undefined)delete process.env[key];else process.env[key]=value;
   }
-  const bundle=path.join(root,'pagefind'),fragments=path.join(bundle,'fragment');
-  const build=async input=>{
+}
+
+test('managed Pagefind children receive only the resolved fragment limit from PAGEFIND_*',async t=>{
+  const {root,write}=searchFixture(t,['p']);
+  write('p/index.html','en');
+  setEnvironment(t,{SHYC_TEST_MARKER:'kept',Pagefind_Unknown:'removed',PAGEFIND_MAX_FRAGMENTS:'17'});
+  const index=async(exe,args,{env,cwd})=>{
+    assert.equal(env.SHYC_TEST_MARKER,'kept');
+    assert.deepEqual(Object.keys(env).filter(key=>/^PAGEFIND_/i.test(key)),[]);
+    if(!args.length)assert.equal(JSON.parse(fs.readFileSync(path.join(cwd,'pagefind.json'),'utf8')).max_fragments,17);
+    return 3;
+  };
+  for(const additional of [undefined,[{paths:new Set(),glob:'q/*.html'}]]) {
+    const selection=()=>({paths:new Set(['p/index.html']),glob:'p/*.html',root_selector:'article',max_fragments:1,additional});
+    const build=()=>indexSite(root,{selection,index,prepare:async()=>{},executable:()=>'pagefind'});
+    assert.equal(await build(),3);
+    assert.equal(process.env.Pagefind_Unknown,'removed');
+    assert.equal(process.env.PAGEFIND_MAX_FRAGMENTS,'17');
+    for(const invalid of ['-1','4294967296','1.5','']) {
+      process.env.PAGEFIND_MAX_FRAGMENTS=invalid;
+      await assert.rejects(build(),/PAGEFIND_MAX_FRAGMENTS/);
+    }
+    process.env.PAGEFIND_MAX_FRAGMENTS='17';
+  }
+});
+
+test('native Pagefind keeps the selected files, content, language and output across indexing modes',{skip:!process.env.SHYC_TEST_DEV},async t=>{
+  const {root:other,write}=searchFixture(t,[]);
+  write('foreign.html','de');
+  const overrides={
+    PAGEFIND_SITE:other,PAGEFIND_OUTPUT_PATH:path.join(other,'output'),PAGEFIND_OUTPUT_SUBDIR:'redirected',
+    PAGEFIND_KEEP_INDEX_URL:'true',PAGEFIND_WRITE_PLAYGROUND:'true',PAGEFIND_MAX_FRAGMENTS:'+0',
+    PAGEFIND_GLOB:'**/*.html',PAGEFIND_ROOT_SELECTOR:'main',PAGEFIND_EXCLUDE_SELECTORS:'b',
+    PAGEFIND_FORCE_LANGUAGE:'fr',PAGEFIND_INCLUDE_CHARACTERS:'@'
+  };
+  setEnvironment(t,overrides);
+  const files=new Set(['p/index.html','q/index.html','q/skip.html']);
+  for(const input of [
+    {glob:'{p,q}/index.html'},
+    {paths:files,glob:'{p,q}/index.html'},
+    {paths:new Set(['p/index.html']),glob:'p/*.html',
+      additional:[{paths:new Set(['q/index.html','q/skip.html']),glob:'q/index.html'}]}
+  ]) {
+    const {root,write}=searchFixture(t,['p','q']);
+    for(const dir of ['p','q'])fs.writeFileSync(path.join(root,dir,'index.html'),
+      '<html lang="en"><body><article>Inside <b>kept</b>.</article><main>Outside</main></body></html>');
+    write('q/skip.html','en');
+    const bundle=path.join(root,'pagefind'),fragments=path.join(bundle,'fragment');
     assert.equal(await indexSite(root,{selection:()=>({root_selector:'article',max_fragments:1,...input})}),0);
     const entry=JSON.parse(fs.readFileSync(path.join(bundle,'pagefind-entry.json'),'utf8'));
     const pages=fs.readdirSync(fragments).map(file=>{
@@ -256,22 +346,15 @@ test('native Pagefind uses the same environment for single and mixed inputs',{sk
       const {url,content}=JSON.parse(data.slice('pagefind_dcd'.length));
       return [url,content];
     }).sort();
-    return {pages,languages:Object.keys(entry.languages),include:entry.include_characters.includes('@'),
-      playground:fs.existsSync(path.join(bundle,'playground/index.html'))};
-  };
-  const direct=await build({glob:'p/*.html'});
-  assert.deepEqual(direct,{pages:[['/p/index.html','Inside'],['/q/index.html','Inside']],
-    languages:['fr'],include:true,playground:true});
-  const mixed={paths:new Set(['p/index.html']),glob:'p/*.html',
-    additional:{paths:new Set(['q/index.html']),glob:'q/*.html'}};
-  assert.deepEqual(await build(mixed),direct);
-  process.env.PAGEFIND_KEEP_INDEX_URL='false';
-  process.env.PAGEFIND_WRITE_PLAYGROUND='false';
-  assert.deepEqual(await build(mixed),{...direct,pages:[['/p/','Inside'],['/q/','Inside']],playground:false});
-  process.env.PAGEFIND_GLOB='q/*.html';
-  assert.deepEqual(await build(mixed),{...direct,pages:[['/q/','Inside']],playground:false});
-  process.env.PAGEFIND_KEEP_INDEX_URL='1';
-  await assert.rejects(build(mixed),/PAGEFIND_KEEP_INDEX_URL/);
+    assert.deepEqual(pages,[['/p/','Inside kept.'],['/q/','Inside kept.']]);
+    assert.deepEqual(Object.keys(entry.languages),['en']);
+    assert.equal(entry.languages.en.page_count,2);
+    assert(!entry.include_characters.includes('@'));
+    assert(!fs.existsSync(path.join(bundle,'playground/index.html')));
+    assert(!fs.existsSync(overrides.PAGEFIND_OUTPUT_PATH));
+    assert(!fs.existsSync(path.join(root,'redirected')));
+    for(const [key,value] of Object.entries(overrides))assert.equal(process.env[key],value);
+  }
 });
 
 test('mixed Pagefind inputs share selector, fragment limit and rollback',{skip:!process.env.SHYC_TEST_DEV},async t=>{
@@ -280,28 +363,24 @@ test('mixed Pagefind inputs share selector, fragment limit and rollback',{skip:!
   fs.writeFileSync(path.join(root,'p/skip.html'),'<html lang="en"><body>Outside article</body></html>');
   const rebuild=glob=>indexSite(root,{selection:()=>({
     paths:new Set(['p/one.htm']),glob:'**/*.htm',root_selector:'article',max_fragments:1,
-    additional:{paths:new Set(['p/two.html','p/skip.html']),glob}
+    additional:[{paths:new Set(['p/two.html','p/skip.html']),glob}]
   })});
   const entry=path.join(root,'pagefind/pagefind-entry.json');
   const fragments=()=>fs.readdirSync(path.join(root,'pagefind/fragment')).filter(name=>name.endsWith('.pf_fragment'));
-  const previous=process.env.PAGEFIND_MAX_FRAGMENTS;
-  t.after(()=>{
-    if(previous===undefined)delete process.env.PAGEFIND_MAX_FRAGMENTS;
-    else process.env.PAGEFIND_MAX_FRAGMENTS=previous;
-  });
-  delete process.env.PAGEFIND_MAX_FRAGMENTS;
-  assert.equal(await rebuild('p/[z]*.html'),0);
-  assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,1);
+  setEnvironment(t,{PAGEFIND_MAX_FRAGMENTS:undefined});
   assert.equal(await rebuild('p/*.html'),0);
   assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,2);
   assert.equal(fragments().length,1);
+  assert.equal(await rebuild('p/[z]*.html'),0);
+  assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,1);
   process.env.PAGEFIND_MAX_FRAGMENTS='0';
   assert.equal(await rebuild('p/*.html'),0);
-  assert.equal(fragments().length,2);
+  assert.equal(JSON.parse(fs.readFileSync(entry,'utf8')).languages.en.page_count,2);
   const before=fs.readFileSync(entry,'utf8');
+  const existing=fragments().sort();
   await assert.rejects(rebuild('p/[.html'),/Pagefind/);
   process.env.PAGEFIND_MAX_FRAGMENTS='-1';
   await assert.rejects(rebuild('p/*.html'),/PAGEFIND_MAX_FRAGMENTS/);
   assert.equal(fs.readFileSync(entry,'utf8'),before);
-  assert.equal(fragments().length,2);
+  assert.deepEqual(fragments().sort(),existing);
 });

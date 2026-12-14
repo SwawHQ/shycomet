@@ -1,4 +1,5 @@
 import {usageError} from '../_shared/usage.mjs';
+import {randomUUID} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -80,19 +81,24 @@ export async function dev(input,options={}) {
     } catch(error) {console.error(`[shyc] Could not determine development address: ${error.message}`);}
     printCommand(executable,args);
     let ended=false;
-    server=execute(executable,args,{env:hugoEnvironment(),signal:controller.signal}).finally(()=>{ended=true;});
+    // A rebuild can leave a search manifest behind after the server stops.
+    const previewSession=randomUUID();
+    const env=hugoEnvironment({...process.env,HUGO_SHYC_SEARCH_SESSION:previewSession});
+    server=execute(executable,args,{env,signal:controller.signal}).finally(()=>{ended=true;});
     server.catch(()=>{});
     // The TCP port is reserved early; HTTP responses start after the initial render.
     while(!ended&&!controller.signal.aborted&&!await serving(port,bind,addressSettings.tls))await delay(100);
     if(ended||controller.signal.aborted)return await server;
     if(options.pagefind!==false) {
-      const status=await indexSite(destination,{index:(exe,indexArgs,settings)=>{
+      let indexed=false;
+      const status=await indexSite(destination,{previewSession,index:(exe,indexArgs,settings)=>{
+        indexed=true;
         printCommand(exe,indexArgs,settings);
         if(!settings.interact)console.log(`[shyc] Pagefind config: ${path.join(settings.cwd,'pagefind.json')}`);
         return execute(exe,indexArgs,{...settings,signal:controller.signal});
       }});
       if(status!==0){stop();await server;return status;}
-      console.log('[shyc] Search index ready. Restart the server to index content changes.');
+      if(indexed)console.log('[shyc] Search index ready. Restart the server to index content changes.');
     } else console.log('[shyc] Pagefind skipped.');
     if(bind==='::'||bind==='0.0.0.0') {
       const addresses=Object.values(os.networkInterfaces()).flat().filter(item=>item&&!item.internal&&item.family==='IPv4');

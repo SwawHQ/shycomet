@@ -1,7 +1,13 @@
 {{- $groups := slice -}}
+{{- $disabledRoots := slice -}}
 {{- range hugo.Sites -}}
   {{- $site := . -}}
-  {{- range where .Pages "Layout" "page-search" -}}
+  {{- /* Home.Permalink can point to a feed when the homepage only publishes RSS. */ -}}
+  {{- $base := strings.TrimSuffix "/" $site.BaseURL -}}
+  {{- $root := (urls.Parse (printf "%s%s/" $base $site.LanguagePrefix)).EscapedPath -}}
+  {{- $entries := partial "./pages.html" $site -}}
+  {{- if not $entries -}}{{- $disabledRoots = $disabledRoots | append $root -}}{{- end -}}
+  {{- range $entries -}}
     {{- $config := .Params.index -}}
     {{- if and (not $config.source) (not (reflect.IsMap $config.source)) -}}
       {{- errorf "Search page %s requires params.index.source." .RelPermalink -}}
@@ -33,13 +39,21 @@
         {{- $urls = $urls | append (urls.Parse (.OutputFormats.Get "HTML").Permalink).EscapedPath -}}
       {{- end -}}
     {{- end -}}
-    {{- $groups = $groups | append (dict "source" $config.source "root" (urls.Parse $site.Home.Permalink).EscapedPath "selector" $config.selector "urls" $urls) -}}
+    {{- $groups = $groups | append (dict "source" $config.source "root" $root "selector" $config.selector "urls" $urls) -}}
   {{- end -}}
 {{- end -}}
 {{- $delivery := partialCached "system-delivery/config/model.html" site "delivery" -}}
-{{- $manifest := dict "base" ("" | absURL) "groups" $groups -}}
+{{- $manifest := dict "base" ("" | absURL) "groups" $groups "disabledRoots" $disabledRoots -}}
+{{- if hugo.IsServer -}}
+  {{- with os.Getenv "HUGO_SHYC_SEARCH_SESSION" -}}
+    {{- $manifest = merge $manifest (dict "previewSession" .) -}}
+  {{- end -}}
+{{- end -}}
 {{- if and (reflect.IsMap $delivery.pagefind) (isset $delivery.pagefind "max_fragments") -}}
   {{- $manifest = merge $manifest (dict "max_fragments" $delivery.pagefind.max_fragments) -}}
 {{- end -}}
-{{- $resource := resources.FromString "site/search-index.json" (jsonify $manifest) -}}
+{{- /* Preview edits may restore an earlier manifest at the same URL. */ -}}
+{{- $body := jsonify $manifest -}}
+{{- $source := resources.FromString (printf "__search/index.%s.tmpl" (sha256 $body)) "{{ . }}" -}}
+{{- $resource := resources.ExecuteAsTemplate "site/search-index.json" $body $source -}}
 {{- $published := $resource.RelPermalink -}}

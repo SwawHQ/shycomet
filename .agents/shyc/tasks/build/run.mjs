@@ -5,7 +5,7 @@ import {prepareTools} from '../_shared/tools/selection.mjs';
 import {toolExecutable} from '../_shared/tools/operations.mjs';
 import {execute} from '../_shared/tools/process.mjs';
 import {searchSelection} from './search.mjs';
-import {indexDirectories} from './pagefind.mjs';
+import {indexDirectories,pagefindOptions} from './pagefind.mjs';
 import {readHugoConfig} from '../_shared/hugo.mjs';
 import {usageError} from '../_shared/usage.mjs';
 
@@ -54,6 +54,7 @@ function searchWorkspace(destination) {
 }
 
 function stageFiles(destination,site,paths) {
+  fs.mkdirSync(site,{recursive:true});
   for(const file of paths) {
     const source=path.join(destination,file),target=path.join(site,file);
     fs.mkdirSync(path.dirname(target),{recursive:true});
@@ -65,48 +66,60 @@ function stageFiles(destination,site,paths) {
   }
 }
 
-// Only discard known Pagefind outputs. A site may also publish its own files here.
-function generatedFile(name) {
-  return /^pagefind(?:-entry\.json|(?:-worker|-highlight)?\.js|-(?:component-|modular-)?ui\.(?:css|js)|\.[^/]+\.pf_meta)$/.test(name)
-    ||/^wasm\.[^/]+\.pagefind$/.test(name)
-    ||/^playground\/(?:index\.html|pagefind-playground\.(?:css|js))$/.test(name)
-    ||/^(fragment|index|filter)\/[^/]+\.pf_\1$/.test(name);
-}
-
 function checkOutputDirectory(output) {
   const existing=fs.lstatSync(output,{throwIfNoEntry:false});
   if(existing&&!existing.isDirectory())throw new Error('Expected a regular Pagefind directory: '+output);
   return existing;
 }
 
+function bundleEntries(directory) {
+  // Recursive readdir can follow directory links before returning their types.
+  const entries=[],directories=[directory];
+  for(const parent of directories) {
+    for(const item of fs.readdirSync(parent,{withFileTypes:true})) {
+      if(item.isDirectory())directories.push(path.join(parent,item.name));
+      else if(!item.isFile())throw new Error('Unexpected link or special file in Pagefind output: '+path.join(parent,item.name));
+      entries.push(item);
+    }
+  }
+  return entries;
+}
+
 function publishIndex(output,fresh,previous) {
+  checkOutputDirectory(fresh);
   const entry=path.join(fresh,'pagefind-entry.json');
   const languages=fs.lstatSync(entry,{throwIfNoEntry:false})?.isFile()&&JSON.parse(fs.readFileSync(entry,'utf8'))?.languages;
   if(!languages||typeof languages!=='object'||Array.isArray(languages))
     throw new Error('Pagefind did not produce a valid search entry.');
+  bundleEntries(fresh);
   if(!checkOutputDirectory(output))return fs.renameSync(fresh,output);
-  const managed=fs.lstatSync(path.join(output,'pagefind-entry.json'),{throwIfNoEntry:false})?.isFile();
-  const extras=[];
-  for(const item of fs.readdirSync(output,{recursive:true,withFileTypes:true})) {
-    const file=path.join(item.parentPath,item.name),name=path.relative(output,file).split(path.sep).join('/');
-    if(item.isDirectory()) {
-      if(!managed||!['fragment','index','filter','playground'].includes(name))fs.mkdirSync(path.join(fresh,name),{recursive:true});
-      continue;
-    }
-    if(!item.isFile())throw new Error('Unexpected link or special file in Pagefind output: '+file);
-    // Without an entry, replace only known Pagefind files supplied by the new bundle.
-    if(generatedFile(name)&&(managed||fs.existsSync(path.join(fresh,name))))continue;
-    extras.push(name);
-  }
-  stageFiles(output,fresh,extras);
+  // Move first so a concurrent writer cannot add files to the old path after
+  // the scan and lose them during cleanup. Only new files replace old ones.
   fs.renameSync(output,previous);
-  try {fs.renameSync(fresh,output);}
-  catch(error){fs.renameSync(previous,output);throw error;}
+  try {
+    checkOutputDirectory(previous);
+    const extras=[];
+    for(const item of bundleEntries(previous)) {
+      const name=path.relative(previous,path.join(item.parentPath,item.name));
+      const target=path.join(fresh,name);
+      if(item.isDirectory())fs.mkdirSync(target,{recursive:true});
+      else if(!fs.lstatSync(target,{throwIfNoEntry:false})?.isFile())extras.push(name);
+    }
+    stageFiles(previous,fresh,extras);
+    fs.renameSync(fresh,output);
+  } catch(error) {
+    try {fs.renameSync(previous,output);}
+    catch(rollback) {
+      throw new AggregateError([error,rollback],
+        `Pagefind publication failed (${error.message}). Rollback failed (${rollback.message}). Recover the previous bundle from ${previous}`);
+    }
+    throw error;
+  }
   fs.rmSync(previous,{recursive:true,force:true});
 }
 
-export async function indexSite(destination,{index=execute,prepare=prepareTools,executable=toolExecutable,selection=searchSelection}={}) {
-  const search=selection(destination);
+export async function indexSite(destination,{index=execute,prepare=prepareTools,executable=toolExecutable,selection=searchSelection,previewSession}={}) {
+  const search=selection(destination,previewSession);
   if(!search)return 0;
   // The Hugo-to-indexer handoff is build input, not a public site resource.
   fs.rmSync(path.join(destination,'site/search-index.json'),{force:true});
@@ -115,24 +128,26 @@ export async function indexSite(destination,{index=execute,prepare=prepareTools,
     checkOutputDirectory(output);
     await prepare(['pagefind']);
   }
-  const {paths,additional,...settings}=search,work=searchWorkspace(destination);
+  const {paths,additional,glob}=search,work=searchWorkspace(destination);
   const fresh=path.join(work,'output'),previous=path.join(work,'previous');
   try {
-    if(search.glob) {
+    if(glob) {
+      const {env,config}=pagefindOptions(search);
       const site=paths?path.join(work,'input'):destination;
       if(paths)stageFiles(destination,site,paths);
       let status;
       if(additional) {
-        const other=path.join(work,'candidates');
-        fs.mkdirSync(other);
-        stageFiles(destination,other,additional.paths);
-        const inputs=[{path:site,glob:settings.glob},{path:other,glob:additional.glob}];
-        status=await index(executable('pagefind'),['--service'],{cwd:work,
-          interact:child=>indexDirectories(child,inputs,fresh,settings)});
+        const inputs=[{path:site,glob}];
+        for(const input of additional) {
+          const other=path.join(work,'candidates-'+inputs.length);
+          stageFiles(destination,other,input.paths);
+          inputs.push({path:other,glob:input.glob});
+        }
+        status=await index(executable('pagefind'),['--service'],{cwd:work,env,
+          interact:child=>indexDirectories(child,inputs,fresh,config)});
       } else {
-        const config={site,output_path:fresh,...settings};
-        fs.writeFileSync(path.join(work,'pagefind.json'),JSON.stringify(config));
-        status=await index(executable('pagefind'),[],{cwd:work});
+        fs.writeFileSync(path.join(work,'pagefind.json'),JSON.stringify({site,output_path:fresh,glob,...config}));
+        status=await index(executable('pagefind'),[],{cwd:work,env});
       }
       if(status!==0)return status;
     } else {

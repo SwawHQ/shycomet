@@ -71,13 +71,17 @@ function compactGlob(paths,globs,excluded) {
   return union(patterns);
 }
 
+function globPrefix(glob) {
+  const special=glob.search(/[[\]{}<>\\$(),*?]/);
+  return special===0?'':glob.slice(0,glob.lastIndexOf('/',special<0?glob.length:special)+1);
+}
+
 // Resolve directory and simple filename patterns only for a sparse, mixed-language tree.
 // For other Wax expressions keep all candidates under the literal prefix for Pagefind.
 function stageSelection(paths,globs,files) {
   const native=new Set(),candidates=new Set();
   for(const glob of globs) {
-    const special=glob.search(/[[\]{}<>\\$(),*?]/);
-    const prefix=special===0?'':glob.slice(0,glob.lastIndexOf('/',special<0?glob.length:special)+1);
+    const prefix=globPrefix(glob);
     const suffix=glob.slice(prefix.length);
     const flags=process.platform==='win32'?'iu':'u';
     const match=new RegExp('^'+RegExp.escape(prefix),flags);
@@ -99,17 +103,17 @@ function stageSelection(paths,globs,files) {
     const exact=union(suffixes);
     return {
       glob:Buffer.byteLength(exact)<=globBudget?exact:'**/*',paths,
-      ...(native.size?{additional:{glob:union(native),paths:candidates}}:{})
+      ...(native.size?{additional:[{glob:union(native),paths:candidates}]}:{})
     };
   }
   for(const file of candidates)paths.add(file);
   return {glob,paths};
 }
 
-function selectFiles(destination,paths,globs) {
+function selectFiles(destination,paths,globs,tree) {
   const direct=union(new Set([...globs,...Array.from(paths,literal)]));
   if(!paths.size||Buffer.byteLength(direct)<=globBudget)return {glob:direct};
-  const {files,barriers}=inventory(destination);
+  const {files,barriers}=tree??inventory(destination);
   const selected=new Set(Array.from(paths,fileKey));
   const excluded=files.filter(file=>!selected.has(fileKey(file)));
   const glob=compactGlob(paths,globs,barriers.concat(excluded));
@@ -117,27 +121,80 @@ function selectFiles(destination,paths,globs) {
   return stageSelection(paths,globs,excluded);
 }
 
-export function searchSelection(destination) {
+function languageRoot(value,site) {
+  const root=new URL(value,site);
+  if(root.origin!==site.origin||!root.pathname.startsWith(site.pathname))throw new Error('Search root outside site.');
+  const relative=decodeURIComponent(root.pathname.slice(site.pathname.length));
+  if(relative.includes('..')||/[\\:\x00-\x1f]/.test(relative)||relative.startsWith('/')||(relative&&!relative.endsWith('/')))
+    throw new Error('Invalid search root.');
+  return relative;
+}
+
+// A recursive glob at the site root must never widen another language's
+// selection. Stage only overlapping scopes. Pagefind still evaluates Wax.
+function scopedSelection(output,paths,byRoot,roots) {
+  const globs=new Set(),separate=[];
+  let tree;
+  for(const [root,patterns] of byRoot) {
+    const children=roots.filter(dir=>dir!==root&&dir.startsWith(root));
+    const overlaps=children.length&&[...patterns].some(pattern=>{
+      // A filename alone cannot reach a child language directory.
+      if(!pattern.includes('/',literal(root).length))return false;
+      const prefix=globPrefix(pattern.replace(/^\(\?i\)/,'')).toLowerCase();
+      return children.some(dir=>dir.toLowerCase().startsWith(prefix)||prefix.startsWith(dir.toLowerCase()));
+    });
+    if(!overlaps) {
+      for(const pattern of patterns)globs.add(pattern);
+      continue;
+    }
+    tree??=inventory(output);
+    const selected=new Set(Array.from(paths,fileKey));
+    const files=tree.files.filter(file=>{
+      const key=fileKey(file);
+      return key.startsWith(fileKey(root))&&!selected.has(key)&&!children.some(dir=>key.startsWith(fileKey(dir)));
+    });
+    // Pagefind must still validate the pattern if every file was excluded.
+    separate.push({glob:union(patterns),paths:files});
+  }
+  // Without explicit URLs, valid globs can match zero files. Use the service
+  // even for one input (additional: []) because the CLI exits 1 in that case.
+  if(!paths.size&&!globs.size) {
+    const [first,...additional]=separate;
+    return first?{...first,additional}:{};
+  }
+  const primary=selectFiles(output,paths,globs,tree);
+  if(!paths.size||separate.length)primary.additional=[...(primary.additional??[]),...separate];
+  return primary;
+}
+
+export function searchSelection(destination,previewSession) {
   const file=path.join(destination,'site/search-index.json');
   if(!fs.existsSync(file))return null;
-  const {base,groups,max_fragments}=JSON.parse(fs.readFileSync(file,'utf8'));
+  const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
+  // Check ownership before resolving old URLs or consuming the handoff.
+  if(manifest.previewSession!==previewSession) {
+    if(previewSession&&!manifest.previewSession)
+      console.warn('[shyc] Skipped a search manifest without a preview ID. If search is enabled, check that shyc and the Module match.');
+    return null;
+  }
+  const {base,groups,max_fragments,disabledRoots=[]}=manifest;
   const selectors=new Set(groups.map(group=>group.selector)),[root_selector]=selectors;
   if(selectors.size!==1||typeof root_selector!=='string'||!root_selector.trim())
     throw new Error('Search pages must use the same nonempty index selector across languages.');
-  const site=new URL(base),output=fs.realpathSync(destination),paths=new Set(),globs=new Set();
+  const site=new URL(base),output=fs.realpathSync(destination),paths=new Set(),byRoot=new Map();
+  const roots=new Set(disabledRoots.map(root=>languageRoot(root,site)));
   for(const group of groups) {
+    const root=languageRoot(group.root??base,site);
+    roots.add(root);
     // Hugo has resolved layout and RSS membership for this language.
     if(group.source==='rss'||Object.hasOwn(group.source??{},'layout')) {
       for(const value of group.urls)paths.add(searchPath(value,site,output));
     } else {
-      const root=new URL(group.root,site);
-      if(root.origin!==site.origin||!root.pathname.startsWith(site.pathname))throw new Error('Search root outside site.');
-      const relative=decodeURIComponent(root.pathname.slice(site.pathname.length));
-      if(relative.includes('..')||/[\\:\x00-\x1f]/.test(relative))throw new Error('Invalid search root.');
-      for(const glob of sourceGlobs(group.source,relative))globs.add(glob);
+      if(!byRoot.has(root))byRoot.set(root,new Set());
+      for(const glob of sourceGlobs(group.source,root))byRoot.get(root).add(glob);
     }
   }
-  if(!paths.size&&!globs.size)return {};
-  const selection=selectFiles(output,paths,globs);
+  const selection=scopedSelection(output,paths,byRoot,[...roots]);
+  if(!selection.glob)return {};
   return {...selection,root_selector,max_fragments};
 }

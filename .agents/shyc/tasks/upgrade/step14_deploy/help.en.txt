@@ -3,7 +3,7 @@ shyc upgrade/step14_deploy  #Ensure assets/deploy/settings.toml delivery switche
 Target state:
 - If the site has assets/deploy/policy.toml, compare it with assets/deploy/policy.toml in the target Module. Review cache, security header and prefetch rules and retain the required overrides.
 - Maintain assets/deploy/settings.toml with all required starter fields, ordered like the starter for clean comparison.
-- Review pagefind.max_fragments for the fragment file limit per language. The default 0 keeps one file per page. PAGEFIND_MAX_FRAGMENTS overrides this setting.
+- Review pagefind.max_fragments for the fragment file limit per language. The default 0 keeps one file per page. shyc accepts only PAGEFIND_MAX_FRAGMENTS as a Pagefind environment override.
 - Review sensitive switches explicitly: platform outputs (Cloudflare Pages, EdgeOne Makers), Service Worker mode and content check interval, and prefetch toggle.
 - Preserve existing site values; explain the impact of new or changed defaults and confirm with the user.
 

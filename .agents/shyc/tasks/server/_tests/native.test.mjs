@@ -8,15 +8,22 @@ import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {readHugoConfig} from '../../_shared/hugo.mjs';
 
+function searchManifest(group={source:'**/*.html'}) {
+  const groups=JSON.stringify([{root:'/',selector:'article',...group}]);
+  return '{{ $groups := transform.Unmarshal `'+groups+'` }}'+
+    '{{ $data := dict "base" "http://example.org/" "groups" $groups "previewSession" (os.Getenv "HUGO_SHYC_SEARCH_SESSION") }}'+
+    '{{ $url := (resources.FromString "site/search-index.json" (jsonify $data)).RelPermalink }}';
+}
+
 test('native dev indexes once, serves edits, skips indexing and retains output',{skip:!process.env.SHYC_TEST_DEV,timeout:90000},async()=>{
   const parent=path.join(os.tmpdir(),'swaw/shycomet/dev-tests');fs.mkdirSync(parent,{recursive:true});
   const root=fs.mkdtempSync(path.join(parent,'site-'));
   const write=(name,text)=>{const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);};
   write('hugo.toml','baseURL = "http://example.org/"\n');
-  write('layouts/home.html','<!doctype html><html lang="en"><title>Home</title><body><article>{{ range site.RegularPages }}{{ .Title }} {{ .Content }}{{ end }}</article></body></html>');
+  const home='<!doctype html><html lang="en"><title>Home</title><body><article>{{ range site.RegularPages }}{{ .Title }} {{ .Content }}{{ end }}</article></body></html>';
+  write('layouts/home.html',home+searchManifest());
   write('layouts/single.html','<!doctype html><html lang="en"><title>{{ .Title }}</title><body><article>{{ .Content }}</article></body></html>');
   write('content/draft.md','---\ntitle: Draft\ndraft: true\n---\nFirst searchable content.\n');
-  write('static/site/search-index.json',JSON.stringify({base:'http://example.org/',groups:[{source:'**/*.html',root:'/',selector:'article'}]}));
   const module=new URL('../run.mjs',import.meta.url).href;
   try {
     write('preview.toml','baseURL = "https://preview.test/docs/"\npublishDir = "preview-output"\n');
@@ -36,12 +43,19 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
       {environment:{HUGO_ENVIRONMENT:'preview',HUGO_ENV:'staging'},suffix:'/preview/'},
       {environment:{HUGO_ENVIRONMENT:'preview'},flags:['--environment','staging'],suffix:'/staging/'},
       {environment:{HUGO_ENVIRONMENT:'preview'},flags:['-e','staging'],suffix:'/staging/'},
+      {pagefind:true,suffix:'/',noSearch:'previous'},
+      {pagefind:true,suffix:'/',noSearch:'unmarked'},
     ];
-    for(const {pagefind=false,flags=[],suffix,environment={},publishDir='public',retain,restart} of scenarios) {
+    for(const {pagefind=false,flags=[],suffix,environment={},publishDir='public',retain,restart,noSearch} of scenarios) {
+      const stale=JSON.stringify({base:'http://example.org/',previewSession:noSearch==='previous'?'previous':undefined,
+        groups:[{source:'rss',selector:'article',urls:['/removed/']}]});
+      if(noSearch) {
+        write('layouts/home.html',home);
+        write('public/site/search-index.json',stale);
+        write('public/pagefind/keep.txt','site file');
+      }
       if(restart) {
-        write('static/site/search-index.json',JSON.stringify({base:'http://example.org/',groups:[
-          {source:{layout:'page-article-rss'},selector:'article',urls:['/draft/']}
-        ]}));
+        write('layouts/home.html',home+searchManifest({source:{layout:'page-article-rss'},urls:['/draft/']}));
       }
       const reservation=net.createServer();await new Promise(resolve=>reservation.listen(0,'127.0.0.1',resolve));
       const port=reservation.address().port;await new Promise(resolve=>reservation.close(resolve));
@@ -53,17 +67,25 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
       const wait=async predicate=>{for(let i=0;i<200;i++){if(await predicate())return;assert.equal(child.exitCode,null,output);await delay(100);}assert.fail(output);};
       const destination=path.join(root,publishDir);
       try {
-        await wait(()=>output.includes(pagefind?'Search index ready':'Pagefind skipped'));
         const address=`http://localhost:${port}${suffix}`;
         await wait(()=>output.includes(`[shyc] ${address}`));
-        assert.ok(output.indexOf(`[shyc] ${address}`)>output.indexOf(pagefind?'Search index ready':'Pagefind skipped'));
+        if(noSearch) {
+          assert.doesNotMatch(output,/Search index ready|Pagefind/i);
+          assert.equal(output.includes('without a preview ID'),noSearch==='unmarked');
+          assert.equal(fs.readFileSync(path.join(destination,'site/search-index.json'),'utf8'),stale);
+          assert.equal(fs.readFileSync(path.join(destination,'pagefind/keep.txt'),'utf8'),'site file');
+        }
+        else {
+          const marker=output.indexOf(pagefind?'Search index ready':'Pagefind skipped');
+          assert.ok(marker>=0&&marker<output.indexOf(`[shyc] ${address}`),output);
+        }
         if(!pagefind)assert.ok(output.includes(`Web Server is available at ${address}`),output);
         assert.ok(fs.existsSync(path.join(destination,'index.html')),output);
         const url=`http://127.0.0.1:${port}${suffix.slice(0,-1)}`;
         const response=await fetch(url+'/draft/');assert.equal(response.status,200);
         assert.match(response.headers.get('cache-control'),/no-store/);
-        const index=await fetch(url+'/pagefind/pagefind-entry.json');assert.equal(index.status,pagefind?200:404);
-        if(pagefind) {
+        const index=await fetch(url+'/pagefind/pagefind-entry.json');assert.equal(index.status,pagefind&&!noSearch?200:404);
+        if(pagefind&&!noSearch) {
           const before=await index.text();
           if(publishDir==='preview-output') {
             assert.notEqual(fs.readFileSync(path.join(destination,'pagefind/pagefind.js'),'utf8'),'interrupted');
@@ -72,7 +94,8 @@ test('native dev indexes once, serves edits, skips indexing and retains output',
           if(retain||restart) {
             const count=restart?1:2;
             assert.equal(JSON.parse(before).languages.en.page_count,count);
-            assert.equal(fs.readdirSync(path.join(destination,'pagefind/fragment')).filter(file=>file.endsWith('.pf_fragment')).length,count);
+            // Reusing the preview directory can retain fragments outside the current entry.
+            if(retain)assert.equal(fs.readdirSync(path.join(destination,'pagefind/fragment')).filter(file=>file.endsWith('.pf_fragment')).length,count);
           }
           write('content/draft.md','---\ntitle: Draft\ndraft: true\n---\nUpdated searchable content.\n');
           await wait(async()=>/Updated searchable/.test(await (await fetch(url+'/draft/')).text()));
@@ -116,8 +139,7 @@ test('development previews select the SW mode without writing site settings',{sk
   write('go.mod','module example.org/test\n\ngo 1.18\n');
   write('hugo.work','go 1.18\n\nuse .\n');
   write('hugo.toml','baseURL="http://example.org/"\n');
-  write('layouts/home.html','<html lang="en"><body><article>{{ $delivery := (resources.Get "deploy/settings.toml").Content | transform.Unmarshal (dict "format" "toml") }}{{ (partial "system-delivery/pwa/config.html" (dict "delivery" $delivery)).sw_mode }}</article></body></html>');
-  write('static/site/search-index.json',JSON.stringify({base:'http://example.org/',groups:[{source:'**/*.html',root:'/',selector:'article'}]}));
+  write('layouts/home.html','<html lang="en"><body><article>{{ $delivery := (resources.Get "deploy/settings.toml").Content | transform.Unmarshal (dict "format" "toml") }}{{ (partial "system-delivery/pwa/config.html" (dict "delivery" $delivery)).sw_mode }}</article></body></html>'+searchManifest());
   for (const [command,configured,expected] of [['dev','enable','disable'],['dev/lan','off','disable'],['dev/sw','enable','enable'],['dev/sw','off','off'],['server','enable','enable']]) {
     const settings='[sw]\nmode="'+configured+'"\ncontent_check_interval=21\n';
     write('assets/deploy/settings.toml',settings);
