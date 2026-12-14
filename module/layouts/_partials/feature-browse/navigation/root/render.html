@@ -1,4 +1,14 @@
-{{- $model := partial "./model.html" . -}}
-<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ .Site.Home.RelPermalink }}" data-default-root-href="{{ $model.default_href }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
-  {{- partial "system-ui/list/items.html" $model -}}
+{{- $ctx := . -}}
+{{- $defaultHref := "" -}}
+{{- with partial "./selected.html" . -}}{{- $defaultHref = (urls.Parse .Permalink).EscapedPath -}}{{- end -}}
+{{- $items := partialCached "./model.html" .Site.Home .Language.Lang -}}
+<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ .Site.Home.RelPermalink }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
+  {{- range $item := $items -}}
+    {{- if and (eq $ctx.Layout "page-search") (eq $item.href $ctx.RelPermalink) -}}
+      {{- partial "system-ui/list/item.html" (dict "control" "search" "title" $ctx.Title) -}}
+    {{- else -}}
+      {{- if not (reflect.IsMap $item.icon) -}}{{- $ctx.Store.SetInMap "used_icons" $item.icon true -}}{{- end -}}
+      {{- if eq $item.href $defaultHref -}}{{- $item.current -}}{{- else -}}{{- $item.link -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
 </nav>

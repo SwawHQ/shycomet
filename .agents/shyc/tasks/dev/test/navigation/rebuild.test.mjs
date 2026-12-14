@@ -22,11 +22,8 @@ try {
     const overlay = path.join(work, 'content');
     await fs.mkdir(path.join(overlay, 'd'), { recursive: true });
     const locales = [['', ''], ['.zh', '/zh'], ['.ar', '/ar']];
-    const originals = new Map();
     for (const [suffix] of locales) {
-        const source = directoryPage('Content');
-        originals.set(suffix, source);
-        await fs.writeFile(path.join(overlay, `d/_index${suffix}.md`), source.replace(/^title:.*$/m, 'title: Before rename'));
+        await fs.writeFile(path.join(overlay, `d/_index${suffix}.md`), directoryPage('Before rename', '', 'icon: appearance-light'));
         await fs.writeFile(path.join(overlay, `d/path-rebuild-probe${suffix}.md`),
             '---\ntitle: Path rebuild probe\nurl: d/shycomet-path-rebuild-probe/\ndate: 2026-01-01\n---\nSynthetic article for the ancestor title contract.\n');
     }
@@ -70,6 +67,15 @@ try {
         const link = row?.match(/<a\b[^>]*href="(?:\/zh|\/ar)?\/d\/"[^>]*>[\s\S]*?<\/a>/)?.[0] || '';
         return extractElementText(link, 'a');
     }
+    function checkRootLink(document, prefix, title, icon, current) {
+        const nav = document.match(/<nav\b[^>]*data-root-navigation[^>]*>[\s\S]*?<\/nav>/)?.[0] || '';
+        const link = [...nav.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)]
+            .find(([tag]) => extractTagAttribute(tag, 'data-root-href') === prefix + '/d/')?.[0] || '';
+        assert.equal(extractTagAttribute(link, 'aria-current'), current ? 'page' : '');
+        assert.equal(extractElementText(link, 'a'), title);
+        assert.ok(link.includes('#icon-' + icon));
+        assert.ok(document.includes('<symbol id="icon-' + icon + '"'));
+    }
     async function columnLabel(document) {
         const body=extractStartTags(document,'html')[0],navigation=JSON.parse(extractTagAttribute(body,'data-navigation'));
         return readNavigationResource(await html(navigation.resources+navigation.columns['/d/']+'.js')).label;
@@ -78,17 +84,24 @@ try {
         await until(async () => (await html('/zh/d/')).includes('Before rename'));
         for (const [, prefix] of locales) {
             const document=await html(`${prefix}/d/shycomet-path-rebuild-probe/`);
+            checkRootLink(document, prefix, 'Before rename', 'appearance-light', true);
+            checkRootLink(await html(prefix + '/search/'), prefix, 'Before rename', 'appearance-light', false);
             assert.equal(directoryLabel(document), 'Before rename');
             assert.equal(await columnLabel(document), 'Before rename');
         }
         for (const [suffix] of locales) {
-            await fs.writeFile(path.join(overlay, `d/_index${suffix}.md`), originals.get(suffix).replace(/^title:.*$/m, 'title: After rename'));
+            await fs.writeFile(path.join(overlay, `d/_index${suffix}.md`), directoryPage('After rename', '', 'icon: appearance-dark'));
         }
         for (const [, prefix] of locales) {
-            await until(async () => await columnLabel(await html(`${prefix}/d/shycomet-path-rebuild-probe/`)) === 'After rename');
-            await until(async () => directoryLabel(await html(`${prefix}/d/shycomet-path-rebuild-probe/`)) === 'After rename');
+            await until(async () => {
+                const document = await html(`${prefix}/d/shycomet-path-rebuild-probe/`);
+                checkRootLink(document, prefix, 'After rename', 'appearance-dark', true);
+                checkRootLink(await html(prefix + '/search/'), prefix, 'After rename', 'appearance-dark', false);
+                assert.equal(directoryLabel(document), 'After rename');
+                return await columnLabel(document) === 'After rename';
+            });
         }
-        console.log('PASS ancestor title changes reach document metadata during incremental rebuilds in all three languages.');
+        console.log('PASS incremental rebuilds refresh root links, icons, metadata and columns in all three languages.');
     } finally {
         if (server.exitCode === null && server.pid) {
             const exited = new Promise((resolve) => server.once('exit', resolve));

@@ -19,16 +19,6 @@
 {{- $breadcrumbPendingInline := index $inlineScripts "breadcrumb_pending" | default "" -}}
 {{- $navigationStartupInline := index $inlineScripts "navigation_startup" | default "" -}}
 {{- $navigation := partial "feature-browse/navigation/model.html" . -}}
-{{- /* Any HTML page can schedule shared publication; the fixed key runs it once. */ -}}
-{{- $deploymentData := dict
-  "routes" $delivery.routes
-  "redirects" $delivery.redirects
-  "delivery" $delivery
-  "inline_scripts" $inlineScripts
--}}
-{{- with (templates.Defer (dict "key" "shycomet.deployment" "data" $deploymentData)) -}}
-  {{- partial "system-delivery/deployment/publish.html" . -}}
-{{- end -}}
 <!DOCTYPE html>
 <html lang="{{ .Site.Language.Lang }}" dir="{{ .Site.Language.Direction | default "ltr" }}"
     data-navigation="{{ $navigation.data | jsonify }}"{{ with $navigation.page_source.logicalPath }} data-collection-path="{{ . }}"{{ end }}
@@ -138,3 +128,19 @@
 
 </html>
 {{- .Site.Store.SetInMap "shycomet.sitemap.pages" .Path . -}}
+{{- /* Each defer marker makes Hugo revisit its HTML file. Schedule only after a successful
+      page render. Clear the flag in the deferred task for the next preview rebuild. */ -}}
+{{- if not (.Site.Store.Get "shycomet.deployment.scheduled") -}}
+  {{- $deploymentData := dict
+    "store" .Site.Store
+    "routes" $delivery.routes
+    "redirects" $delivery.redirects
+    "delivery" $delivery
+    "inline_scripts" $inlineScripts
+  -}}
+  {{- with (templates.Defer (dict "key" "shycomet.deployment" "data" $deploymentData)) -}}
+    {{- .store.Delete "shycomet.deployment.scheduled" -}}
+    {{- partial "system-delivery/deployment/publish.html" . -}}
+  {{- end -}}
+  {{- .Site.Store.Set "shycomet.deployment.scheduled" true -}}
+{{- end -}}
