@@ -28,6 +28,8 @@
 {{- end -}}
 {{- /* Hugo owns name collation. Ship its rank so browser locale/ICU cannot
       reorder the same names during hydration (including mixed scripts). */ -}}
+{{- /* Name-only lists must not inherit the incoming date order for equal labels. */ -}}
+{{- if eq $config.sort_variant "name" -}}{{- $decorated = sort $decorated "key" "asc" -}}{{- end -}}
 {{- $byName := slice -}}
 {{- range $index, $row := sort $decorated "sort_name" "asc" -}}
   {{- $byName = $byName | append (merge $row (dict "sort_name" (printf "%d" (add $index 1)))) -}}

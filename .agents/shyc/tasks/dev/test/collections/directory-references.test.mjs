@@ -230,6 +230,41 @@ test('ancestor fragments change only when descendant counts or dates reorder the
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
 
+test('name-only categories keep equally named merchants in URL order when one adds a newer product',()=>{
+  const root=path.join(source,'content/catalog');
+  const category=(dir,title)=>write(path.join(root,dir,'_index.md'),
+    directoryPage(title).replace('layout: page-collection-directory','layout: page-collection-directory-name-only'));
+  const product=(shop,id,date)=>write(path.join(root,'region',shop,id+'.md'),
+    article(id,'url: p/catalog-'+id+'/\nlastmod: '+date+'\nparams:\n  offer: {amount: 15, currency: "$"}'));
+  const snapshot=step=>{
+    const directory=path.join(work,'products-'+step);
+    passed(build(source,directory));
+    const detail=id=>read('p/catalog-'+id,'index.html',directory);
+    const data=readBreadcrumbData(detail('a1'),{directory});
+    assert.equal(data.error,'');
+    for(const key of ['/catalog/','/catalog/region/'])assert.equal(data.columns[key].sortVariant,'name');
+    assert.deepEqual(data.columns['/catalog/region/'].rows.map(row=>row.href),['/catalog/region/a/','/catalog/region/b/']);
+    const shop=data.columns['/catalog/region/a/'];
+    assert.equal(shop.sortVariant,'products');
+    assert.ok(shop.rows.every(row=>row.sort_price!==undefined));
+    return {sibling:detail('b1'),items:shop.rows.map(row=>row.href)};
+  };
+  try {
+    category('','Products');
+    category('region','Region');
+    for(const shop of ['a','b'])write(path.join(root,'region',shop,'_index.md'),
+      directoryPage('Shop').replace('layout: page-collection-directory','layout: page-collection-products'));
+    product('a','a1','2026-01-01');
+    product('b','b1','2026-02-01');
+    const before=snapshot('before');
+    product('a','a2','2026-03-01');
+    const after=snapshot('after');
+    assert.deepEqual(before.items,['/p/catalog-a1/']);
+    assert.deepEqual(after.items,['/p/catalog-a2/','/p/catalog-a1/']);
+    assert.equal(after.sibling,before.sibling);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('non-sortable ancestors publish shared path rows without inline sibling lists',()=>{
   const directory=path.join(source,'content/library/plain'),destination=path.join(work,'plain-path');
   try {
