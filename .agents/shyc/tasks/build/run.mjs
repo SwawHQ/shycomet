@@ -33,6 +33,7 @@ export function buildArguments(options,cwd=process.cwd(),config={}) {
     throw usageError('Build destination must not contain site source.');
   const args=['--minify','--noBuildLock','--cleanDestinationDir','--destination',destination];
   if(options.baseURL)args.push('--baseURL',options.baseURL);
+  if(options.templateMetrics)args.push('--templateMetrics');
   return {destination,args};
 }
 export async function build(options,{render=hugo,index=execute,prepare=prepareTools,executable=toolExecutable,selection=searchSelection,configuration=readHugoConfig}={}) {

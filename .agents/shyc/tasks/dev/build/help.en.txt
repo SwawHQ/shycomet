@@ -1,4 +1,4 @@
-shyc dev/build [--destination <directory>] [--baseURL <URL>]  #Build with the local Module and index search
+shyc dev/build [--destination <directory>] [--baseURL <URL>] [--templateMetrics]  #Build with the local Module and index search
 
 The local Module uses HUGO_MODULE_WORKSPACE=hugo.work and HUGO_IGNOREVENDORPATHS=github.com/SwawHQ/shycomet/module.
 
@@ -10,3 +10,4 @@ Set pagefind.max_fragments in assets/deploy/settings.toml to limit fragment file
 
 shyc dev/build --destination ./preview         #Build into preview
 shyc dev/build --baseURL https://example.org/  #Set the site URL
+shyc dev/build --templateMetrics               #Show Hugo template timings and call counts

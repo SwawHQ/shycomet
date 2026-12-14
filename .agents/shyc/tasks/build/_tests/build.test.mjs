@@ -12,6 +12,8 @@ test('build argument errors name the invoked command, including dev/build',()=>{
     const entry=fileURLToPath(new URL('../../'+command+'/entry.mjs',import.meta.url));
     for(const [args,message] of [
       [['--typo'],'Unknown or repeated option: --typo'],
+      [['--templateMetrics','--templateMetrics'],'Unknown or repeated option: --templateMetrics'],
+      [['--templateMetrics','--destination','content'],'Build destination must not contain site source.'],
       [['--destination','content'],'Build destination must not contain site source.']
     ]) {
       const result=spawnSync(process.execPath,[entry,...args],{encoding:'utf8'});
@@ -20,6 +22,13 @@ test('build argument errors name the invoked command, including dev/build',()=>{
       assert.ok(result.stderr.includes('shyc '+command+'/help'),result.stderr);
     }
   }
+});
+
+test('template metrics are opt-in and preserve the Hugo destination and base URL',()=>{
+  const options={destination:'public',baseURL:'https://example.org/docs/'};
+  const {args}=buildArguments(options);
+  assert.ok(!args.includes('--templateMetrics'));
+  assert.deepEqual(buildArguments({...options,templateMetrics:true}).args,[...args,'--templateMetrics']);
 });
 
 test('build passes search settings through pagefind.json and stops on failure',async t=>{

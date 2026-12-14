@@ -1,4 +1,4 @@
-shyc build [--destination <directory>] [--baseURL <URL>]  #Build the site and search index
+shyc build [--destination <directory>] [--baseURL <URL>] [--templateMetrics]  #Build the site and search index
 
 hugo --minify --noBuildLock --cleanDestinationDir --destination <output directory>
 The output directory defaults to public/. Hugo uses the site base URL unless you pass --baseURL.
@@ -8,3 +8,4 @@ Set pagefind.max_fragments in assets/deploy/settings.toml to limit fragment file
 
 shyc build --destination ./preview         #Build into preview
 shyc build --baseURL https://example.org/  #Set the site URL
+shyc build --templateMetrics               #Show Hugo template timings and call counts

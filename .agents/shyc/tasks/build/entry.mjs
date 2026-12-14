@@ -1,6 +1,8 @@
 import {parseArguments} from '../_shared/arguments.mjs';
 import {build} from './run.mjs';
-const spec={command:'build',options:[{name:'destination',value:true,default:'public'},{name:'baseURL',value:true}]};
+const spec={command:'build',options:[
+  {name:'destination',value:true,default:'public'},{name:'baseURL',value:true},{name:'templateMetrics'}
+]};
 try {
   const options=parseArguments(spec,process.argv.slice(2));
   process.exitCode=await build(options);

@@ -30,6 +30,7 @@ export function serverArguments(input,{lan=false}={}) {
     }
   }
   if(!/^\d+$/.test(port)||Number(port)<1||Number(port)>65535)throw usageError('The server requires a port between 1 and 65535.');
+  // Fast Render can leave sitemap and section RSS files stale after URL or membership changes.
   return {port:Number(port),bind,args:['server','--buildDrafts','--disableFastRender','--noHTTPCache','--port','5678','--bind',lan?'::':'127.0.0.1','--renderToMemory=false','--cleanDestinationDir=false',...input]};
 }
 

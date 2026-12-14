@@ -1,4 +1,4 @@
-shyc build [--destination <目录>] [--baseURL <URL>]  #构建站点和搜索索引
+shyc build [--destination <目录>] [--baseURL <URL>] [--templateMetrics]  #构建站点和搜索索引
 
 hugo --minify --noBuildLock --cleanDestinationDir --destination <输出目录>
 输出目录默认为 public/。指定 --baseURL 时将其传给 Hugo，否则使用站点配置。
@@ -8,3 +8,4 @@ hugo --minify --noBuildLock --cleanDestinationDir --destination <输出目录>
 
 shyc build --destination ./preview         #构建到 preview
 shyc build --baseURL https://example.org/  #指定站点地址
+shyc build --templateMetrics               #显示 Hugo 模板耗时和调用次数

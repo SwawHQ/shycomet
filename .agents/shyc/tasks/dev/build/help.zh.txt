@@ -1,4 +1,4 @@
-shyc dev/build [--destination <目录>] [--baseURL <URL>]  #用本地 Module 构建站点和搜索索引
+shyc dev/build [--destination <目录>] [--baseURL <URL>] [--templateMetrics]  #用本地 Module 构建站点和搜索索引
 
 本地 Module 使用 HUGO_MODULE_WORKSPACE=hugo.work 和 HUGO_IGNOREVENDORPATHS=github.com/SwawHQ/shycomet/module。
 
@@ -10,3 +10,4 @@ hugo --minify --noBuildLock --cleanDestinationDir --destination <输出目录>
 
 shyc dev/build --destination ./preview         #构建到 preview
 shyc dev/build --baseURL https://example.org/  #指定站点地址
+shyc dev/build --templateMetrics               #显示 Hugo 模板耗时和调用次数

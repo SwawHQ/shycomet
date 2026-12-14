@@ -12,6 +12,8 @@ test('dev preserves Hugo arguments and resolves the final bind and port',()=>{
     assert.deepEqual(result.args.slice(-input.length),input);
   }
   assert.ok(!serverArguments([]).args.includes('--destination'));
+  assert.ok(serverArguments([]).args.includes('--disableFastRender'));
+  assert.equal(serverArguments(['--disableFastRender=false']).args.at(-1),'--disableFastRender=false');
   assert.equal(serverArguments([]).bind,'127.0.0.1');
   assert.equal(serverArguments([],{lan:true}).bind,'::');
   assert.equal(serverArguments(['-p8000','--port=9000']).port,9000);
