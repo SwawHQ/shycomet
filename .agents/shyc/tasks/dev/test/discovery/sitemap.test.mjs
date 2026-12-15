@@ -132,12 +132,12 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const base=`http://127.0.0.1:${port}`, target=path.join(content,'sitemap-local/index.md');
-  const preview=path.join(work,'preview');
+  const preview=path.join(work,'preview'),added=path.join(content,'sitemap-added.md');
   const server=spawn(toolExecutable('hugo'),['server',...args(preview),'--renderToMemory=false',
     '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--disableLiveReload','--disableFastRender'],
     {cwd:root,env:referenceSiteEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
   let logs='';server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});
-  async function waitFor(present,absent,language='en') {
+  async function waitFor(present,absent,language='en',title='') {
     const deadline=Date.now()+15000;let state='No response';
     while(Date.now()<deadline) {
       assert.equal(server.exitCode,null,logs);
@@ -148,6 +148,7 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
         state=JSON.stringify({present,absent,sitemap:locs});
         if(present.every(url=>locs.includes(url)) && absent.every(url=>!locs.includes(url))) {
           assertLlmsMatchesSitemap(text,pageURLs);
+          if(title)assert.ok(text.includes('['+title+'](<'), 'Missing LLMS title '+title);
           const sitemap=await fetch(base+'/'+language+'/sitemap.xml');
           assert.equal(sitemap.status,200);
           const llms=await fetch(base+'/'+(language==='en'?'':language+'/')+'llms.txt');
@@ -163,6 +164,24 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
   }
   try {
     await waitFor(['/sitemap-local/','/sitemap-never-list/'],[]);
+    const unlisted='build: {list: never}';
+    write(added,page('added',unlisted));
+    await waitFor(['/sitemap-added/'],[]);
+    write(added,page('edited',unlisted,'sitemap-added/'));
+    await waitFor(['/sitemap-added/'],[],'en','Sitemap edited');
+    write(added,page('added',unlisted+'\nparams: {robots: noindex}'));
+    await waitFor(['/sitemap-never-list/'],['/sitemap-added/']);
+    const offset=logs.length,deadline=Date.now()+15000;
+    write(added,page('added',unlisted).replace('page-article-norss','page-collection-directory'));
+    while(!/Collection page[^\r\n]*_index\.md/.test(logs.slice(offset))) {
+      assert.equal(server.exitCode,null,logs);
+      assert.ok(Date.now()<deadline,'Expected a failed preview rebuild.\n'+logs);
+      await delay(100);
+    }
+    write(added,page('added',unlisted));
+    await waitFor(['/sitemap-added/'],[],'en','Sitemap added');
+    fs.unlinkSync(added);
+    await waitFor(['/sitemap-never-list/'],['/sitemap-added/']);
     for(const fields of ['sitemap: {disable: true}','build: {render: never}','build: {render: link}','outputs: [TEXT]']) {
       write(target,page('local',fields));
       await waitFor(['/sitemap-never-list/'],['/sitemap-local/']);
@@ -189,6 +208,7 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
       const exited=new Promise(resolve=>server.once('exit',resolve));
       server.kill();await exited;
     }
+    fs.rmSync(added,{force:true});
     write(target,page('local',cases.local));
     write(path.join(content,'sitemap-local/index.zh.md'),page('local',cases.local));
   }

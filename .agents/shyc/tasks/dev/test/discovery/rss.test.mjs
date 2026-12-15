@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import {fileURLToPath} from 'node:url';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
 import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage,setSearchSource} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
@@ -100,6 +103,53 @@ test('RSS item limits apply to home, parent and nested category feeds',()=>{
     for(const route of ['index.xml','posts/index.xml','posts/nested/index.xml'])
       assert.deepEqual(urls(read(limited,prefix,route)),['https://example.test/base/'+prefix+'p/beta/']);
     assert.deepEqual(urls(read(limited,prefix,'category/index.xml')),['https://example.test/base/'+prefix+'p/alpha/']);
+  }
+});
+
+test('limited home and section feeds follow a previously excluded article across preview rebuilds',async()=>{
+  const probe=net.createServer();
+  await listenOnLoopback(probe);
+  const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const preview=path.join(work,'preview'),file=path.join(source,'content/posts/edge.md');
+  const article=(date,fields='')=>'---\ntitle: Edge\nurl: p/edge/\ndate: '+date+'\n'+fields+'\n---\nArticle.\n';
+  // Keep the most recent date in the tree unchanged. A new maximum can invalidate unrelated outputs.
+  const older=article('2026-01-15'),newer=article('2026-02-15');
+  write(file,older);
+  const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--config','hugo.toml,'+path.join(work,'limited.toml'),
+    '--destination',preview,'--renderToMemory=false','--disableLiveReload','--disableFastRender',
+    '--bind','127.0.0.1','--port',String(port),'--baseURL','http://127.0.0.1:'+port+'/base/'],
+    {cwd:source,env:fixtureEnvironment(path.join(work,'preview-tools')),windowsHide:true,stdio:['ignore','pipe','pipe']});
+  let logs='',launchError;
+  server.on('error',error=>{launchError=error;});
+  for(const stream of [server.stdout,server.stderr])stream.on('data',chunk=>{logs+=chunk;});
+  async function waitFor(name) {
+    const deadline=Date.now()+15000;let last;
+    while(Date.now()<deadline) {
+      if(launchError)throw launchError;
+      assert.equal(server.exitCode,null,logs);
+      try {
+        for(const route of ['index.xml','posts/index.xml'])
+          assert.deepEqual(urls(read(preview,'',route)).map(url=>new URL(url).pathname),['/base/p/'+name+'/'],route);
+        return;
+      }catch(error){last=error;}
+      await delay(100);
+    }
+    assert.fail('Limited RSS did not update for '+name+'.\n'+last+'\n'+logs);
+  }
+  try {
+    await waitFor('beta');
+    write(file,newer);await waitFor('edge');
+    for(const render of ['link','never']) {
+      write(file,article('2026-02-15','build: {render: '+render+'}'));await waitFor('beta');
+      write(file,newer);await waitFor('edge');
+    }
+    write(file,older);await waitFor('beta');
+  } finally {
+    if(server.pid&&server.exitCode===null) {
+      const closed=new Promise(resolve=>server.once('close',resolve));
+      server.kill();await closed;
+    }
+    fs.unlinkSync(file);
   }
 });
 
