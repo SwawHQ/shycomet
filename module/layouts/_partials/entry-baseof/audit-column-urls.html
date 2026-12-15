@@ -5,7 +5,8 @@
   {{- range .Ancestors -}}{{- $pages = $pages | append . -}}{{- end -}}
 {{- end -}}
 {{- /* baseof caches this audit by language. Per-page cache keys here can evict the audit itself. */ -}}
+{{- $verified := newScratch -}}
 {{- range $page := uniq $pages -}}
   {{- partial "feature-browse/collection/assert-url.html" $page -}}
-  {{- partial "feature-browse/navigation/assert-structure.html" $page -}}
+  {{- partial "feature-browse/navigation/assert-structure.html" (dict "page" $page "verified" $verified) -}}
 {{- end -}}
