@@ -1,19 +1,20 @@
 #!/bin/sh
 set -eu
-[ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || {
-  printf 'This test requires native macOS ARM64.\n' >&2
-  exit 1
-}
-# Exclude runner-provided Node and Homebrew tools without changing the host.
+case "${1-}:$(uname -s):$(uname -m)" in
+  linux-x64:Linux:x86_64|mac-x64:Darwin:x86_64) arch=x64 ;;
+  mac-arm64:Darwin:arm64) arch=arm64 ;;
+  *) printf 'Unexpected host for %s.\n' "${1-}" >&2; exit 1 ;;
+esac
+# Avoid runner-specific PATH additions and force portable installs even if /usr/bin has Node.
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
 skill=.agents/shyc
 [ ! -e "$skill/.tools" ] || { printf 'This test requires a fresh checkout.\n' >&2; exit 1; }
 sh shyc help/en
 [ ! -e "$skill/.tools" ]
-sh shyc base/node/ensure
+sh shyc base/node/ensure --force
 node=$skill/.tools/node/bin/node
-[ "$("$node" -p process.arch)" = arm64 ]
+[ "$("$node" -p process.arch)" = "$arch" ]
 for tool in git go hugo pagefind bun gh; do
   sh shyc "base/$tool/ensure" --force
 done
@@ -25,6 +26,7 @@ done
     assert.equal(binding.source,"managed",name);
   }
 '
+sh shyc base/hugo/check
 sh shyc base/packages/ensure
 SHYC_TEST_DEV=1 "$node" --test "$skill"/tasks/_shared/tools/_tests/linux*.test.mjs \
   "$skill"/tasks/_shared/tools/_tests/mac.test.mjs \
@@ -35,7 +37,7 @@ SHYC_TEST_DEV=1 "$node" --test "$skill"/tasks/_shared/tools/_tests/linux*.test.m
 sh shyc base/node/ensure --force
 sh shyc base/node/npm --version
 HUGO_MODULE_WORKSPACE=hugo.work sh shyc doctor
-output=${RUNNER_TEMP:?}/shycomet-macos-arm64-output
+output=${RUNNER_TEMP:?}/shycomet-$1-output
 sh shyc dev/build --destination "$output"
 sh shyc dev/build --destination "$output"
 sh shyc check/csp "$output"

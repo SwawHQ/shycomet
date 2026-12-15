@@ -783,12 +783,13 @@ test('explicit article URLs survive moves to a new root and reject conflicting U
   }
 });
 
-test('native output checks catch unlisted pages and retain Hugo alias precedence',()=>{
+test('native output checks catch unlisted pages and conflicting aliases',()=>{
   const directory=path.join(source,'content/native-url-probe'),file=path.join(directory,'index.md');
   try {
     for(const list of ['local','never']) {
       write(file,article('Native collision','url: p/item/\nlayout: page-article-norss\nbuild: {list: '+list+'}'));
       const result=build(source,path.join(work,'native-collision-'+list));
+      assert.ifError(result.error);
       assert.notEqual(result.status,0);
       assert.match(result.stdout+result.stderr,/Duplicate target paths/i);
     }
@@ -796,9 +797,18 @@ test('native output checks catch unlisted pages and retain Hugo alias precedence
       write(file,article('Unrendered URL','url: p/item/\nlayout: page-article-norss\nbuild: {list: local, render: '+render+'}'));
       passed(build(source,path.join(work,'native-unrendered-'+render)));
     }
-    write(file,article('Native alias','url: p/native-alias/\nlayout: page-article-norss\naliases: ["/p/item/"]\nbuild: {list: local}'));
+    const alias=route=>article('Native alias','url: p/native-alias/\nlayout: page-article-norss\naliases: ["'+route+'"]\nbuild: {list: local}');
+    // A page and an alias writing the same file have no reliable precedence.
+    write(file,alias('/p/item/'));
+    const collision=build(source,path.join(work,'alias-collision'));
+    assert.ifError(collision.error);assert.notEqual(collision.status,0);
+    assert.match(collision.stdout+collision.stderr,/Duplicate target paths: .*p[\\/]item[\\/]index\.html/i);
+    write(file,alias('/p/former/'));
     const destination=path.join(work,'native-alias');passed(build(source,destination));
-    assert.ok(read('p/item','index.html',destination).includes('Shared'),'The real page keeps precedence over an alias.');
+    const redirect=read('p/former','index.html',destination);
+    assert.match(redirect,/http-equiv=.?refresh/i);
+    assert.match(redirect,/url=https:\/\/example\.test\/p\/native-alias\//i);
+    assert.ok(read('p/item','index.html',destination).includes('Shared'));
     assert.doesNotMatch(read('p/item','index.html',destination),/http-equiv=.?refresh/i);
   } finally {fs.rmSync(directory,{recursive:true,force:true});}
 });

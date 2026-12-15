@@ -48,9 +48,9 @@
     },
     {
       "name": "hugo",
-      "version": "0.168.0",
-      "url": "https://github.com/gohugoio/hugo/releases/download/v0.168.0/hugo_extended_0.168.0_darwin-universal.pkg",
-      "sha256": "6e8c6a1e6db996bb9e71c8728461f372c78f12eb18135b709837227debf84940",
+      "version": "0.172.3",
+      "url": "https://github.com/gohugoio/hugo/releases/download/v0.172.3/hugo_0.172.3_darwin-universal.pkg",
+      "sha256": "c6134da911965a3c6dbddb12be0cc49c8ed778a8768744336a7d693d7d15e10b",
       "archiveRoot": "",
       "archiveFormat": "pkg",
       "executable": "hugo",
@@ -58,7 +58,7 @@
         "hugo"
       ],
       "compatibility": {
-        "exact": "0.168.0"
+        "exact": "0.172.3"
       }
     },
     {

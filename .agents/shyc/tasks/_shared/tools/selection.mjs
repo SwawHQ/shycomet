@@ -4,7 +4,7 @@ import path from 'node:path';
 import {definition, toolsRoot} from './manifest.mjs';
 import {stat, fail, installLock} from './filesystem.mjs';
 import {probe} from './process.mjs';
-import {receipt, definitionMatches} from './managed.mjs';
+import {receipt, definitionMatches, hugoVersionPattern} from './managed.mjs';
 import {install, recover, retireBackup} from './install.mjs';
 import {readBindings, resolveBinding, bindingFor, writeBindings, launcherText, launcherName} from './bindings.mjs';
 import {runtime} from './platform.mjs';
@@ -32,7 +32,7 @@ export async function inspect(name, executable, env = process.env) {
   if (name === 'go') clean.GOTOOLCHAIN = 'local';
   const result = await probe(executable, [name === 'go' || name === 'hugo' ? 'version' : '--version'], {env:clean});
   const patterns = {pagefind:/^pagefind(?:_extended)? (\d+\.\d+\.\d+)(?:\s|$)/i,bun:/^(\d+\.\d+\.\d+)$/,node:/^v(\d+\.\d+\.\d+)$/,
-    hugo:/^hugo v(\d+\.\d+\.\d+)(?:-[a-f0-9]+)?\+extended(?:\+withdeploy)?\s/,
+    hugo:hugoVersionPattern(tool.platform),
     go:/^go version go(\d+\.\d+\.\d+)\s/,git:/^git version (\d+\.\d+\.\d+)(?:\s|\.|$)/,
     gh:/^gh version (\d+\.\d+\.\d+)(?:\s|$)/};
   const version = result.ok && result.text.match(patterns[name])?.[1];

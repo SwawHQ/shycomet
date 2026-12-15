@@ -48,9 +48,9 @@
     },
     {
       "name": "hugo",
-      "version": "0.168.0",
-      "url": "https://github.com/gohugoio/hugo/releases/download/v0.168.0/hugo_extended_0.168.0_linux-amd64.tar.gz",
-      "sha256": "787f100057328824f38c6ad7c87ff10d6451ae0a7bc39cedaad0dd2bcde17e53",
+      "version": "0.172.3",
+      "url": "https://github.com/gohugoio/hugo/releases/download/v0.172.3/hugo_0.172.3_linux-amd64.tar.gz",
+      "sha256": "b05a8b1bb32e36b4e87e83b9f3ea26ccb1376c52385b9e9b919ddcf4832ad57f",
       "archiveRoot": "",
       "archiveFormat": "tar.gz",
       "executable": "hugo",
@@ -59,7 +59,7 @@
         "LICENSE"
       ],
       "compatibility": {
-        "exact": "0.168.0"
+        "exact": "0.172.3"
       }
     },
     {

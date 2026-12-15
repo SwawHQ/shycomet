@@ -31,12 +31,19 @@ export function receipt(root, tool, {allowDamaged = false} = {}) {
     return record;
   } catch { return null; }
 }
+const goTarget = platform => platform.replace('windows-', 'windows/').replace('mac-', 'darwin/').replace('linux-', 'linux/').replace(/x64$/, 'amd64');
+
+export function hugoVersionPattern(platform) {
+  return new RegExp(`^hugo v(\\d+\\.\\d+\\.\\d+)(?:-[a-f0-9]+)?(?:\\+withdeploy)? ${goTarget(platform)}(?:\\s|$)`);
+}
+
 export async function versionMatches(root, tool) {
   const version = tool.version.replaceAll('.', '\\.');
-  const system = tool.platform.replace('windows-', 'windows/').replace('mac-', 'darwin/').replace('linux-', 'linux/').replace(/x64$/, 'amd64');
-  const patterns = {pagefind:`^pagefind(?:_extended)? ${version}(?:\\s|$)`,bun:`^${version}$`, node:`^v${version}$`, hugo:`^hugo v${version}(?:-[a-f0-9]+)?\\+extended(?:\\+withdeploy)? ${system}(?:\\s|$)`, go:`^go version go${version} ${system}$`, git:`^git version ${(tool.reportedVersion || tool.version).replaceAll('.', '\\.')}$`, gh:`^gh version ${version}(?:\\s|$)`};
+  const system = goTarget(tool.platform);
+  const patterns = {pagefind:`^pagefind(?:_extended)? ${version}(?:\\s|$)`,bun:`^${version}$`, node:`^v${version}$`, go:`^go version go${version} ${system}$`, git:`^git version ${(tool.reportedVersion || tool.version).replaceAll('.', '\\.')}$`, gh:`^gh version ${version}(?:\\s|$)`};
   const env = tool.name === 'go' ? {...process.env, GOROOT:root, GOTOOLCHAIN:'local'} : process.env;
   const result = await probe(path.join(root, tool.executable), [tool.name === 'go' || tool.name === 'hugo' ? 'version' : '--version'], {env});
+  if (tool.name === 'hugo') return result.ok && result.text.match(hugoVersionPattern(tool.platform))?.[1] === tool.version;
   return result.ok && new RegExp(patterns[tool.name]).test(result.text);
 }
 export async function definitionMatches(root, tool, record) {

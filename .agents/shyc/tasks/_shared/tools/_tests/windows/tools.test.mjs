@@ -108,12 +108,23 @@ test('Go keeps the complete nested SDK, including Unicode and escaped module nam
   expect(receipt(root,go.tool)).toBeNull();
   await ensure(sdk,go.tool,{force:true,receive:go.receive});
 });
-test('Hugo flat archives work and ordinary Hugo cannot satisfy Extended', async () => {
+test('Hugo accepts unified archives and checks the version and target platform', async () => {
   await ensure(sdk,hugo.tool,{receive:hugo.receive});
   const root = path.join(sdk,'hugo');
   expect(await definitionMatches(root,hugo.tool,receipt(root,hugo.tool))).toBe(true);
-  fs.writeFileSync(path.join(root,'plain-version'),'');
-  expect(await versionMatches(root,hugo.tool)).toBe(false); fs.unlinkSync(path.join(root,'plain-version'));
+  const versionFile=path.join(root,'version-output');
+  const executable=path.join(root,hugo.tool.executable);
+  for(const suffix of ['', '-d01456ef', '+withdeploy', '-d01456ef+withdeploy']){
+    fs.writeFileSync(versionFile,`hugo v${hugo.tool.version}${suffix} windows/amd64 BuildDate=unknown`);
+    expect(await versionMatches(root,hugo.tool)).toBe(true);
+    expect(await inspect('hugo',executable)).toMatchObject({version:hugo.tool.version});
+  }
+  for(const text of ['v0.172.2 windows/amd64', 'v0.172.3 linux/amd64', 'v0.172.3+invalid windows/amd64']){
+    fs.writeFileSync(versionFile,'hugo '+text);
+    expect(await versionMatches(root,hugo.tool)).toBe(false);
+    expect(await inspect('hugo',executable)).toBeNull();
+  }
+  fs.unlinkSync(versionFile);
 });
 
 test('GitHub CLI keeps its bin directory and license; wrong versions and damaged files fail', async () => {
@@ -299,10 +310,10 @@ test('a system Node initializes for native execution without installing other to
   for (const name of ['git','go','hugo','gh']) expect(readBindings(path.join(skill,'.tools')).tools[name]).toBeUndefined();
   expect(stat(path.join(skill,'.tools/bun'))).toBeNull();
 });
-test('qualification rejects old versions, plain Hugo and incomplete SDK; bare Node remains a CLI engine', async () => {
+test('qualification rejects old versions and incomplete SDKs; bare Node remains a CLI engine', async () => {
   expect(compatible('24.19.0',definition('node').compatibility)).toBe(true);
   expect(compatible('24.18.0',definition('node').compatibility)).toBe(false);
-  for (const [name,version] of [['bun','1.3.9'],['node','v22.0.0'],['git','git version 2.30.0'],['gh','gh version 2.97.0 (2026-08-01)'],['hugo','hugo v0.168.0 windows/amd64'],['go','go version go1.20.0 windows/amd64']]) {
+  for (const [name,version] of [['bun','1.3.9'],['node','v22.0.0'],['git','git version 2.30.0'],['gh','gh version 2.97.0 (2026-08-01)'],['hugo','hugo v0.168.0+extended windows/amd64'],['go','go version go1.20.0 windows/amd64']]) {
     const dir = mkdir('old-' + name), exe = path.join(dir,name + '.exe');
     fs.writeFileSync(exe,binary);fs.writeFileSync(path.join(dir,'version-output'),version);
     expect(await inspect(name,exe)).toBeNull();

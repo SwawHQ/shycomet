@@ -49,9 +49,9 @@
     },
     {
       "name": "hugo",
-      "version": "0.168.0",
-      "url": "https://github.com/gohugoio/hugo/releases/download/v0.168.0/hugo_extended_0.168.0_windows-amd64.zip",
-      "sha256": "c4a2e38043b3273ae5eb16c81159cffc346d2ddf3de7819c99826d26775d7da0",
+      "version": "0.172.3",
+      "url": "https://github.com/gohugoio/hugo/releases/download/v0.172.3/hugo_0.172.3_windows-amd64.zip",
+      "sha256": "93acad50b61426b30fbf09c39033a17f263696076d5c3103ab573473dd123b20",
       "archiveRoot": "",
       "requiredFiles": [
         "hugo.exe",
@@ -61,7 +61,7 @@
       "archiveFormat": "zip",
       "executable": "hugo.exe",
       "compatibility": {
-        "exact": "0.168.0"
+        "exact": "0.172.3"
       }
     },
     {

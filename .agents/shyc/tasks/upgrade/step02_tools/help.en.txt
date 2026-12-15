@@ -5,6 +5,7 @@ Use --baseline <dir> with a clean copy of the old official source to identify lo
 
 Target state:
 - Sync the shipped shyc, shyc.cmd, .agents/shyc/ and .agents/skills/shycomet-helper/ files from the original starter ZIP. Exclude .agents/shyc/.tools/ and all node_modules/ directories under .agents/shyc/ to preserve the site’s tool bindings and installed dependencies.
+- After syncing, run shyc base/hugo/check in the existing site. For a version mismatch, run shyc base/hugo/ensure --force to install the pinned version.
 - If these managed paths already exist with local edits, review them via Git history or shyc upgrade/version/diff before overwriting.
 - Preserve agents.customTasks. Review agents.unverifiedTasks against the old official source before syncing.
 - Resolve file and directory conflicts in agents.conflictingTasks before syncing. Preserve local changes first.
