@@ -1,0 +1,3 @@
+shyc check/content/structure [site] [--buildDrafts]  #Check sections, URLs, references and icons
+
+Checks the current site by default. Use --buildDrafts to include drafts.

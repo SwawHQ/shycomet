@@ -1,0 +1,3 @@
+shyc check/content/structure [site] [--buildDrafts]  #检查栏目、网址、引用和图标
+
+默认检查当前站点。加 --buildDrafts 可包含草稿。
