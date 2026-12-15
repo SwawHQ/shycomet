@@ -268,6 +268,34 @@ test('navigation fragments reject malformed roots, active markup and unsafe link
   assert.throws(()=>readNavigationFragment(valid.replace('</div>','')),/Unclosed|Unexpected/);
 });
 
+test('home wall source stays distinct from a missing source on translated pages',()=>{
+  const directory=fixture(),home='/base/zh/',article=home+'article/';
+  write(directory,'index.html','<html><head><link rel=canonical href="https://example.test/base/"></head></html>');
+  const navigation={home,resources:'/base/site/navigation/',columns:{'/':columnHash},default:''};
+  const content=fragment({logicalPath:'/',href:home,sortVariant:'all',rows:[{href:article+'#from=/',text:'一'}]});
+  write(directory,'site/navigation/'+columnHash+'.js',content);
+  const page=()=>navigationHtml(navigation).replace('lang=en','lang=zh').replace('https://example.test/article/','https://example.test'+article);
+  const data=readBreadcrumbData(page(),{directory});
+  assert.equal(data.error,'');
+  assert.deepEqual(data.defaultColumns,[]);
+  assert.deepEqual(data.sources.map(s=>s.logicalPath),['/']);
+  assert.equal(data.routes[0].root,home);
+  assert.equal(data.routes[0].columns[0].source.logicalPath,'/');
+  assert.equal(data.routes[0].columns[0].selected.href,article+'#from=/');
+  assert.equal(data.routes[0].columns[0].selected.current,true);
+  const self=readBreadcrumbData(page().replace('lang=zh','lang=zh data-collection-path="/"'),{directory});
+  assert.equal(self.error,'');
+  assert.deepEqual(self.sources,[]);
+  navigation.default='/shared/';
+  navigation.columns['/shared/']='b'.repeat(64);
+  write(directory,'site/navigation/'+navigation.columns['/shared/']+'.js',fragment({href:home+'shared/',rows:[{href:article,text:'一'}]}));
+  const both=readBreadcrumbData(page(),{directory});
+  assert.equal(both.error,'');
+  assert.deepEqual(both.defaultColumns.map(c=>c.source.logicalPath),['/shared/']);
+  assert.deepEqual(both.routes.map(r=>r.root),[home,home+'shared/']);
+  for(const logicalPath of ['','//','//outside/'])assert.throws(()=>readNavigationFragment(fragment({logicalPath})),/Invalid navigation fragment metadata/);
+});
+
 test('breadcrumb readers resolve the published root behind Hugo language redirects',async()=>{
   const directory=fixture();
   write(directory,'index.html','<!DOCTYPE html>\n<html lang="en">\n<head>\n'+

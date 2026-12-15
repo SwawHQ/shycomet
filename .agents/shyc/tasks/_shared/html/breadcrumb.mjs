@@ -26,7 +26,7 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
   const root=roots[0],logicalPath=extractTagAttribute(root.open,'data-breadcrumb-column-path');
   const sortVariant=extractTagAttribute(root.open,'data-sort-variant'),defaultSort=extractTagAttribute(root.open,'data-default-sort');
   const sortFields={name:['name'],section:['name','date','count'],all:['name','date','size'],products:['name','date','price']};
-  if(!/^\/(?!\/).+\/$/.test(logicalPath)
+  if((logicalPath!=='/'&&!/^\/(?!\/).+\/$/.test(logicalPath))
     ||(sortVariant?(!sortFields[sortVariant]?.includes(defaultSort.split('-')[0])
       ||!/^[a-z]+-(?:asc|desc)$/.test(defaultSort)):defaultSort!==''))
     throw new Error('Invalid navigation fragment metadata');
@@ -126,6 +126,7 @@ function readColumn(href,logicalPath,{directory,pagePath,cache}) {
 
 export function normalizeLogicalPath(value) {
   try {value=decodeURIComponent(value);} catch {}
+  if(value==='/')return '/';
   const parts=value.split('/').filter(Boolean);return parts.length?'/'+parts.join('/')+'/':'';
 }
 
@@ -167,6 +168,7 @@ export function readBreadcrumbData(text,{directory,pagePath,cache=new Map()}={})
     };
     const hrefFor=key=>navigation.home+key.replace(/^\/+/,''),routeFor=logicalPath=>{
       const raw=keys.get(normalizeLogicalPath(logicalPath)),parts=normalizeLogicalPath(raw||'').split('/').filter(Boolean);
+      if(raw==='/')return {root:navigation.home,columns:[hydrate({column:raw})]};
       const path=parts.map((_,index)=>keys.get('/'+parts.slice(0,index+1).join('/')+'/')).filter(Boolean);
       return {root:raw?navigation.home+raw.replace(/^\/+/, '').split('/')[0]+'/':'',columns:path.map((column,index)=>
         hydrate({column,...(index+1<path.length?{selected:hrefFor(path[index+1])}:{})}))};
