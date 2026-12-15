@@ -4,12 +4,16 @@
     {{- $collection := partial "feature-browse/collection/config.html" (dict "page" $page) -}}
     {{- $isList := or (ne $page.Kind "page") (ne $collection.view "") -}}
     {{- range $field := slice "icon" "list_icon_folder" "list_icon_file" -}}
-      {{- if and (ne $field "icon") (isset $page.Params $field) (not $isList) -}}
-        {{- errorf "Build failed: %s declares %s, which is only supported on list pages; articles may declare icon." $page.RelPermalink $field -}}
+      {{- if not (isset $page.Params $field) -}}{{- continue -}}{{- end -}}
+      {{- $name := $page.RelPermalink -}}
+      {{- if not $name -}}
+        {{- $name = $page.Path -}}
+        {{- with $page.File -}}{{- $name = .Path -}}{{- end -}}
       {{- end -}}
-      {{- if isset $page.Params $field -}}
-        {{- $validated := partial "system-ui/icon/page-value.html" (dict "value" (index $page.Params $field) "page" $page "context" (printf "%s %s" $page.RelPermalink $field)) -}}
+      {{- if and (ne $field "icon") (not $isList) -}}
+        {{- errorf "Build failed: %s declares %s, which is only supported on list pages; articles may declare icon." $name $field -}}
       {{- end -}}
+      {{- $validated := partial "system-ui/icon/page-value.html" (dict "value" (index $page.Params $field) "page" $page "context" (printf "%s %s" $name $field)) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

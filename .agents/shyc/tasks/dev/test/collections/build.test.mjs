@@ -630,7 +630,7 @@ try {
         {cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',windowsHide:true});
     assert.ifError(auditResult.error);
     assert.notEqual(auditResult.status,0,'A non-default language must still validate unrendered page icons.');
-    assert.match(auditResult.stdout+auditResult.stderr,/undefined icon "audit-ar-missing"/);
+    assert.match(auditResult.stdout+auditResult.stderr,/contract-icon-audit[\\/]index\.ar\.md icon declares undefined icon "audit-ar-missing"/);
     fs.rmSync(auditFile);
     console.log('PASS per-language icon audit includes unrendered translated pages');
 
