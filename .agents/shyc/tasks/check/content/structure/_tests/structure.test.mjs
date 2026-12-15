@@ -57,6 +57,7 @@ function fixture(t) {
       assert.ok(result.status>0,log);
       assert.match(result.stderr,pattern,log);
       assert.doesNotMatch(result.stdout,/0 issues/);
+      return result.stderr;
     } else {
       assert.equal(result.status,0,log);
       assert.equal(result.stdout.trim(),'check/content/structure: 0 issues',log);
@@ -92,6 +93,18 @@ test('structure checks hidden and RSS-only pages and respects draft selection',t
   check(/Column URL: .*_index\.zh\.md must not set url/);
 });
 
+test('the site audit reports each article under a hidden ancestor',t=>{
+  const {write,check}=fixture(t);
+  write('content/archive/_index.md',section+hidden+'---\n');
+  for(const name of ['first','second'])
+    write('content/archive/'+name+'.md',article.replace('p/article/','p/'+name+'/')+'params: {slots: [breadcrumb]}\n---\n');
+  const errors=check(/requires an HTML page/);
+  assert.match(errors,/first\.md requires an HTML page/);
+  assert.match(errors,/second\.md requires an HTML page/);
+  write('content/archive/_index.md',section+'---\n');
+  check();
+});
+
 test('structure still inspects rendered pages absent from the site listing',t=>{
   const {write,check}=fixture(t);
   write('content/private.md',article.replace('url: p/article/\n','')+unlisted+'---\n');
@@ -121,6 +134,65 @@ test('structure checks URLs independently of the selected page template',t=>{
   check(/custom\.md.*requires a non-empty url/);
   write('content/custom.md','---\ntitle: Missing layout\n---\n');
   check(/custom\.md.*requires a non-empty url/);
+});
+
+test('structure checks unlisted articles independently of the page layout',t=>{
+  const {write,check}=fixture(t);
+  write('layouts/custom.html','{{ errorf "Unexpected custom page render" }}');
+  for(const layout of ['custom','missing']) {
+    const page='---\ntitle: Custom\nlayout: '+layout+'\n'+unlisted;
+    write('content/custom.md',page+'---\n');
+    check(/custom\.md.*requires a non-empty url/);
+    write('content/custom.md',page+'url: p/custom/\n---\n');
+    check();
+  }
+});
+
+test('structure checks locally listed articles in a mounted section layout',t=>{
+  const {write,check}=fixture(t);
+  write('views/custom.html','{{ errorf "Unexpected mounted page render" }}');
+  write('config/_default/module.toml','[[mounts]]\nsource="content"\ntarget="content"\n'+
+    '[[mounts]]\nsource="views"\ntarget="layouts/news"\n[[mounts]]\nsource="layouts"\ntarget="layouts"\n');
+  write('content/news/_index.md',section+'---\n');
+  write('content/news/custom.md','---\ntitle: Custom\nlayout: custom\nbuild: {list: local}\n---\n');
+  check(/custom\.md.*requires a non-empty url/);
+});
+
+test('structure retains site partials, shortcodes and their mount filters',t=>{
+  const {write,check}=fixture(t);
+  write('config/_default/module.toml','[[mounts]]\nsource="content"\ntarget="content"\n'+
+    '[[mounts]]\nsource="views"\ntarget="layouts"\nfiles=["! _partials/unused.html","**"]\n');
+  write('views/_shortcodes/probe.html','{{ errorf "Unexpected body render" }}');
+  write('views/_partials/unused.html','{{ brokenUnselectedTemplate }}');
+  write('views/_partials/entry-baseof/audit-column-urls.html','{{ errorf "Selected site partial" }}');
+  write('views/news/custom.html','{{ errorf "Unexpected standalone render" }}');
+  write('content/news/_index.md',section+'---\n');
+  write('content/news/private.md',article.replace('page-article-norss','custom').replace('p/article/','p/private/')+unlisted+'---\n');
+  check(/Selected site partial/);
+  write('views/_partials/entry-baseof/audit-column-urls.html','{{ return true }}');
+  check();
+});
+
+test('structure checks unlisted sections with a standalone layout',t=>{
+  const {write,check}=fixture(t);
+  write('layouts/archive.html','{{ errorf "Unexpected custom section render" }}');
+  write('content/standalone/_index.md','---\ntitle: Archive\nlayout: archive\n'+unlisted+'slug: invalid\n---\n');
+  check(/Column URL: .*must not set slug/);
+});
+
+test('layout folders with square brackets are literal paths',t=>{
+  const {write,check}=fixture(t);
+  write('layouts/archive[1]/custom.html','{{ errorf "Unexpected standalone render" }}');
+  write('content/archive[1]/_index.md',section+'---\n');
+  write('content/archive[1]/custom.md','---\ntitle: Custom\nlayout: custom\n'+unlisted+'---\n');
+  check(/custom\.md.*requires a non-empty url/);
+});
+test('unlisted pages using standalone templates from an imported module still require a URL',t=>{
+  const {site,write,check}=fixture(t);
+  if(!fs.existsSync(path.join(site,'module/go.mod')))return t.skip('Requires the local Module');
+  write('module/layouts/thirdparty.html','{{ errorf "Unexpected imported layout render" }}');
+  write('content/other.md','---\ntitle: other\nlayout: thirdparty\n'+unlisted+'---\n');
+  check(/other\.md.*requires a non-empty url/);
 });
 
 test('structure preserves Hugo output path diagnostics for overlapping HTML pages',t=>{

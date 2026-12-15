@@ -51,7 +51,7 @@ export function moduleFromGraph(graph,modulePath) {
   return distinct[0] ?? null;
 }
 
-function mountComponents(output) {
+export function mountComponents(output) {
   // Hugo prints one indented JSON object per component, without an outer array.
   return JSON.parse('['+output.trim().replace(/^}\s*(?=\{)/gm,'},\n')+']');
 }

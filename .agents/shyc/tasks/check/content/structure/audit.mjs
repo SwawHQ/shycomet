@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Custom layouts can bypass baseof. Check listed pages through the site,
-// and keep the same checks on the unlisted HTML path below.
+// Listed pages and unlisted HTML pages share the same URL and aggregate checks.
 const checkReferences=`
 {{- if and .IsPage (eq (trim (printf "%v" (.Params.url | default "")) " \\r\\n\\t") "") -}}
   {{- errorf "Build failed: page %q (title: %q) requires a non-empty url field." .File.Path .Title -}}
@@ -30,8 +29,8 @@ export const siteChecks=marker=>`
   ${marker}
 {{- end -}}`;
 
-// Pages omitted from .Pages still run baseof. Leave one byte in each HTML
-// output so Hugo can detect two pages publishing to the same path.
+// Check pages omitted from .Pages through the temporary HTML layouts. Leave
+// one byte per output so Hugo can detect duplicate target paths.
 export const pageChecks=`
 {{- if in (slice "local" "never") (index (.Params.build | default dict) "list") -}}
   ${checkReferences}
