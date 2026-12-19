@@ -1,7 +1,7 @@
 import { normalizeFromPath } from './navigation-state.js';
 import { readNavigation, readActiveNavigationRoute } from './navigation-source.js';
 import { SORT_VARIANTS } from './sort-policy.js';
-import { breadcrumbRequests, requestBreadcrumbText } from './breadcrumb-request.js';
+import { breadcrumbRequests, breadcrumbResource, requestBreadcrumbText } from './breadcrumb-request.js';
 
 const loadedColumns = new Map();
 const loadingColumns = new Map();
@@ -73,10 +73,7 @@ function readColumnFragment(text, logicalPath) {
 
 export function readBreadcrumbColumn(logicalPath) {
     const key = normalizeFromPath(logicalPath);
-    const navigation = readNavigation();
-    const hash = navigation?.columns[key]?.hash;
-    const url = typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)
-        ? `${navigation.resources}${hash}.js` : '';
+    const url = breadcrumbResource(readNavigation(), key);
     const cached = loadedColumns.get(url);
     const payload = cached?.logicalPath === key ? cached : null;
     return { key, url, payload };

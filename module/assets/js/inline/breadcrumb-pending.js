@@ -1,4 +1,4 @@
-import { requestBreadcrumbText } from '../browse/breadcrumb-request.js';
+import { breadcrumbResource, requestBreadcrumbText } from '../browse/breadcrumb-request.js';
 import { readNavigation, readActiveNavigationRoute } from '../browse/navigation-source.js';
 
 if (document.documentElement.dataset.hasBreadcrumbColumns === 'true') {
@@ -10,8 +10,8 @@ if (document.documentElement.dataset.hasBreadcrumbColumns === 'true') {
     for (const { column } of readActiveNavigationRoute().columns) {
         try {
             // Keep the result, including a failure, for the controller to consume once.
-            const hash = navigation.columns[column].hash;
-            requestBreadcrumbText(new URL(`${navigation.resources}${hash}.js`, window.location.href), true).catch(() => {});
+            const resource = breadcrumbResource(navigation, column);
+            if (resource) requestBreadcrumbText(new URL(resource, window.location.href), true).catch(() => {});
         } catch (_) { }
     }
 }

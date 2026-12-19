@@ -1,3 +1,10 @@
+// Both entry points must resolve a column to the same request and cache key.
+export function breadcrumbResource(navigation, key) {
+    const hash = navigation?.columns[key]?.hash;
+    return typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)
+        ? `${navigation.resources}${hash}.js` : '';
+}
+
 export function breadcrumbRequests() {
     // The inline startup and deferred controller must share the same text promises.
     return document.shycometBreadcrumbRequests ||= new Map();
