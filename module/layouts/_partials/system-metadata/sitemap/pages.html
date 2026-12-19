@@ -2,12 +2,12 @@
 {{- $pages := slice -}}
 {{- /* Track the newest included entry while filtering, including on date rollback. */ -}}
 {{- $latest := time.AsTime "0001-01-01T00:00:00Z" -}}
-{{- range ($site.Store.Get "shycomet.sitemap.pages") -}}
-  {{- with $site.GetPage .Path -}}
-    {{- if partial "./eligible.html" . -}}
-      {{- $pages = $pages | append . -}}
-      {{- if .Lastmod.After $latest -}}{{- $latest = .Lastmod -}}{{- end -}}
-    {{- end -}}
+{{- range $path, $page := $site.Store.Get "shycomet.sitemap.pages" -}}
+  {{- /* Only a running server can retain registrations from an earlier render. */ -}}
+  {{- if hugo.IsServer -}}{{- $page = $site.GetPage $path -}}{{- end -}}
+  {{- if and $page (partial "./eligible.html" $page) -}}
+    {{- $pages = $pages | append $page -}}
+    {{- if $page.Lastmod.After $latest -}}{{- $latest = $page.Lastmod -}}{{- end -}}
   {{- end -}}
 {{- end -}}
 {{- return (dict "pages" (sort $pages "Permalink") "lastmod" $latest) -}}

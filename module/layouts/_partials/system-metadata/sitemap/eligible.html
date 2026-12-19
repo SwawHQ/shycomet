@@ -1,5 +1,5 @@
 {{- $registered := index (.Site.Store.Get "shycomet.sitemap.pages" | default dict) .Path -}}
-{{- $robots := findRE `[^\s,]+` (lower (.Params.robots | default "")) -}}
+{{- $robots := and .Params.robots (findRE `[^\s,]+` (lower .Params.robots)) -}}
 {{- $render := index (.Params.build | default dict) "render" | default "always" -}}
 {{- /* Site.Store survives preview rebuilds; accept only the current rendered page. */ -}}
 {{- return (and
@@ -9,6 +9,5 @@
   .Permalink
   (not (in (slice "never" "link") $render))
   (not .Sitemap.Disable)
-  (not (in $robots "noindex"))
-  (not (in $robots "none"))
+  (not (and $robots (or (in $robots "noindex") (in $robots "none"))))
 ) -}}
