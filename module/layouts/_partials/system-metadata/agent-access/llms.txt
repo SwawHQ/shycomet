@@ -19,28 +19,33 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{ end -}}
 {{- $groups := newScratch -}}
+{{- $sections := newScratch -}}
 {{- $directory := partialCached "feature-browse/directory/index.html" $site $site.Language.Lang -}}
 {{- $sitemap := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
 {{- range $sitemap.pages -}}
   {{- $page := . -}}
-  {{- $roots := slice (.CurrentSection | default $site.Home) -}}
+  {{- /* Physical sections label their children even if excluded themselves.
+         A mapped section must also be included in this language's sitemap. */ -}}
+  {{- $root := .CurrentSection | default $site.Home -}}
+  {{- $sections.Set $root.Path $root -}}
+  {{- $groups.Add $root.Path (slice $page) -}}
   {{- range index $directory.incoming .Path | default slice -}}
-    {{- if partial "system-metadata/sitemap/eligible.html" . -}}{{- $roots = $roots | append . -}}{{- end -}}
-  {{- end -}}
-  {{- range $root := $roots -}}
-    {{- $group := $groups.Get $root.Path | default (dict "root" $root "pages" slice) -}}
-    {{- $groups.Set $root.Path (dict "root" $root "pages" ($group.pages | append $page)) -}}
+    {{- with index $sitemap.byPath .Path -}}
+      {{- $sections.Set .Path . -}}
+      {{- $groups.Add .Path (slice $page) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- range $groups.Values }}
+{{- range $path, $pages := $groups.Values }}
+{{- $section := $sections.Get $path -}}
 
 {{- $labels := slice -}}
-{{- range .root.Ancestors.Reverse -}}
+{{- range $section.Ancestors.Reverse -}}
   {{- if not .IsHome -}}{{- $labels = $labels | append .Title -}}{{- end -}}
 {{- end -}}
-{{- $labels = $labels | append .root.Title -}}
+{{- $labels = $labels | append $section.Title -}}
 {{ printf "\n\n" }}## {{ partial "./text.txt" (delimit $labels " / ") }}
-{{ range uniq .pages -}}
+{{ range uniq $pages -}}
 {{ $entryDescription := partial "./text.txt" .Description -}}
 - [{{ partial "./text.txt" .Title }}](<{{ .Permalink }}>){{ with $entryDescription }}: {{ . }}{{ end }}
 {{ end -}}
