@@ -20,3 +20,4 @@
 12. 验收修订时，检查 pack.toml 和 .agents\shyc\tasks\deploy\release 对应逻辑以及 .agents\shyc\tasks\upgrade 中对应步骤是否需要调整
 13. 维护 content/articles/docs-** 文档，注意符合现有的排序和序号
 14. 遍历全站或整个栏目时，检查调用链中的 `partialCached`，避免按页面路径或网址逐项写入共享缓存，挤出全站检查和导航模型。
+15. 生产发布或预览，删除页面或设置 render: never 后，应该明白原构建目录的资产不会自动清理（需要新做全量渲染）

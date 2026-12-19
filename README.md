@@ -1,4 +1,4 @@
-# ShyComet
+# ShyComet <img src="./assets/site/favicon.link.svg" alt="" width="36">
 
 English · [简体中文](README.zh-CN.md)
 
