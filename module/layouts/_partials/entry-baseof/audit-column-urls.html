@@ -1,8 +1,13 @@
 {{- $site := . -}}
 {{- $pages := slice -}}
+{{- $seenAncestors := newScratch -}}
 {{- range $site.Pages -}}
   {{- $pages = $pages | append . -}}
-  {{- range .Ancestors -}}{{- $pages = $pages | append . -}}{{- end -}}
+  {{- range .Ancestors -}}
+    {{- if eq ($seenAncestors.Get .Path) . -}}{{- continue -}}{{- end -}}
+    {{- $seenAncestors.Set .Path . -}}
+    {{- $pages = $pages | append . -}}
+  {{- end -}}
 {{- end -}}
 {{- /* baseof caches this audit by language. Per-page cache keys here can evict the audit itself. */ -}}
 {{- $verified := newScratch -}}

@@ -72,7 +72,7 @@
     {{- range $child := $page.Sections -}}
       {{- if not (partial "feature-browse/is-rendered-html.html" $child) -}}{{- continue -}}{{- end -}}
       {{- $members := partialCached "./members.html" $child $child.Language.Lang $child.Path -}}
-      {{- range $members.recursive -}}{{- $recursive = $recursive | append . -}}{{- end -}}
+      {{- $recursive = $recursive | append $members.recursive -}}
     {{- end -}}
     {{- $result = merge $result (dict "recursive" (uniq $recursive)) -}}
   {{- end -}}
