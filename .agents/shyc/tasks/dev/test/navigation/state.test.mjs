@@ -707,6 +707,8 @@ try {
                 fragments.windows.replace('/zh/p/contract-beta/', 'javascript:void(0)'),
                 fragments.windows.replace('/zh/p/contract-beta/', 'https://outside.test/article/'),
                 fragments.windows.replace('/zh/discover/windows/', 'https://outside.test/column/'),
+                fragments.windows.replace('/zh/discover/windows/', '/discover/windows/'),
+                fragments.windows.replace('/zh/discover/windows/', '/zh/notes/'),
                 fragments.windows.replace('<use href="#icon-file">', '<use href="https://outside.test/icon.svg#file">'),
                 fragments.windows.replace('<span class="icon icon--text" aria-hidden="true">β</span>',
                     '<img src="https://outside.test/icon.png" alt="">'),

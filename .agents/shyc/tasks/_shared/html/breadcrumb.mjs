@@ -90,7 +90,7 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
   return {provider:'collection',logicalPath,href,label,sortVariant,defaultSort,rows};
 }
 
-function readColumn(href,logicalPath,{directory,pagePath,cache}) {
+function readColumn(href,logicalPath,expectedHref,{directory,pagePath,cache}) {
   const root=path.resolve(directory),siteKey='site:'+root;
   if(!cache.has(siteKey)) {
     const home=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -120,7 +120,8 @@ function readColumn(href,logicalPath,{directory,pagePath,cache}) {
     }
   }
   const payload=cache.get(file);
-  if(payload.logicalPath!==logicalPath)throw new Error('Invalid breadcrumb column fragment for '+logicalPath+': '+href);
+  if(payload.logicalPath!==logicalPath||new URL(payload.href,base).href!==new URL(expectedHref,base).href)
+    throw new Error('Invalid breadcrumb column fragment for '+logicalPath+': '+href);
   return payload;
 }
 
@@ -145,11 +146,11 @@ export function readBreadcrumbData(text,{directory,pagePath,cache=new Map()}={})
       &&(navigation.resources!==''||Object.keys(navigation.columns).length>0)))
       throw new Error('Navigation resources directory is missing');
     if(typeof navigation.default!=='string')throw new Error('Navigation default is not a column path');
-    const keys=new Map();
+    const keys=new Map(),hrefFor=key=>navigation.home+key.replace(/^\/+/,'');
     for(const [logicalPath,hash] of Object.entries(navigation.columns)) {
       if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw new Error('Invalid breadcrumb column hash for '+logicalPath);
       const href=navigation.resources+hash+'.js';columnURLs[logicalPath]=href;
-      if(directory)columns[logicalPath]=readColumn(href,logicalPath,{directory,pagePath,cache});
+      if(directory)columns[logicalPath]=readColumn(href,logicalPath,hrefFor(logicalPath),{directory,pagePath,cache});
       keys.set(normalizeLogicalPath(logicalPath),logicalPath);
     }
     const canonical=extractCanonicalHref(text),currentPath=canonical?new URL(canonical).pathname:'/'+(pagePath||'').replace(/index\.html$/,'');
@@ -166,7 +167,7 @@ export function readBreadcrumbData(text,{directory,pagePath,cache=new Map()}={})
       }
       return {source,selected,payload};
     };
-    const hrefFor=key=>navigation.home+key.replace(/^\/+/,''),routeFor=logicalPath=>{
+    const routeFor=logicalPath=>{
       const raw=keys.get(normalizeLogicalPath(logicalPath)),parts=normalizeLogicalPath(raw||'').split('/').filter(Boolean);
       if(raw==='/')return {root:navigation.home,columns:[hydrate({column:raw})]};
       const path=parts.map((_,index)=>keys.get('/'+parts.slice(0,index+1).join('/')+'/')).filter(Boolean);

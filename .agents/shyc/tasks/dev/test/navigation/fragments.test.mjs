@@ -11,7 +11,7 @@ import {runScenarioSuite} from '../../../check/browser/_shared/suite.mjs';
 import {loadWebkit} from '../../../_shared/browser/runtime.mjs';
 import {visit} from '../../../check/browser/pwa/_shared/update.mjs';
 import {afterPaint,waitForBrowse} from '../../../check/browser/_shared/viewport.mjs';
-import {readNavigationResource} from '../../../_shared/html/breadcrumb.mjs';
+import {readBreadcrumbData,readNavigationResource} from '../../../_shared/html/breadcrumb.mjs';
 import {readColumns} from '../../../check/browser/breadcrumb/_shared/page.mjs';
 import {assertRootLinks} from '../../../check/browser/nav/_shared/links.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
@@ -102,6 +102,16 @@ before(()=>{
   }
 });
 after(()=>{if(work){assert.equal(path.dirname(work),parent);fs.rmSync(work,{recursive:true,force:true});}});
+
+test('a cached column belongs to the language root in the current page',()=>{
+  const html=fs.readFileSync(path.join(output,article,'index.html'),'utf8');
+  const options={directory:output,cache:new Map()};
+  const {navigation,error}=readBreadcrumbData(html,options);
+  assert.equal(error,'');
+  const other={...navigation,home:'/zh/'};
+  const page=`<html data-navigation='${JSON.stringify(other)}'></html>`;
+  assert.match(readBreadcrumbData(page,options).error,/Invalid breadcrumb column fragment/);
+});
 
 test('default path HTML contains prefix resources without routes or sibling rows',()=>{
   const html=fs.readFileSync(path.join(output,article,'index.html'),'utf8');

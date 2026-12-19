@@ -120,8 +120,8 @@ test('collection heads prefetch their own column and missing breadcrumb runtime 
 const encodeNavigation=value=>JSON.stringify(value).replaceAll('&','&amp;').replaceAll('"','&quot;');
 const columnHash='a'.repeat(64);
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-function fixtureNavigation(resources='/site/navigation/') {
-  return {home:'/',resources,columns:{'/shared/':columnHash},default:'/shared/'};
+function fixtureNavigation(resources='/site/navigation/',home='/') {
+  return {home,resources,columns:{'/shared/':columnHash},default:'/shared/'};
 }
 const navigationHtml=value=>'<html lang=en data-navigation="'+encodeNavigation(value)+'"><link rel=canonical href="https://example.test/article/"><body></body></html>';
 function fragment({logicalPath='/shared/',href='/shared/',label='Shared',sortVariant='section',defaultSort='date-desc',rows=[]}={}) {
@@ -188,7 +188,7 @@ test('breadcrumb readers validate external fragments, site paths and base URL pr
   const directory=fixture(),content=fragment({href:'/base/shared/',rows:[{href:'/one/',text:'One'}]});
   write(directory,'index.html','<link rel=canonical href="https://example.test/base/">');
   write(directory,'site/navigation/'+columnHash+'.js',content);
-  const navigation=fixtureNavigation('/base/site/navigation/'),html=value=>navigationHtml({...navigation,resources:value});
+  const navigation=fixtureNavigation('/base/site/navigation/','/base/'),html=value=>navigationHtml({...navigation,resources:value});
   const resource='/base/site/navigation/',parsed=readBreadcrumbData(html(resource),{directory});
   assert.equal(parsed.error,'');assert.deepEqual(parsed.columns['/shared/'],readNavigationFragment(content),'The URL prefix is not a physical output directory.');
   const cache=new Map(),first=readBreadcrumbData(html(resource),{directory,cache}),second=readBreadcrumbData(html(resource),{directory,cache});
@@ -304,7 +304,7 @@ test('breadcrumb readers resolve the published root behind Hugo language redirec
   for(const lang of ['en','zh']) {
     const hash=(lang==='en'?'a':'b').repeat(64),content=fragment({href:'/base/'+lang+'/shared/',rows:[{href:'/base/'+lang+'/one/',text:lang==='en'?'One':'一'}]});
     write(directory,'site/navigation/'+hash+'.js',content);
-    const navigation=fixtureNavigation('/base/site/navigation/');navigation.columns['/shared/']=hash;
+    const navigation=fixtureNavigation('/base/site/navigation/','/base/'+lang+'/');navigation.columns['/shared/']=hash;
     const html=navigationHtml(navigation).replace('lang=en','lang="'+lang+'"').replace('https://example.test/article/','https://example.test/base/'+lang+'/article/');
     write(directory,lang+'/article/index.html',html);
     const data=readBreadcrumbData(html,{directory});assert.equal(data.error,'');assert.deepEqual(data.columns['/shared/'],readNavigationFragment(content));

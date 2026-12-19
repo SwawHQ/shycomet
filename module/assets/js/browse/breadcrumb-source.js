@@ -39,10 +39,13 @@ function readColumnFragment(text, logicalPath) {
     const header = list.firstElementChild;
     const label = list.getAttribute('aria-label')?.trim();
     const href = list.dataset.collectionHref;
+    // Logical paths repeat across languages. Bind each column to the page's own site root.
+    const expected = readNavigation()?.columns[logicalPath]?.href;
     const sortVariant = list.dataset.sortVariant || '';
     const defaultSort = list.dataset.defaultSort || '';
     if (!header?.matches('div[data-list-header]') || !label || list.getAttribute('role') !== 'group'
-        || !isLocalLink(href)
+        || !expected || !isLocalLink(href)
+        || new URL(href, window.location.href).href !== new URL(expected, window.location.origin).href
         || (sortVariant && (!SORT_VARIANTS[sortVariant]
             || !SORT_VARIANTS[sortVariant].fields[defaultSort.split('-')[0]]
             || !/^[a-z]+-(?:asc|desc)$/.test(defaultSort)))
