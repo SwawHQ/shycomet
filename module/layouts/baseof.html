@@ -128,6 +128,20 @@
 
 </html>
 {{- .Site.Store.SetInMap "shycomet.sitemap.pages" .Path . -}}
+{{- if eq .Layout "page-search" -}}
+  {{- .Site.Store.SetInMap "shycomet.search.pages" .Path . -}}
+  {{- /* Schedule alongside registration so a custom search head cannot skip the task.
+        Hugo defers per language. Only the first active language publishes the shared file. */ -}}
+  {{- $searchLanguage := .Site.Language.Lang -}}
+  {{- with (templates.Defer (dict "key" "shycomet.search-index" "data" $searchLanguage)) -}}
+    {{- $language := . -}}
+    {{- range hugo.Sites -}}
+      {{- if not (partial "feature-search/pages.html" .) -}}{{- continue -}}{{- end -}}
+      {{- if eq .Language.Lang $language -}}{{- partial "feature-search/manifest.html" . -}}{{- end -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- /* Each defer marker makes Hugo revisit its HTML file. Schedule only after a successful
       page render. Clear the flag in the deferred task for the next preview rebuild. */ -}}
 {{- if not (.Site.Store.Get "shycomet.deployment.scheduled") -}}

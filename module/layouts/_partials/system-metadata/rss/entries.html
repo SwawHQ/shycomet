@@ -1,10 +1,10 @@
+{{- $limit := .page.Site.Config.Services.RSS.Limit -}}
 {{- $entries := slice -}}
-{{- range .pages -}}
+{{- /* Hidden articles do not count towards the feed limit. */ -}}
+{{- range sort (uniq .pages) "Date" "desc" -}}
   {{- if partial "system-metadata/has-rendered-html.html" . -}}
     {{- $entries = $entries | append . -}}
+    {{- if and (ge $limit 1) (ge (len $entries) $limit) -}}{{- break -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $pages := sort (uniq $entries) "Date" "desc" -}}
-{{- $limit := .page.Site.Config.Services.RSS.Limit -}}
-{{- if ge $limit 1 -}}{{- $pages = first $limit $pages -}}{{- end -}}
-{{- return $pages -}}
+{{- return $entries -}}

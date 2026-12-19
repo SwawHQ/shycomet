@@ -1,3 +1,8 @@
+{{- /* shyc consumes and removes the manifest once at startup. Keep validating
+      search settings on edits, even when another language takes over. */ -}}
+{{- $session := and hugo.IsServer (os.Getenv "HUGO_SHYC_SEARCH_SESSION") -}}
+{{- $store := hugo.Sites.Default.Store -}}
+{{- $sent := and $session (eq ($store.Get "shycomet.search.sent") $session) -}}
 {{- $groups := slice -}}
 {{- $disabledRoots := slice -}}
 {{- range hugo.Sites -}}
@@ -13,9 +18,10 @@
       {{- errorf "Search page %s requires params.index.source." .RelPermalink -}}
     {{- end -}}
     {{- if not $config.selector -}}{{- errorf "Search page %s requires params.index.selector." .RelPermalink -}}{{- end -}}
-    {{- $pages := slice -}}
+    {{- $rss := eq (printf "%v" $config.source) "rss" -}}
+    {{- $layouts := slice -}}
     {{- if reflect.IsMap $config.source -}}
-      {{- $layouts := $config.source.layout -}}
+      {{- $layouts = $config.source.layout -}}
       {{- if not (reflect.IsSlice $layouts) -}}{{- $layouts = slice $layouts -}}{{- end -}}
       {{- $valid := and (eq (len $config.source) 1) (gt (len $layouts) 0) -}}
       {{- range $layout := $layouts -}}
@@ -25,12 +31,17 @@
       {{- end -}}
       {{- if not $valid -}}
         {{- errorf "Search page %s requires params.index.source.layout as a layout name or a nonempty list of layout names." .RelPermalink -}}
-      {{- else -}}
-        {{- /* RegularPages uses this language's listed pages and their inherited layouts. */ -}}
-        {{- $pages = where $site.RegularPages "Layout" "in" $layouts -}}
+        {{- continue -}}
       {{- end -}}
-    {{- else if eq (printf "%v" $config.source) "rss" -}}
+    {{- else if $rss -}}
       {{- if not ($site.Home.OutputFormats.Get "RSS") -}}{{- errorf "Search RSS source requires homepage RSS output." -}}{{- end -}}
+    {{- end -}}
+    {{- if $sent -}}{{- continue -}}{{- end -}}
+    {{- $pages := slice -}}
+    {{- if $layouts -}}
+      {{- /* RegularPages uses this language's listed pages and their inherited layouts. */ -}}
+      {{- $pages = where $site.RegularPages "Layout" "in" $layouts -}}
+    {{- else if $rss -}}
       {{- $pages = partial "system-metadata/rss/entries.html" (partial "system-metadata/rss/candidates.html" $site.Home) -}}
     {{- end -}}
     {{- $urls := slice -}}
@@ -42,18 +53,17 @@
     {{- $groups = $groups | append (dict "source" $config.source "root" $root "selector" $config.selector "urls" $urls) -}}
   {{- end -}}
 {{- end -}}
-{{- $delivery := partialCached "system-delivery/config/model.html" site "delivery" -}}
-{{- $manifest := dict "base" ("" | absURL) "groups" $groups "disabledRoots" $disabledRoots -}}
-{{- if hugo.IsServer -}}
-  {{- with os.Getenv "HUGO_SHYC_SEARCH_SESSION" -}}
-    {{- $manifest = merge $manifest (dict "previewSession" .) -}}
+{{- if not $sent -}}
+  {{- $delivery := partialCached "system-delivery/config/model.html" site "delivery" -}}
+  {{- $manifest := dict "base" ("" | absURL) "groups" $groups "disabledRoots" $disabledRoots -}}
+  {{- if $session -}}{{- $manifest = merge $manifest (dict "previewSession" $session) -}}{{- end -}}
+  {{- if and (reflect.IsMap $delivery.pagefind) (isset $delivery.pagefind "max_fragments") -}}
+    {{- $manifest = merge $manifest (dict "max_fragments" $delivery.pagefind.max_fragments) -}}
   {{- end -}}
+  {{- /* Preview edits may restore an earlier manifest at the same URL. */ -}}
+  {{- $body := jsonify $manifest -}}
+  {{- $source := resources.FromString (printf "__search/index.%s.tmpl" (sha256 $body)) "{{ . }}" -}}
+  {{- $resource := resources.ExecuteAsTemplate "site/search-index.json" $body $source -}}
+  {{- $published := $resource.RelPermalink -}}
+  {{- if $session -}}{{- $store.Set "shycomet.search.sent" $session -}}{{- end -}}
 {{- end -}}
-{{- if and (reflect.IsMap $delivery.pagefind) (isset $delivery.pagefind "max_fragments") -}}
-  {{- $manifest = merge $manifest (dict "max_fragments" $delivery.pagefind.max_fragments) -}}
-{{- end -}}
-{{- /* Preview edits may restore an earlier manifest at the same URL. */ -}}
-{{- $body := jsonify $manifest -}}
-{{- $source := resources.FromString (printf "__search/index.%s.tmpl" (sha256 $body)) "{{ . }}" -}}
-{{- $resource := resources.ExecuteAsTemplate "site/search-index.json" $body $source -}}
-{{- $published := $resource.RelPermalink -}}

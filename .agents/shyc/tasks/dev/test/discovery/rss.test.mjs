@@ -46,6 +46,14 @@ before(()=>{
   fs.mkdirSync(parent,{recursive:true});work=fs.mkdtempSync(path.join(parent,'run-'));
   source=path.join(work,'site');fixtureSiteFiles(source);fixtureSitePages(source,['rss','search']);
   fs.cpSync(path.join(repository,'module'),path.join(source,'themes/shycomet'),{recursive:true});
+  // Identical writes leave one file even when every language rebuilds the global manifest.
+  const manifest=path.join(source,'themes/shycomet/layouts/_partials/feature-search/manifest.html');
+  fs.appendFileSync(manifest,`
+    {{- if not hugo.IsServer -}}
+      {{- $counter := hugo.Sites.Default.Store -}}
+      {{- $counter.Add "test.search.manifests" 1 -}}
+      {{- if gt ($counter.Get "test.search.manifests") 1 -}}{{ errorf "Repeated search manifest" }}{{- end -}}
+    {{- end -}}`);
   write(path.join(source,'hugo.toml'),[
     'theme="shycomet"','baseURL="https://example.test/base/"','defaultContentLanguage="en"','panicOnWarning=true',
     '[taxonomies]','[[cascade]]','build.publishResources=false','[minify]','disableJS=true',
@@ -106,11 +114,45 @@ test('RSS item limits apply to home, parent and nested category feeds',()=>{
   }
 });
 
-test('limited home and section feeds follow a previously excluded article across preview rebuilds',async()=>{
+test('limited feeds skip hidden articles and keep the order and dates of selected entries',()=>{
+  const refs=path.join(source,'content/category/_map.toml'),original=fs.readFileSync(refs);
+  const post=name=>path.join(source,'content/posts',name+'.md');
+  const articles={
+    hidden:'date: 2026-05-01\nbuild: {render: link}',
+    second:'date: 2026-04-01\npublishDate: 2026-03-05\nlastmod: 2026-04-10',
+    first:'date: 2026-04-01\npublishDate: 2026-03-04\nlastmod: 2026-04-09',
+    older:'date: 2026-03-01\nlastmod: 2026-06-01'
+  };
+  try {
+    for(const [name,fields] of Object.entries(articles))
+      write(post(name),'---\ntitle: '+name+'\nurl: p/'+name+'/\n'+fields+'\n---\nBody.\n');
+    write(refs,'refs = ["/posts/second", "/posts/first", "/posts/older"]\n');
+    const all=build('tie-all','[services.rss]\nlimit=0\n');
+    const capped=build('tie-limited','[services.rss]\nlimit=2\n',rssSources);
+    for(const feed of ['index.xml','posts/index.xml','category/index.xml']) {
+      const xml=read(capped,'',feed);
+      assert.deepEqual(urls(xml),urls(read(all,'',feed)).slice(0,2),feed);
+      assert.deepEqual(urls(xml).map(u=>new URL(u).pathname).sort(),['/base/p/first/','/base/p/second/']);
+      assert.match(xml,/<lastBuildDate>[^<]*10 Apr 2026/);
+      assert.match(xml,/<pubDate>[^<]*05 Mar 2026/);
+    }
+    assert.deepEqual(urls(read(capped,'','category/index.xml')).map(u=>new URL(u).pathname),
+      ['/base/p/second/','/base/p/first/']);
+    assert.deepEqual(searchGroups(capped)['/base/'].urls,urls(read(capped,'','index.xml')).map(u=>new URL(u).pathname));
+  } finally {
+    write(refs,original);
+    for(const name of Object.keys(articles))fs.rmSync(post(name),{force:true});
+  }
+});
+
+test('preview rebuilds update limited feeds and transfer search indexing between languages',()=>previewSearch(''));
+test('managed preview validates edits without publishing another Pagefind input',()=>previewSearch('managed-preview'));
+
+async function previewSearch(session) {
   const probe=net.createServer();
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-  const preview=path.join(work,'preview'),file=path.join(source,'content/posts/edge.md');
+  const preview=path.join(work,session||'preview'),file=path.join(source,'content/posts/edge.md');
   const article=(date,fields='')=>'---\ntitle: Edge\nurl: p/edge/\ndate: '+date+'\n'+fields+'\n---\nArticle.\n';
   // Keep the most recent date in the tree unchanged. A new maximum can invalidate unrelated outputs.
   const older=article('2026-01-15'),newer=article('2026-02-15');
@@ -118,11 +160,13 @@ test('limited home and section feeds follow a previously excluded article across
   const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--config','hugo.toml,'+path.join(work,'limited.toml'),
     '--destination',preview,'--renderToMemory=false','--disableLiveReload','--disableFastRender',
     '--bind','127.0.0.1','--port',String(port),'--baseURL','http://127.0.0.1:'+port+'/base/'],
-    {cwd:source,env:fixtureEnvironment(path.join(work,'preview-tools')),windowsHide:true,stdio:['ignore','pipe','pipe']});
+    {cwd:source,env:{...fixtureEnvironment(path.join(work,'preview-tools')),HUGO_SHYC_SEARCH_SESSION:session},windowsHide:true,stdio:['ignore','pipe','pipe']});
   let logs='',launchError;
   server.on('error',error=>{launchError=error;});
   for(const stream of [server.stdout,server.stderr])stream.on('data',chunk=>{logs+=chunk;});
-  async function waitFor(name) {
+  const entry=path.join(source,'content/search/_index.md'),english=fs.readFileSync(entry,'utf8');
+  const translation=path.join(source,'content/posts/alpha/index.zh.md'),chinese=fs.readFileSync(translation,'utf8');
+  async function waitFor(name,disabled=false,slug='alpha') {
     const deadline=Date.now()+15000;let last;
     while(Date.now()<deadline) {
       if(launchError)throw launchError;
@@ -130,28 +174,61 @@ test('limited home and section feeds follow a previously excluded article across
       try {
         for(const route of ['index.xml','posts/index.xml'])
           assert.deepEqual(urls(read(preview,'',route)).map(url=>new URL(url).pathname),['/base/p/'+name+'/'],route);
+        const {groups,disabledRoots}=JSON.parse(read(preview,'site','search-index.json'));
+        assert.deepEqual(disabledRoots,disabled?['/base/']:[]);
+        assert.deepEqual(groups.map(g=>g.root),disabled?['/base/zh/','/base/ar/']:['/base/','/base/zh/','/base/ar/']);
+        const zh=groups.find(g=>g.root==='/base/zh/');
+        assert.deepEqual(zh.urls.sort(),['/base/zh/p/beta/','/base/zh/p/'+slug+'/'].sort());
         return;
       }catch(error){last=error;}
       await delay(100);
     }
-    assert.fail('Limited RSS did not update for '+name+'.\n'+last+'\n'+logs);
+    assert.fail('RSS or search did not update for '+name+'.\n'+last+'\n'+logs);
   }
   try {
     await waitFor('beta');
+    if(session) {
+      const manifest=path.join(preview,'site/search-index.json');
+      assert.equal(JSON.parse(fs.readFileSync(manifest,'utf8')).previewSession,session);
+      fs.unlinkSync(manifest); // indexSite consumes the startup manifest.
+      async function edit(target,text,expected=/Total in \d+ ms/) {
+        const offset=logs.length,deadline=Date.now()+15000;
+        write(target,text);
+        while(!expected.test(logs.slice(offset))) {
+          assert.equal(server.exitCode,null,logs);
+          assert.ok(Date.now()<deadline,logs);
+          await delay(100);
+        }
+        assert(!fs.existsSync(manifest),'Preview published a second search manifest');
+      }
+      await edit(file,newer);
+      assert.deepEqual(urls(read(preview,'','index.xml')).map(url=>new URL(url).pathname),['/base/p/edge/']);
+      await edit(entry,english.replace('outputs: [HTML]','outputs: [HTML]\nbuild: {render: never}'));
+      await edit(entry,english.replace('layout: page-article-rss','layout: []'),/requires params\.index\.source\.layout/);
+      await edit(entry,english);
+      return;
+    }
     write(file,newer);await waitFor('edge');
     for(const render of ['link','never']) {
       write(file,article('2026-02-15','build: {render: '+render+'}'));await waitFor('beta');
       write(file,newer);await waitFor('edge');
     }
     write(file,older);await waitFor('beta');
+    write(entry,english.replace('outputs: [HTML]','outputs: [HTML]\nbuild: {render: never}'));
+    await waitFor('beta',true);
+    write(translation,chinese.replace('url: p/alpha/','url: p/moved/'));
+    await waitFor('beta',true,'moved');
+    write(entry,english);await waitFor('beta',false,'moved');
+    write(translation,chinese);await waitFor('beta');
   } finally {
     if(server.pid&&server.exitCode===null) {
       const closed=new Promise(resolve=>server.once('close',resolve));
       server.kill();await closed;
     }
     fs.unlinkSync(file);
+    write(entry,english);write(translation,chinese);
   }
-});
+}
 
 test('layout search keeps listed HTML articles when feeds are limited or disabled',()=>{
   const disabled=build('no-feeds',noFeeds);
@@ -191,6 +268,13 @@ test('only rendered search entries enable indexing and WebAssembly for their lan
     assert.deepEqual(cloudflare.sort(),expected.sort());
     assert.deepEqual(edgeone.sort(),expected);
   }
+  const custom=path.join(source,'layouts/page-search.en.html');
+  try {
+    write(custom,'{{ define "head-extra" }}<meta name="custom-search" content="en">{{ end }}');
+    const overridden=build('search-custom-head');
+    assert.match(read(overridden,'','search/index.html'),/custom-search/);
+    check(overridden,['/base/','/base/zh/','/base/ar/'],[]);
+  } finally {fs.rmSync(custom,{force:true});}
   const rssOnly=build('search-rss-only','[languages.ar]\ndisableKinds=["404","section","page"]\n[languages.ar.outputs]\nhome=["RSS"]\n');
   assert.ok(fs.existsSync(path.join(rssOnly,'ar/index.xml')));
   assert.equal(fs.existsSync(path.join(rssOnly,'ar/index.html')),false);
