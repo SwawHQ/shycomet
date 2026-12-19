@@ -67,7 +67,7 @@
       {{- end -}}
     {{- end -}}
     {{- $result = dict "direct" $direct "recursive" $scope "sections" $sections -}}
-  {{- else -}}
+  {{- else if not $result.recursiveComplete -}}
     {{- $recursive := $result.recursive -}}
     {{- range $child := $page.Sections -}}
       {{- if not (partial "feature-browse/is-rendered-html.html" $child) -}}{{- continue -}}{{- end -}}

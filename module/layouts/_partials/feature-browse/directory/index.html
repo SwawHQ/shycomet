@@ -25,6 +25,9 @@
 {{- $sections = sort $sections "Path" -}}
 {{- $index := newScratch -}}
 {{- range slice "direct" "recursive" "incoming" -}}{{- $index.Set . dict -}}{{- end -}}
+{{- /* Physical articles and _map.toml references already reach every ancestor.
+       Only a nested aggregate can contribute articles from another tree. */ -}}
+{{- $hasAggregate := newScratch -}}
 {{- range $section := $sections -}}
   {{- $members := slice -}}
   {{- range $section.RegularPages -}}
@@ -106,7 +109,11 @@
   {{- end -}}
   {{- $index.SetInMap "direct" $section.Path $members -}}
   {{- $ancestors := slice $section -}}
-  {{- range $section.Ancestors -}}{{- if eq .Kind "section" -}}{{- $ancestors = $ancestors | append . -}}{{- end -}}{{- end -}}
+  {{- range $section.Ancestors -}}
+    {{- if ne .Kind "section" -}}{{- continue -}}{{- end -}}
+    {{- $ancestors = $ancestors | append . -}}
+    {{- if $section.Params.aggregate -}}{{- $hasAggregate.Set .Path true -}}{{- end -}}
+  {{- end -}}
   {{- range $ancestors -}}
     {{- $recursive := index ($index.Get "recursive") .Path | default slice -}}
     {{- $recursive = $recursive | append $members -}}
@@ -116,4 +123,5 @@
 {{- range $path, $members := $index.Get "recursive" -}}
   {{- $index.SetInMap "recursive" $path (uniq $members) -}}
 {{- end -}}
-{{- return (dict "sections" $sections "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
+{{- return (dict "sections" $sections "hasAggregateDescendant" $hasAggregate.Values
+  "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
