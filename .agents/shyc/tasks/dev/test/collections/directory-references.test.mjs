@@ -512,6 +512,17 @@ test('ordinary directories share translated references, counts, metadata, source
   assert.deepEqual((await inspectLlms(output)).issues,[]);
 });
 
+test('a navigation column rejects duplicate row keys even when article URLs differ',()=>{
+  const key=path.join(source,'layouts/_partials/feature-browse/collection/rows/page-key.html');
+  try {
+    write(key,'{{- return "same-entry" -}}');
+    const result=build(source,path.join(work,'duplicate-row-key'));
+    assert.ifError(result.error);
+    assert.notEqual(result.status,0);
+    assert.match(result.stdout+result.stderr,/duplicate entry key="same-entry"/);
+  } finally {fs.rmSync(key,{force:true});}
+});
+
 test('reference validation rejects malformed, ambiguous, redundant and missing targets',()=>{
   const file=path.join(source,'content/library/references/_map.toml'),original=fs.readFileSync(file,'utf8');
   const cases=[

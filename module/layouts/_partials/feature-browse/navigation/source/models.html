@@ -1,6 +1,6 @@
 {{- $ctx := .ctx | default . -}}
 {{- $entries := slice -}}
-{{- $columnsByHref := dict -}}
+{{- $published := newScratch -}}
 {{- $directory := partialCached "feature-browse/directory/index.html" $ctx.Site $ctx.Language.Lang -}}
 {{- $pages := $directory.sections -}}
 {{- if eq $ctx.Site.Home.Layout "page-collection-wall-all" -}}{{- $pages = $pages | append $ctx.Site.Home -}}{{- end -}}
@@ -10,9 +10,10 @@
     {{- if not $config.sortable -}}{{- continue -}}{{- end -}}
     {{- $model := partial "./page-model.html" (dict "page" $page) -}}
     {{- $entries = $entries | append $model -}}
-    {{- $columnsByHref = merge $columnsByHref (dict $page.RelPermalink $model.currentColumn) -}}
+    {{- $published.Set $page.RelPermalink $model.currentColumn -}}
   {{- end -}}
 {{- end -}}
+{{- $columnsByHref := $published.Values -}}
 {{- $models := slice -}}
 {{- range $model := $entries -}}
   {{- $columns := slice -}}

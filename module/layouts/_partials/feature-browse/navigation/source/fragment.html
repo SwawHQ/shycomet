@@ -4,7 +4,7 @@
 {{- $ranks := partial "./sort-ranks.html" . -}}
 <div class="item-list item-list--breadcrumb-column" role="group" aria-label="{{ $source.label }}" data-collection-href="{{ $source.href }}" data-breadcrumb-column-path="{{ $source.logicalPath }}" data-sort-variant="{{ $source.sortVariant }}" data-default-sort="{{ $source.defaultSort }}">
   {{- partial "system-ui/list/header.html" (dict "headerClass" "list-header--breadcrumb" "header" (partial "./header-field.html" .)) -}}
-  {{- $seenKeys := dict -}}
+  {{- $seenKeys := newScratch -}}
   {{- range $row := .rows -}}
     {{- $key := trim (printf "%v" $row.key) " \r\n\t" -}}
     {{- $text := trim (printf "%v" $row.text) " \r\n\t" -}}
@@ -12,10 +12,10 @@
     {{- if or (eq $key "") (eq $text "") (eq $href "") -}}
       {{- errorf "Build failed: entry source %q has invalid row key=%q text=%q href=%q." $source.logicalPath $key $text $href -}}
     {{- end -}}
-    {{- if isset $seenKeys $key -}}
-      {{- errorf "Build failed: entry source %q has duplicate entry key=%q for href=%q and href=%q." $source.logicalPath $key (index $seenKeys $key) $href -}}
+    {{- if $seenKeys.Get $key -}}
+      {{- errorf "Build failed: entry source %q has duplicate entry key=%q for href=%q and href=%q." $source.logicalPath $key ($seenKeys.Get $key) $href -}}
     {{- end -}}
-    {{- $seenKeys = merge $seenKeys (dict $key $href) -}}
+    {{- $seenKeys.Set $key $href -}}
     {{- with index $ranks $row.key -}}{{- $row = merge $row . -}}{{- end -}}
     {{- $item := partial "feature-browse/collection/row-item.html" (dict "row" $row "source" $source "sortFields" $fields) -}}
     {{- partial "system-ui/list/item.html" (merge $item (dict "text" $text "skipIconRegistration" true)) -}}
