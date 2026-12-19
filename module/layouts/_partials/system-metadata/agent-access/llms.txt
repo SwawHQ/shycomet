@@ -20,7 +20,8 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{- $groups := newScratch -}}
 {{- $directory := partialCached "feature-browse/directory/index.html" $site $site.Language.Lang -}}
-{{- range (partial "system-metadata/sitemap/pages.html" $site) -}}
+{{- $sitemap := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
+{{- range $sitemap.pages -}}
   {{- $page := . -}}
   {{- $roots := slice (.CurrentSection | default $site.Home) -}}
   {{- range index $directory.incoming .Path | default slice -}}

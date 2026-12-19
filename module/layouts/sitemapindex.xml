@@ -1,0 +1,16 @@
+{{- /* Site.Lastmod can outlive a preview edit. Read the same rendered pages
+       as each child sitemap, after all languages have registered their HTML. */ -}}
+{{- $sites := . -}}
+{{- with (templates.Defer (dict "data" $sites)) -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML -}}
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  {{- range . -}}
+    {{- $sitemap := partialCached "system-metadata/sitemap/pages.html" . .Language.Lang -}}
+    <sitemap><loc>{{ .SitemapAbsURL }}</loc>
+      {{- if not $sitemap.lastmod.IsZero -}}
+      <lastmod>{{ $sitemap.lastmod.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
+      {{- end -}}
+    </sitemap>
+  {{- end -}}
+</sitemapindex>
+{{- end -}}

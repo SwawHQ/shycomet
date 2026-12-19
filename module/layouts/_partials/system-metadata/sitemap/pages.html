@@ -1,10 +1,13 @@
 {{- $site := . -}}
 {{- $pages := slice -}}
+{{- /* Track the newest included entry while filtering, including on date rollback. */ -}}
+{{- $latest := time.AsTime "0001-01-01T00:00:00Z" -}}
 {{- range ($site.Store.Get "shycomet.sitemap.pages") -}}
   {{- with $site.GetPage .Path -}}
     {{- if partial "./eligible.html" . -}}
       {{- $pages = $pages | append . -}}
+      {{- if .Lastmod.After $latest -}}{{- $latest = .Lastmod -}}{{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return (sort $pages "Permalink") -}}
+{{- return (dict "pages" (sort $pages "Permalink") "lastmod" $latest) -}}

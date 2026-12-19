@@ -25,6 +25,21 @@ let work,content,config;
 function write(file,text) {fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);}
 function page(name,fields='',url='sitemap-'+name+'/') {return `---\ntitle: Sitemap ${name}\n${url?'url: '+url+'\n':''}layout: page-article-norss\n${fields}\n---\nSitemap fixture.\n`;}
 function urls(xml) {return [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match=>decodeHtmlAttribute(match[1]));}
+function sitemapDates(output) {
+  const index=fs.readFileSync(path.join(output,'sitemap.xml'),'utf8');
+  const dates={};
+  for(const [,entry] of index.matchAll(/<sitemap>([\s\S]*?)<\/sitemap>/g)) {
+    const [loc]=urls(entry);
+    const lang=new URL(loc).pathname.split('/').at(-2);
+    const child=fs.readFileSync(path.join(output,lang,'sitemap.xml'),'utf8');
+    const stamps=[...child.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(m=>Date.parse(m[1]));
+    const stamp=entry.match(/<lastmod>(.*?)<\/lastmod>/)?.[1];
+    dates[lang]=stamp?Date.parse(stamp):null;
+    assert.equal(dates[lang],stamps.length?Math.max(...stamps):null,loc);
+  }
+  assert.deepEqual(Object.keys(dates).sort(),['ar','en','zh']);
+  return dates;
+}
 function llmsUrls(text) {
   return [...text.matchAll(/\]\(<([^>\r\n]+)>\)/g)].map(match=>decodeHtmlAttribute(match[1]))
     .filter(url=>!new URL(url).pathname.match(/\.(?:txt|xml)$/));
@@ -77,6 +92,7 @@ test('sitemap and grouped LLMS share rendered HTML pages, exclusions and metadat
   const result=spawnSync(toolExecutable('hugo'),[...args(output),'--minify','--baseURL','https://example.test/'],
     {cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true});
   assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);
+  sitemapDates(output);
   for(const [,prefix] of languages) {
     const xml=fs.readFileSync(path.join(output,prefix||'/en','sitemap.xml'),'utf8'), locs=urls(xml);
     assert.equal(new Set(locs).size,locs.length,'Duplicate sitemap loc');
@@ -137,7 +153,7 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
     '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--disableLiveReload','--disableFastRender'],
     {cwd:root,env:referenceSiteEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
   let logs='';server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});
-  async function waitFor(present,absent,language='en',title='') {
+  async function waitFor(present,absent,language='en',title='',dates) {
     const deadline=Date.now()+15000;let state='No response';
     while(Date.now()<deadline) {
       assert.equal(server.exitCode,null,logs);
@@ -155,6 +171,7 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
           assert.equal(llms.status,200);
           assert.deepEqual(urls(await sitemap.text()),pageURLs);
           assert.equal(await llms.text(),text);
+          if(dates)assert.deepEqual(sitemapDates(preview),dates);
           return;
         }
       } catch(error) {state=String(error.cause||error);}
@@ -164,13 +181,16 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
   }
   try {
     await waitFor(['/sitemap-local/','/sitemap-never-list/'],[]);
+    const initial=sitemapDates(preview);
     const unlisted='build: {list: never}';
-    write(added,page('added',unlisted));
-    await waitFor(['/sitemap-added/'],[]);
-    write(added,page('edited',unlisted,'sitemap-added/'));
-    await waitFor(['/sitemap-added/'],[],'en','Sitemap edited');
+    const dated=(name,day)=>page(name,unlisted+'\ndate: 2020-01-01\nlastmod: '+day,'sitemap-added/');
+    const latest={...initial,en:Date.parse('2099-01-02')};
+    write(added,dated('added','2099-01-02'));
+    await waitFor(['/sitemap-added/'],[],'en','Sitemap added',latest);
+    write(added,dated('edited','2099-01-01'));
+    await waitFor(['/sitemap-added/'],[],'en','Sitemap edited',{...initial,en:Date.parse('2099-01-01')});
     write(added,page('added',unlisted+'\nparams: {robots: noindex}'));
-    await waitFor(['/sitemap-never-list/'],['/sitemap-added/']);
+    await waitFor(['/sitemap-never-list/'],['/sitemap-added/'],'en','',initial);
     const offset=logs.length,deadline=Date.now()+15000;
     write(added,page('added',unlisted).replace('page-article-norss','page-collection-directory'));
     while(!/Collection page[^\r\n]*_index\.md/.test(logs.slice(offset))) {
@@ -178,10 +198,10 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
       assert.ok(Date.now()<deadline,'Expected a failed preview rebuild.\n'+logs);
       await delay(100);
     }
-    write(added,page('added',unlisted));
-    await waitFor(['/sitemap-added/'],[],'en','Sitemap added');
+    write(added,dated('restored','2099-01-02'));
+    await waitFor(['/sitemap-added/'],[],'en','Sitemap restored',latest);
     fs.unlinkSync(added);
-    await waitFor(['/sitemap-never-list/'],['/sitemap-added/']);
+    await waitFor(['/sitemap-never-list/'],['/sitemap-added/'],'en','',initial);
     for(const fields of ['sitemap: {disable: true}','build: {render: never}','build: {render: link}','outputs: [TEXT]']) {
       write(target,page('local',fields));
       await waitFor(['/sitemap-never-list/'],['/sitemap-local/']);
@@ -228,6 +248,7 @@ test('LLMS supports site subpaths, language routing, independent weights and dis
       '--enableGitInfo=false','--destination',destination,'--baseURL',variant.base||'https://example.test/'],
       {cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true});
     assert.ifError(result.error);assert.equal(result.status,0,variant.name+'\n'+result.stdout+result.stderr);
+    if(variant.name!=='monolingual-subpath')sitemapDates(destination);
     for(const file of variant.files) {
       const text=fs.readFileSync(path.join(destination,file),'utf8');
       const sitemap=path.join(destination,file==='llms.txt'&&variant.name!=='monolingual-subpath'?'en':path.dirname(file),'sitemap.xml');
