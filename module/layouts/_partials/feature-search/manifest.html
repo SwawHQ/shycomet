@@ -46,7 +46,8 @@
     {{- end -}}
     {{- $urls := slice -}}
     {{- range $pages -}}
-      {{- if partial "system-metadata/has-rendered-html.html" . -}}
+      {{- /* RSS entries already passed the HTML check before applying the feed limit. */ -}}
+      {{- if or $rss (partial "system-metadata/has-rendered-html.html" .) -}}
         {{- $urls = $urls | append (urls.Parse (.OutputFormats.Get "HTML").Permalink).EscapedPath -}}
       {{- end -}}
     {{- end -}}
