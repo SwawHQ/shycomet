@@ -152,7 +152,7 @@ test('shared navigation fragments register icons only on consuming pages',()=>{
     '{{ $icons := .Store.Get "used_icons" }}\n'+
     '{{ if not (and (index $icons "info") (index $icons "theme")) }}{{ errorf "Ordinary list icons must register on their page." }}{{ end }}\n'+
     '{{ if index $icons "appearance-light" }}{{ errorf "Shared fragments must not register icons on the building page." }}{{ end }}\n'+
-    '<a id="source-fragment" href="{{ $model.currentColumn.payloadUrl }}">Source</a>\n'+
+    '<a id="source-fragment" href="{{ (urls.Parse $model.currentColumn.payloadResource.Permalink).EscapedPath }}">Source</a>\n'+
     '{{ partial "feature-browse/navigation/source/register-icons.html" (dict "page" . "sources" (slice $model)) }}\n'+
     '{{ partial "system-ui/icon/sprite.html" . }}\n</body></html>');
   try {

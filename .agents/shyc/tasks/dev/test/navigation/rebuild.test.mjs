@@ -79,7 +79,7 @@ try {
     }
     async function columnLabel(document) {
         const body=extractStartTags(document,'html')[0],navigation=JSON.parse(extractTagAttribute(body,'data-navigation'));
-        return readNavigationResource(await html(navigation.resources+navigation.columns['/d/']+'.js')).label;
+        return readNavigationResource(await html(navigation.resources+navigation.columns['/d/']+'.json')).label;
     }
     try {
         await until(async () => (await html('/zh/d/')).includes('Before rename'));

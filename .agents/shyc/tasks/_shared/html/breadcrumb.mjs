@@ -6,9 +6,7 @@ import {extractBlocks} from './blocks.mjs';
 
 const textContent=html=>decodeHtmlAttribute(html.replace(/<[^>]*>/g,'')).trim();
 export function readNavigationResource(text,options) {
-  const prefix='(document.shycometBreadcrumbFragments ||= new Map()).set(document.currentScript.src,';
-  if(!text.startsWith(prefix)||!text.endsWith(');'))throw new Error('Invalid navigation resource wrapper');
-  const html=JSON.parse(text.slice(prefix.length,-2));
+  const html=JSON.parse(text);
   if(typeof html!=='string')throw new Error('Invalid navigation resource HTML');
   return readNavigationFragment(html,options);
 }
@@ -142,14 +140,14 @@ export function readBreadcrumbData(text,{directory,pagePath,cache=new Map()}={})
       throw new Error('Navigation columns is not a JSON object');
     if(typeof navigation.home!=='string'||!navigation.home.startsWith('/')||navigation.home.startsWith('//')||!navigation.home.endsWith('/'))
       throw new Error('Navigation home is not a site path');
-    if(typeof navigation.resources!=='string'||(!navigation.resources.endsWith('/')
+    if(typeof navigation.resources!=='string'||(!navigation.resources.endsWith('/columns/by-path-')
       &&(navigation.resources!==''||Object.keys(navigation.columns).length>0)))
       throw new Error('Navigation resources directory is missing');
     if(typeof navigation.default!=='string')throw new Error('Navigation default is not a column path');
     const keys=new Map(),hrefFor=key=>navigation.home+key.replace(/^\/+/,'');
     for(const [logicalPath,hash] of Object.entries(navigation.columns)) {
       if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw new Error('Invalid breadcrumb column hash for '+logicalPath);
-      const href=navigation.resources+hash+'.js';columnURLs[logicalPath]=href;
+      const href=navigation.resources+hash+'.json';columnURLs[logicalPath]=href;
       if(directory)columns[logicalPath]=readColumn(href,logicalPath,hrefFor(logicalPath),{directory,pagePath,cache});
       keys.set(normalizeLogicalPath(logicalPath),logicalPath);
     }

@@ -128,15 +128,15 @@ test('manual time trees partition Lastmod once, retain remainder articles and em
     assert.deepEqual(hrefs('archive/a',prefix),[prefix+'/archive/a/b/',...articleHrefs(['middle'],prefix)].sort());
     assert.deepEqual(hrefs('archive/a/b',prefix),[prefix+'/archive/a/b/reserved/',...articleHrefs(['start','fallback','override','offset'],prefix)].sort());
     assert.deepEqual(hrefs('archive/c',prefix),articleHrefs(['end'],prefix));
-    assert.deepEqual(hrefs('archive/empty',prefix),[]);
-    const direct=['archive','archive/a','archive/a/b','archive/c','archive/empty']
+    assert.deepEqual(mainRows('archive/empty',prefix),[]);
+    const direct=['archive','archive/a','archive/a/b','archive/c']
       .flatMap(route=>rows(route,prefix).rows.filter(row=>row.kind==='page').map(row=>row.href));
     assert.deepEqual(direct.sort(),articleHrefs(articles.map(([name])=>name),prefix),'Each source article belongs to exactly one direct list.');
     assert.equal(new Set(direct).size,direct.length);
   }
 });
 
-test('navigation columns publish flat shared HTML fragments with stable content fingerprints',()=>{
+test('navigation columns share JSON fragments at stable language and path addresses',()=>{
   const repeated=path.join(work,'same-content');passed(build(repeated));
   const languageURLs=[];
   for(const [,prefix] of locales){
@@ -149,29 +149,25 @@ test('navigation columns publish flat shared HTML fragments with stable content 
       assert.equal(typeof url,'string');
       if(second.columnURLs[logicalPath])assert.equal(second.columnURLs[logicalPath],url,'Articles reuse each column resource.');
       const text=fs.readFileSync(path.join(output,new URL(url,'https://example.test').pathname),'utf8');
-      assert.equal(url,'/site/navigation/'+createHash('sha256').update(text).digest('hex')+'.js');
+      const lang=prefix.slice(1)||'en';
+      assert.equal(url,'/columns/by-path-'+createHash('sha256').update(lang+'|'+logicalPath).digest('hex')+'.json');
       const fragment=readNavigationResource(text);
       assert.equal(fragment.logicalPath,logicalPath);
       assert.doesNotMatch(text,/aria-current=|<script\b/,'Shared fragments omit per-page selection and embedded JSON.');
       for(const row of fragment.rows.filter(row=>row.kind==='page'))
         assert.equal(new URLSearchParams(new URL(row.href,'https://example.test').hash.slice(1)).get('from'),
           logicalPath==='/d/'?null:logicalPath.slice(1,-1),'Only non-default article sources carry from.');
-      assert.match(url,/^\/site\/navigation\/[a-f0-9]{64}\.js$/,'Navigation resources use a flat content-addressed namespace.');
+      assert.match(url,/^\/columns\/by-path-[a-f0-9]{64}\.json$/,'Navigation resources use a flat path-based namespace.');
     }
     languageURLs.push(new Set(Object.values(article.columnURLs)));
   }
   assert.equal(new Set(languageURLs.flatMap(urls=>[...urls])).size,languageURLs.reduce((count,urls)=>count+urls.size,0),
     'Languages must not overwrite each other’s column resources.');
-  const emptyPayloads=locales.map(([,prefix])=>collectionPayload(output,'/archive/empty/',prefix+'/archive/empty/'));
-  assert.ok(emptyPayloads.every(payload=>payload.rows.length===0),'Empty collections publish their shared fragment.');
-  assert.equal(new Set(emptyPayloads.map(payload=>createHash('sha256').update(JSON.stringify(payload)).digest('hex'))).size,locales.length,
-    'Language-specific header links remain part of the content fingerprint.');
-  const resources=fs.readdirSync(path.join(output,'site/navigation'),{withFileTypes:true});
-  assert.ok(resources.every(entry=>entry.isFile()&&/^[a-f0-9]{64}\.js$/.test(entry.name)),
-    'Navigation resources contain no language, column path or items prefix.');
+  const resources=fs.readdirSync(path.join(output,'columns'),{withFileTypes:true});
   for(const entry of resources){
-    const content=fs.readFileSync(path.join(output,'site/navigation',entry.name));
-    assert.equal(entry.name,createHash('sha256').update(content).digest('hex')+'.js');
+    assert.ok(entry.isFile()&&/^by-path-[a-f0-9]{64}\.json$/.test(entry.name));
+    const fragment=readNavigationResource(fs.readFileSync(path.join(output,'columns',entry.name),'utf8'));
+    assert.notEqual(fragment.logicalPath,'/archive/empty/','An empty collection without consumers needs no fragment.');
   }
 });
 
@@ -186,7 +182,8 @@ test('time-tree rows share directory counts, navigation and ItemList without des
     const byCount=root.rows.filter(row=>row.kind==='section').sort((a,b)=>a.sort_count-b.sort_count);
     assert.deepEqual(byCount.map(row=>row.href),['empty','c','a'].map(name=>prefix+'/archive/'+name+'/'));
     for(const route of ['archive','archive/a','archive/a/b','archive/c','archive/empty']){
-      const html=read(route,prefix),visible=mainRows(route,prefix),current=rows(route,prefix);
+      const html=read(route,prefix),visible=mainRows(route,prefix);
+      const current=route==='archive/empty'?{rows:[]}:rows(route,prefix);
       assert.deepEqual(visible.map(row=>row.href.split('#')[0]).sort(),current.rows.map(row=>row.href).sort());
       for(const row of visible.filter(row=>row.href.includes('/p/range-')))
         assert.equal(new URLSearchParams(new URL(row.href,'https://example.test').hash.slice(1)).get('from'),route);
@@ -210,8 +207,8 @@ test('time-tree rows share directory counts, navigation and ItemList without des
     assert.ok(decoded.sources.some(source=>source.columns.some(column=>column.payload===decoded.defaultColumns[0].payload)),
       'Sources share the same ancestor payload.');
     for(const [logicalPath,url] of Object.entries(decoded.columnURLs)){
-      assert.match(manifest.columns[logicalPath],/^[a-f0-9]{64}$/,'Inline columns contain only content hashes.');
-      assert.match(url,/^\/site\/navigation\/[a-f0-9]{64}\.js$/);
+      assert.match(manifest.columns[logicalPath],/^[a-f0-9]{64}$/,'Inline columns contain only path hashes.');
+      assert.match(url,/^\/columns\/by-path-[a-f0-9]{64}\.json$/);
       const data=decoded.columns[logicalPath];
       assert.deepEqual(data,collectionPayload(output,logicalPath,prefix+logicalPath),'Navigation and collection use one shared payload.');
       assert.equal(data.logicalPath,logicalPath);assert.equal(typeof data.label,'string');assert.equal(typeof data.href,'string');
@@ -415,8 +412,8 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
     const data=readBreadcrumbData(await html('p/range-start/'));assert.equal(data.error,'');
     const url=data.columnURLs['/'+route+'/'];assert.equal(typeof url,'string');
     const text=await html(url.replace(/^\//,''));
-    assert.equal(url,'/site/navigation/'+createHash('sha256').update(text).digest('hex')+'.js',
-      'Preview HTML references the current fragment content fingerprint.');
+    assert.equal(url,'/columns/by-path-'+createHash('sha256').update('en|/'+route+'/').digest('hex')+'.json',
+      'Editing membership must keep the column URL stable.');
     const payload=readNavigationResource(text);assert.equal(payload.logicalPath,'/'+route+'/');
     return payload.rows.map(row=>({...row,href:new URL(row.href,base).pathname}));
   }

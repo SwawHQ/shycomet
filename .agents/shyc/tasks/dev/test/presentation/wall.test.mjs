@@ -70,7 +70,7 @@ test('home lineage is distinct from an absent source, including subpath deployme
  assert.equal(normalizeFromPath(''),'');assert.equal(normalizeFromPath('/'),'/');
  const url=new URL('https://example.test/base/zh/p/item/');applyFromPathToUrl(url,'/');
  assert.equal(new URLSearchParams(url.hash.slice(1)).get('from'),'/');
- const navigation=parseNavigation(JSON.stringify({home:'/base/zh/',resources:'/base/site/navigation/',columns:{'/':'fixture'},default:''}));
+ const navigation=parseNavigation(JSON.stringify({home:'/base/zh/',resources:'/base/columns/by-path-',columns:{'/':'fixture'},default:''}));
  const route=selectNavigationRoute(navigation,'/');assert.equal(route.root,'/base/zh/');
  assert.deepEqual(route.columns,[{column:'/'}]);assert.equal(navigation.columns['/'].href,'/base/zh/');
 });

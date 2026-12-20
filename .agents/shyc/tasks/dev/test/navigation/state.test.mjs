@@ -417,7 +417,7 @@ try {
 
     document.documentElement.dataset.collectionPath = '/d/wsl/';
     document.documentElement.dataset.navigation = JSON.stringify({
-        home: '/zh/', resources: '/site/navigation/', default: '/d/', columns: {},
+        home: '/zh/', resources: '/columns/by-path-', default: '/d/', columns: {},
     });
     window.location.href = 'https://example.test/zh/d/wsl/#sorts=_,name-asc';
     window.location.pathname = '/zh/d/wsl/';
@@ -481,7 +481,7 @@ try {
     const hashes = { discover: 'a'.repeat(64), windows: 'b'.repeat(64), unicode: 'c'.repeat(64), updated: 'd'.repeat(64), notes: 'f'.repeat(64) };
     const manifest = {
         home: '/zh/',
-        resources: '/base/site/navigation/',
+        resources: '/base/columns/by-path-',
         columns: {
             '/discover/': hashes.discover,
             '/discover/windows/': hashes.windows,
@@ -609,23 +609,15 @@ try {
             });
             const setLocation = href => history.replaceState(history.state, '', href);
             setLocation('/zh/p/contract-beta/#from=discover/windows');
-            const response = text => ({ ok: true, text: async () => text });
-            let loadScript;
-            const appendScript = document.head.appendChild.bind(document.head);
-            document.head.appendChild = script => {
-                if (script.localName !== 'script') return appendScript(script);
-                Promise.resolve(loadScript(script.src, script)).then(async result => {
-                    if (!result.ok) throw new Error('Failed');
-                    (document.shycometBreadcrumbFragments ||= new Map()).set(script.src, await result.text());
-                    script.onload?.();
-                }).catch(() => script.onerror?.());
-                return script;
-            };
+            const response = text => Response.json(text);
+            let loadColumn;
+            window.fetch = (url, options) => loadColumn(url.href, options);
             let release;
             const gate = new Promise(resolve => { release = resolve; }), requests = [];
-            loadScript = async (url, options) => {
+            loadColumn = async (url, options) => {
                 requests.push(url);
-                check(options.integrity.startsWith('sha256-'), 'Data scripts must verify their content hash.');
+                check(options.mode === 'same-origin' && options.redirect === 'error' && options.cache === 'no-cache',
+                    'Columns must revalidate without redirects or cross-origin requests.');
                 await gate;
                 return response(url.includes(hashes.discover) ? fragments.discover : fragments.windows);
             };
@@ -633,7 +625,7 @@ try {
             check(metadata.readNavigation() === cached, 'Unchanged manifests must remain cached.');
             same(columns.map(column => column.selected), ['/zh/discover/windows/', '/zh/p/contract-beta/'], 'Selection derives from path and URL.');
             check(columns[1].payload === null, 'Missing resources must retain unloaded-column state.');
-            check(source.readBreadcrumbColumn('/discover/工具/').url === manifest.resources + hashes.unicode + '.js', 'Unicode keys must resolve shared script resources.');
+            check(source.readBreadcrumbColumn('/discover/工具/').url === manifest.resources + hashes.unicode + '.json', 'Unicode keys must resolve shared JSON resources.');
             const first = loadColumns(columns), duplicate = loadColumns([...columns].reverse());
             check(requests.length === 2, 'Concurrent columns load in parallel and duplicate requests are shared.');
             release();await Promise.all([first, duplicate]);
@@ -720,37 +712,40 @@ try {
                 fragments.windows.replace('<bdi>Alpha</bdi>', '<div data-list-item>Extra marker</div><bdi>Alpha</bdi>'),
             ];
             for (const html of badFragments) {
-                loadScript = async () => response(html);
+                loadColumn = async () => response(html);
                 check((await loadColumns([unloaded]))[0].status === 'rejected', 'Malformed or active HTML must not enter the cache.');
                 check(source.readBreadcrumbColumn('/discover/windows/').payload === null, 'Failed fragments remain retryable.');
             }
-            loadScript = async () => ({ ok: false });
+            loadColumn = async () => ({ ok: false });
             check((await loadColumns([unloaded]))[0].status === 'rejected', 'HTTP failures remain retryable.');
-            loadScript = async () => response(fragments.windows.replace('>Beta<', '>Updated Beta<'));
+            loadColumn = async () => response(fragments.windows.replace('>Beta<', '>Updated Beta<'));
             check((await loadColumns([unloaded]))[0].status === 'fulfilled', 'A failed fragment can be retried.');
             check(source.readBreadcrumbColumn('/discover/windows/').payload.template.content.textContent.includes('Updated Beta'), 'Retry uses the new HTML.');
             check(!loaded[1].payload.template.content.textContent.includes('Updated Beta'), 'The old cached snapshot remains unchanged.');
 
-            let invalidRequests = 0;loadScript = async () => { invalidRequests++;throw new Error('Unexpected request'); };
+            let invalidRequests = 0;loadColumn = async () => { invalidRequests++;throw new Error('Unexpected request'); };
             for (const url of ['https://outside.test/column.js', 'blob:https://example.test/resource', '']) {
                 check((await loadColumns([{ key: '/missing/', url }]))[0].status === 'rejected', 'Invalid resource URLs fail before fetch.');
             }
             check(invalidRequests === 0, 'Cross-origin and missing resources must not be fetched.');
             const invalidHash = structuredClone(manifest);invalidHash.columns['/discover/windows/'] = 'not-a-hash';
             document.documentElement.dataset.navigation = JSON.stringify(invalidHash);
-            check(source.readBreadcrumbColumn('/discover/windows/').url === '', 'Only content-hash resource names are accepted.');
+            check(source.readBreadcrumbColumn('/discover/windows/').url === '', 'Only path-hash resource names are accepted.');
             const nativeTimeout = window.setTimeout, nativeClear = window.clearTimeout;
             let abort, cleared = false;
             window.setTimeout = (callback, delay) => { check(delay === 8000, 'Requests must keep the eight-second bound.');abort = callback;return 1; };
             window.clearTimeout = () => { cleared = true; };
-            loadScript = () => new Promise(() => {});
+            loadColumn = (url, { signal }) => new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+            });
             try {
-                const timed = loadColumns([{ key: '/timeout/', url: manifest.resources + 'e'.repeat(64) + '.js' }]);
-                abort();check((await timed)[0].status === 'rejected' && cleared, 'A stalled request must abort and clear its timer.');
+                const timed = loadColumns([{ key: '/timeout/', url: manifest.resources + 'e'.repeat(64) + '.json' }]);
+                abort();
+                check((await timed)[0].status === 'rejected' && cleared, 'A stalled request must abort and clear its timer.');
             } finally {window.setTimeout = nativeTimeout;window.clearTimeout = nativeClear;}
 
             document.documentElement.dataset.navigation = JSON.stringify(manifest);
-            loadScript = async url => response(url.includes(hashes.notes) ? fragments.notes : fragments.discover);
+            loadColumn = async url => response(url.includes(hashes.notes) ? fragments.notes : fragments.discover);
             const startPending = () => document.documentElement.setAttribute('data-breadcrumb-pending', 'true');
             setLocation('/zh/p/contract-beta/?keep=%2f+value#from=discover&sorts=date-asc&anchor=chapter');
             startPending();await entry.initializeBreadcrumbNavigation();
@@ -764,13 +759,13 @@ try {
             check(fragment.readFieldValue(location.hash, 'from') === '' && fragment.readAnchor(location.hash) === 'chapter', 'Missing terminal references preserve anchors.');
 
             const unavailable = structuredClone(manifest);unavailable.columns['/discover/'] = '1'.repeat(64);
-            document.documentElement.dataset.navigation = JSON.stringify(unavailable);loadScript = async () => ({ ok: false });
+            document.documentElement.dataset.navigation = JSON.stringify(unavailable);loadColumn = async () => ({ ok: false });
             setLocation('/zh/p/contract-beta/#from=discover');startPending();await entry.initializeBreadcrumbNavigation();
             check(fragment.readFieldValue(location.hash, 'from') === 'discover' && readColumns()[0].hasAttribute('data-breadcrumb-failed'),
                 'Network failure must preserve the requested path and error column.');
             const own = structuredClone(manifest);own.default = '/discover/';delete own.columns['/discover/windows/'];
             document.documentElement.dataset.navigation = JSON.stringify(own);document.documentElement.dataset.collectionPath = '/discover/windows/';
-            loadScript = async () => { throw new Error('Own main list must not require its missing resource'); };
+            loadColumn = async () => { throw new Error('Own main list must not require its missing resource'); };
             setLocation('/zh/discover/windows/?keep=%2f+value#from=discover/windows&sorts=date-asc,name-desc&anchor=chapter');startPending();await entry.initializeBreadcrumbNavigation();
             check(fragment.readFieldValue(location.hash, 'from') === '', 'Own collection sources are redundant and must be removed.');
             check(location.search === '?keep=%2f+value' && fragment.readFieldValue(location.hash, 'sorts') === 'date-asc,name-desc'
@@ -785,7 +780,7 @@ try {
             const race = structuredClone(manifest);race.columns['/discover/'] = '3'.repeat(64);race.columns['/discover/windows/'] = '2'.repeat(64);
             document.documentElement.dataset.navigation = JSON.stringify(race);delete document.documentElement.dataset.collectionPath;
             let releaseRace;const raceGate = new Promise(resolve => { releaseRace = resolve; });
-            loadScript = async url => { if (url.includes('2'.repeat(64))) await raceGate;
+            loadColumn = async url => { if (url.includes('2'.repeat(64))) await raceGate;
                 return response(url.includes('2'.repeat(64)) ? fragments.windows : fragments.discover); };
             setLocation('/zh/p/contract-beta/#from=discover/windows');startPending();const older = entry.initializeBreadcrumbNavigation();
             setLocation('/zh/p/contract-beta/#from=notes');startPending();await entry.initializeBreadcrumbNavigation();
@@ -793,7 +788,7 @@ try {
             check(shell.innerHTML === currentHTML && currentNodes.every((node, index) => node === readColumns()[index]), 'An older request must not overwrite the current DOM.');
             check(fragment.readFieldValue(location.hash, 'from') === 'notes', 'An older request must not clear a newer source.');
 
-            loadScript = async () => { invalidRequests++;throw new Error('Root navigation must not fetch'); };
+            loadColumn = async () => { invalidRequests++;throw new Error('Root navigation must not fetch'); };
             setLocation('/zh/p/contract-beta/#from=discover/windows');root.refreshRootSelection();
             check(document.querySelector('[data-root-navigation] [aria-current=page]').dataset.rootHref === '/zh/discover/', 'Root selection uses metadata alone.');
             setLocation('/zh/p/contract-beta/#from=unregistered');root.refreshRootSelection();

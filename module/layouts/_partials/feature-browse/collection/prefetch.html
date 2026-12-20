@@ -1,8 +1,11 @@
 {{- $column := index .columns_by_href .page.RelPermalink | default dict -}}
 {{- if not $column -}}
-  {{- $column = (partial "feature-browse/navigation/source/page-model.html" (dict "page" .page)).currentColumn -}}
+  {{- /* Unlisted collections must warm the same fallback used by their descendants. */ -}}
+  {{- $column = partialCached "feature-browse/navigation/source/fallback-model.html" .page .page.Language.Lang .page.Path -}}
 {{- end -}}
-<link rel="prefetch" href="{{ $column.payloadUrl }}">
+{{- if $column.rows -}}
+<meta name="warm-column" content="{{ (urls.Parse $column.payloadResource.Permalink).EscapedPath }}">
+{{- end -}}
 {{- if not .has_breadcrumb_columns -}}
 <link rel="prefetch" as="script" href="{{ .runtime.RelPermalink }}">
 {{- end -}}

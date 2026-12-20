@@ -513,8 +513,8 @@ test('custom startup waits for navigation and recovers after a fragment failure'
     await page.addInitScript(recordRuntime);
     let release;const gate=new Promise(resolve=>{release=resolve;});
     const handler=async route=>{await gate;await (failed?route.abort('failed'):route.continue());};
-    await page.route('**/site/navigation/*.js',handler);
-    const requested=page.waitForRequest('**/site/navigation/*.js');
+    await page.route('**/columns/by-path-*.json',handler);
+    const requested=page.waitForRequest('**/columns/by-path-*.json');
     try {
       await page.goto(baseUrl+article+'?prefetch-backend=link#from=d/prefetch-scopes/child&sorts=name-desc,date-asc,_',{waitUntil:'domcontentloaded'});
       await requested;
@@ -529,7 +529,7 @@ test('custom startup waits for navigation and recovers after a fragment failure'
         'Startup must capture links after navigation loads, once per URL.');
       await page.evaluate(()=>{const root=document.documentElement;root.setAttribute('data-breadcrumb-pending','true');root.removeAttribute('data-breadcrumb-pending');});
       assert.deepEqual(await page.evaluate(()=>window.__shycPrefetchTrace.links),warmed,'Later navigation state changes must not restart prefetch.');
-    }finally{release();await page.unroute('**/site/navigation/*.js',handler);}
+    }finally{release();await page.unroute('**/columns/by-path-*.json',handler);}
   }})));
 });
 

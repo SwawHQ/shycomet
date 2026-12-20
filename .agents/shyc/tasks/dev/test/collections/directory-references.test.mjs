@@ -211,7 +211,8 @@ test('ancestor fragments change only when descendant counts or dates reorder the
       .find(block=>extractStartTags(block.inner,'a').some(tag=>extractTagAttribute(tag,'href')===column+'a/')).open;
     assert.equal(extractTagAttribute(row,'data-sort-count'),String(count));
     assert.equal(extractTagAttribute(row,'data-sort-date'),date+'000000');
-    return {html,url:data.columnURLs[column]};
+    const url=data.columnURLs[column];
+    return {html,url,content:fs.readFileSync(path.join(directory,url),'utf8')};
   };
   try {
     write(path.join(root,'_index.md'),directoryPage('Catalog','','default_sort: name-asc'));
@@ -223,10 +224,13 @@ test('ancestor fragments change only when descendant counts or dates reorder the
     add('a','a2','2026-03-01');
     const tie=snapshot('tie',2,'20260301','a');
     assert.equal(tie.url,initial.url);
+    assert.equal(tie.content,initial.content);
     assert.equal(tie.html,initial.html,'A sibling detail page must stay byte-identical.');
     add('a','a3','2026-04-01');
     const changed=snapshot('reorder',3,'20260401','b');
-    assert.notEqual(changed.url,tie.url);
+    assert.equal(changed.url,tie.url);
+    assert.notEqual(changed.content,tie.content);
+    assert.equal(changed.html,tie.html,'A column reorder must not change the HTML that references it.');
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
 
@@ -843,6 +847,12 @@ test('aggregate feeds share unique articles and hidden-directory fallbacks omit 
     assert.ok(hiddenHtml.includes('/p/fallback/'));
     assert.ok(!hiddenHtml.includes('/p/linked/'));
     assert.ok(!hiddenHtml.includes('/p/json/'));
+    const hint=extractStartTags(read('/library/not-listed/','index.html',destination),'meta')
+      .find(tag=>extractTagAttribute(tag,'name')==='warm-column');
+    const child=readBreadcrumbData(read('/p/fallback/','index.html',destination),{directory:destination});
+    assert.equal(child.error,'');
+    assert.equal(child.columnURLs['/library/not-listed/'],extractTagAttribute(hint,'content'));
+    assert.equal(child.columns['/library/not-listed/'].rows.length,1);
     const hiddenFeed=read('/library/not-listed/','index.xml',destination);
     assert.equal([...hiddenFeed.matchAll(/<guid>/g)].length,1);
     assert.ok(hiddenFeed.includes('/p/fallback/'));
@@ -875,7 +885,7 @@ test('dotted and Unicode references retain encoded source URLs on a site subpath
       const logicalPath=Object.keys(data.columnURLs).find(value=>decodeURIComponent(value)==='/library/'+name+'/');
       assert.ok(logicalPath,'Unicode ordinary and fallback columns publish resource URLs.');
       const url=data.columnURLs[logicalPath],relative=decodeURIComponent(new URL(url,'https://example.test').pathname).slice('/base/'.length);
-      assert.match(relative,/^site\/navigation\/[a-f0-9]{64}\.js$/,'Unicode columns use the same flat content-addressed namespace.');
+      assert.match(relative,/^columns\/by-path-[a-f0-9]{64}\.json$/,'Unicode columns use the same flat path-based namespace.');
       assert.doesNotMatch(url,/%/,'Resource paths do not contain encoded language or column names.');
       const payload=readNavigationResource(fs.readFileSync(path.join(destination,relative),'utf8'));
       assert.equal(payload.logicalPath,logicalPath,'Decoded URL paths name the actual fragment file.');

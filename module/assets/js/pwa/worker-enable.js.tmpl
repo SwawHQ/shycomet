@@ -128,7 +128,7 @@ async function openGeneration(version) {
         caches.open(NAVIGATION_CACHE_PREFIX + version),
         caches.open(VERSIONED_ASSET_CACHE_PREFIX + version),
     ]);
-    return { version, navigationCache, assetCache, warmupTasks: new Map() };
+    return { version, navigationCache, assetCache, warmupTasks: new Map(), pendingColumns: new Map() };
 }
 
 async function cleanupVersionedCaches(generation) {
@@ -260,10 +260,22 @@ async function updateNavigationCache(request, cache, route, waitForAssetWarmup =
     }
 }
 
+function isColumnPath(pathname) {
+    return /\/columns\/by-path-[a-f0-9]{64}\.json$/.test(pathname);
+}
+
+async function isColumnResponse(response) {
+    // A fallback page or truncated JSON must not block retries for this whole version.
+    if (response.redirected || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') || '')) return false;
+    const html = await response.clone().json().catch(() => null);
+    return typeof html === 'string' && !!html.trim();
+}
+
 async function updateAssetCache(request, cache, route, signal) {
     try {
         const response = await fetchCacheResponse(request, route, signal);
-        if (isCacheableAssetResponse(response)) {
+        if (isCacheableAssetResponse(response) && (!isColumnPath(getRequestPathname(request))
+            || await isColumnResponse(response))) {
             await cache.put(request, response.clone());
         }
         return response;
@@ -386,6 +398,29 @@ async function handleAssetRequest(request, pathname) {
     const generation = await getCurrentGeneration();
     const cache = await getCacheForRoute(route, generation);
     if (!cache) return fetchCacheResponse(request, route);
+
+    if (route.bucket === 'versioned' && generation && !new URL(request.url).search
+        && isColumnPath(pathname)) {
+        // Wait only for the same generation's cache write. Each reader gets
+        // its own Cache.match response, including the normal Vary checks.
+        const pending = generation.pendingColumns;
+        const previous = pending.get(request.url);
+        if (previous) {
+            await previous.catch(() => {});
+        } else {
+            const task = readOrFetchAsset(request, cache, route);
+            pending.set(request.url, task);
+            try {
+                return await task;
+            } finally {
+                pending.delete(request.url);
+            }
+        }
+    }
+    return readOrFetchAsset(request, cache, route);
+}
+
+async function readOrFetchAsset(request, cache, route) {
     const cachedResponse = await cache.match(request);
     if (cachedResponse) {
         return cachedResponse;

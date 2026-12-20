@@ -106,3 +106,9 @@ path = "/pagefind/*"
 http.headers.Cache-Control = "no-cache, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "versioned"
+
+[[routes]]
+path = "/columns/*"
+http.headers.Cache-Control = "no-cache, max-age=0, must-revalidate"
+http.cloudflare.pages.unset = ["Cache-Control"]
+sw.bucket = "versioned"

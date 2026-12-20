@@ -18,11 +18,6 @@ import {extractBlocks} from '../../../_shared/html/blocks.mjs';
 import {extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 
 const waitForCondition=(page,fn,arg)=>page.waitForFunction(fn,arg,{polling:20});
-async function afterPaintIfReady(page) {
-  const blocked=await page.evaluate(()=>document.createElement('script').blocking?.supports('render')
-    &&!!document.head.querySelector('script[blocking~=render][src*="/site/navigation/"]'));
-  if(!blocked)await afterPaint(page);
-}
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url));
 const parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/browser-nav-fragments');
 const article='/p/shycomet/',slowSource='/products/themes/',fastSource='/articles-all/';
@@ -37,7 +32,7 @@ async function breadcrumbData(page,logicalPath){
     const terminal=logicalPath===null?navigation.default:logicalPath;
     const segments=terminal.split('/').filter(Boolean),paths=segments.map((_,index)=>'/'+segments.slice(0,index+1).join('/')+'/');
     if(!paths.every(key=>navigation.columns[key]))throw new Error('Fixture column is missing '+terminal);
-    const url=key=>navigation.resources+navigation.columns[key]+'.js';
+    const url=key=>navigation.resources+navigation.columns[key]+'.json';
     const columnUrls=paths.map(url);
     return {urls:[...new Set(columnUrls)],columnUrls,
       all:Object.keys(navigation.columns).map(url),paths,error:navigation.error};
@@ -55,7 +50,7 @@ async function snapshot(page){return page.evaluate(()=>({
     entries:[...node.querySelectorAll('[data-list-entry]')].map(link=>({href:link.getAttribute('href'),current:link.getAttribute('aria-current')}))
   }))
 }));}
-function fragmentPath(request){const pathname=new URL(request.url()).pathname;return pathname.startsWith('/site/navigation/')?pathname:'';}
+function fragmentPath(request){const pathname=new URL(request.url()).pathname;return pathname.startsWith('/columns/')?pathname:'';}
 function fragmentLogicalPath(request){return publishedColumns.get(fragmentPath(request))||'';}
 function checkResult(result){assert.equal(result.totals.failed,0,JSON.stringify(result.scenarios));}
 
@@ -94,11 +89,11 @@ before(()=>{
   const result=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+config,'--destination',output],
     {cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:60000});
   assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);
-  for(const name of fs.readdirSync(path.join(output,'site/navigation'))){
-    assert.match(name,/^[a-f0-9]{64}\.js$/,'The fixture must publish flat content-addressed HTML fragment files.');
-    const payload=readNavigationResource(fs.readFileSync(path.join(output,'site/navigation',name),'utf8'));
-    publishedColumns.set('/site/navigation/'+name,payload.logicalPath);
-    publishedHrefs.set('/site/navigation/'+name,payload.href);
+  for(const name of fs.readdirSync(path.join(output,'columns'))){
+    assert.match(name,/^by-path-[a-f0-9]{64}\.json$/,'Each column has a stable JSON address.');
+    const payload=readNavigationResource(fs.readFileSync(path.join(output,'columns',name),'utf8'));
+    publishedColumns.set('/columns/'+name,payload.logicalPath);
+    publishedHrefs.set('/columns/'+name,payload.href);
   }
 });
 after(()=>{if(work){assert.equal(path.dirname(work),parent);fs.rmSync(work,{recursive:true,force:true});}});
@@ -121,7 +116,7 @@ test('default path HTML contains prefix resources without routes or sibling rows
     'The browser reserves the breadcrumb columns before parsing main.');
   const data=JSON.parse(extractTagAttribute(body,'data-navigation')),segments=data.default.split('/').filter(Boolean);
   assert.ok(segments.length>=2);assert.ok(Object.values(data.columns).every(hash=>/^[a-f0-9]{64}$/.test(hash)));
-  assert.equal(data.home,'/');assert.equal(data.resources,'/site/navigation/');
+  assert.equal(data.home,'/');assert.equal(data.resources,'/columns/by-path-');
   for(const key of ['routes','from','paths'])assert.equal(data[key],undefined);
   assert.equal(extractTagAttribute(body,'data-default-breadcrumb-columns'),'');
   assert.ok(extractStartTags(html,'a').some(tag=>extractTagAttribute(tag,'data-root-href')),'Root navigation remains in HTML.');
@@ -143,7 +138,7 @@ test('rendered default collection links omit sorting fragments and declare child
   const main=extractBlocks(html,'main')[0].inner;
   const column=[...publishedColumns].find(([,logicalPath])=>logicalPath==='/plain/')[0];
   const resource=fs.readFileSync(path.join(output,column),'utf8');
-  const fragment=JSON.parse(resource.slice(resource.indexOf('document.currentScript.src,')+'document.currentScript.src,'.length,-2));
+  const fragment=JSON.parse(resource);
   for(const markup of [main,fragment]){
     const rows=extractBlocks(markup,markup===fragment?'a':'div',tag=>/\sdata-list-item(?:\s|=|>)/.test(tag));
     const names=rows.find(row=>extractStartTags(row.html,'a').some(tag=>extractTagAttribute(tag,'href')==='/plain/names/'));
@@ -162,37 +157,37 @@ test('external navigation handles slow, stale, failed and offline column request
   const scenarios=[{id:'default-columns-load-from-fragments',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;}),requests=[],responses=[];
     page.on('response',response=>{if(fragmentPath(response.request()))responses.push(response.headers()['content-type']);});
-    await page.route('**/site/navigation/**',async route=>{requests.push(fragmentPath(route.request()));assert.ok(!route.request().headers().accept?.includes('text/html'),'Fragments must remain asset requests in the service worker.');await gate;await route.continue();});
+    await page.route('**/columns/**',async route=>{requests.push(fragmentPath(route.request()));assert.ok(!route.request().headers().accept?.includes('text/html'),'Fragments must remain asset requests in the service worker.');await gate;await route.continue();});
     try{
       await page.goto(baseUrl+article,{waitUntil:'domcontentloaded'});
       const expected=await defaultData(page);assert.ok(expected.hrefs.length>=2);
       await waitForCondition(page,()=>document.documentElement.hasAttribute('data-breadcrumb-pending'));
       await page.evaluate(()=>{window.reservedDefaultColumns=[...document.querySelectorAll('[data-breadcrumb-column]')];});
-      await afterPaintIfReady(page);const held=await snapshot(page);
+      await afterPaint(page);const held=await snapshot(page);
       assert.equal(await page.locator('[data-breadcrumb-column] [data-list-entry]').count(),0,
         'Default path rows must not be embedded in HTML or rendered before their fragments loads.');
       assert.equal(held.widths.length,expected.hrefs.length);
       assert.ok(await page.locator('[data-root-navigation] a').count());
       assert.ok(await page.locator('main').isVisible());
-      release();await waitForBrowse(page);await afterPaintIfReady(page);const ready=await snapshot(page);
+      release();await waitForBrowse(page);await afterPaint(page);const ready=await snapshot(page);
       assert.equal(ready.x,held.x);assert.equal(ready.scrollX,held.scrollX);assert.deepEqual(ready.widths,held.widths);
       assert.equal(await page.evaluate(()=>window.reservedDefaultColumns.every((node,index)=>
         node===document.querySelectorAll('[data-breadcrumb-column]')[index])),true);
       assert.deepEqual([...requests].sort(),expected.urls.sort(),'Default paths must load only their own HTML columns, once each.');
       assert.deepEqual(ready.columns.map(column=>column.href),expected.hrefs);
       assert.ok(ready.columns.some(column=>column.entries.length>1),'Loaded HTML must supply the siblings absent from HTML.');
-      assert.equal(responses.length,expected.urls.length);assert.ok(responses.every(type=>type.startsWith('text/javascript')),'The browser must load shared navigation scripts.');
+      assert.equal(responses.length,expected.urls.length);assert.ok(responses.every(type=>type.startsWith('application/json')));
       return {columns:expected.urls.length};
     }finally{release();}
   }},{id:'default-column-failures-keep-reserved-containers',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;});
-    await page.route('**/site/navigation/**',async route=>{await gate;return route.fulfill({status:404,contentType:'text/plain',body:'{}'});});
+    await page.route('**/columns/**',async route=>{await gate;return route.fulfill({status:404,contentType:'text/plain',body:'{}'});});
     let held;
     try{
-      await page.goto(baseUrl+article,{waitUntil:'domcontentloaded'});await afterPaintIfReady(page);held=await snapshot(page);
+      await page.goto(baseUrl+article,{waitUntil:'domcontentloaded'});await afterPaint(page);held=await snapshot(page);
       await page.evaluate(()=>{window.reservedFailedColumns=[...document.querySelectorAll('[data-breadcrumb-column]')];});
     }finally{release();}
-    await waitForBrowse(page);await afterPaintIfReady(page);
+    await waitForBrowse(page);await afterPaint(page);
     const expected=await defaultData(page),failed=await snapshot(page);
     assert.deepEqual(failed.columns.map(column=>column.path),expected.paths);
     assert.equal(failed.widths.length,expected.paths.length);assert.ok(failed.widths.every(width=>width>0));
@@ -212,14 +207,14 @@ test('external navigation handles slow, stale, failed and offline column request
     return {columns:columns.length};
   }},{id:'readonly-column-retry-on-sort-state',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let failing=true,attempts=0;
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       if(fragmentLogicalPath(route.request())==='/plain/readonly/'){
         attempts++;
         if(failing)return route.fulfill({status:404,contentType:'text/plain',body:'{}'});
       }
       await route.continue();
     });
-    await page.goto(baseUrl+'/p/fragment-readonly-a/',{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+'/p/fragment-readonly-a/',{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const column=page.locator('.breadcrumb-column[data-breadcrumb-column-path="/plain/readonly/"]');
     assert.equal(await column.locator('[data-list-entry]').count(),0);
     assert.notEqual(await column.getAttribute('data-breadcrumb-failed'),null);
@@ -228,7 +223,7 @@ test('external navigation handles slow, stale, failed and offline column request
     await page.evaluate(()=>{location.hash='sorts=name-desc';});
     await waitForCondition(page,()=>document.querySelector('.breadcrumb-column[data-breadcrumb-column-path="/plain/readonly/"]')
       &&!document.querySelector('.breadcrumb-column[data-breadcrumb-column-path="/plain/readonly/"]').hasAttribute('data-breadcrumb-failed'));
-    await waitForBrowse(page);await afterPaintIfReady(page);
+    await waitForBrowse(page);await afterPaint(page);
     assert.equal(await column.locator('[data-list-entry]').count(),2,'A non-sortable column must also restore its complete rows after retry.');
     assert.equal(await column.locator('[data-breadcrumb-sort-toggle]').count(),0);
     assert.equal(attempts,2,'The sort-state change must retry the failed column once.');
@@ -236,7 +231,7 @@ test('external navigation handles slow, stale, failed and offline column request
   }},{id:'unicode-default-columns-load-fragments',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     const requests=[],responses=[];page.on('request',request=>{const pathname=fragmentPath(request);if(pathname)requests.push(pathname);});
     page.on('response',response=>{const pathname=fragmentPath(response.request());if(pathname)responses.push({path:pathname,status:response.status()});});
-    await page.goto(baseUrl+'/p/fragment-unicode-a/',{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+'/p/fragment-unicode-a/',{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const expected=await defaultData(page),href=expected.hrefs.at(-1);
     const column=page.locator('[data-breadcrumb-collection-href='+JSON.stringify(href)+']');
     const metadata=await page.evaluate(()=>JSON.parse(document.documentElement.dataset.navigation));
@@ -252,7 +247,7 @@ test('external navigation handles slow, stale, failed and offline column request
     id:delayed===slowSource?'slow-terminal-keeps-first-column-visible':'slow-ancestor-keeps-last-column-visible',
     kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;}),requests=[];
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       requests.push(fragmentPath(route.request()));
       if(fragmentLogicalPath(route.request())===delayed)await gate;
       await route.continue();
@@ -267,7 +262,7 @@ test('external navigation handles slow, stale, failed and offline column request
         return column?.querySelector('[data-list-entry]')&&getComputedStyle(column).opacity==='1'
           &&getComputedStyle(column).pointerEvents!=='none';
       },firstReady);
-      await afterPaintIfReady(page);const held=await snapshot(page);
+      await afterPaint(page);const held=await snapshot(page);
       assert.ok(await page.locator('main').isVisible(),'The article must remain visible while columns load.');
       assert.equal(held.widths.length,expected.hrefs.length,'All breadcrumb columns must be reserved before fragments arrive.');
       assert.equal(await page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+delayed+'"]').getAttribute('tabindex'),null,
@@ -287,7 +282,7 @@ test('external navigation handles slow, stale, failed and offline column request
       await visible.evaluate(column=>{window.earlyColumnList=column.firstElementChild;});
       await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]+'&sorts=name-desc,name-desc');
       await waitForCondition(page,key=>document.querySelector('.breadcrumb-column[data-breadcrumb-column-path="'+key+'"] [data-sort-indicator]')?.textContent==='↑',firstReady);
-      release();await waitForBrowse(page);await afterPaintIfReady(page);
+      release();await waitForBrowse(page);await afterPaint(page);
       const ready=await snapshot(page);
       assert.equal(ready.x,held.x,'Filling columns must keep the article at its reserved position.');
       assert.equal(ready.scrollX,held.scrollX);assert.deepEqual(ready.widths,held.widths);
@@ -301,7 +296,7 @@ test('external navigation handles slow, stale, failed and offline column request
     }finally{release();}
   }})),{id:'source-race-and-cache',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;}),requests=[];
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       const pathname=fragmentPath(route.request());requests.push(pathname);
       if(fragmentLogicalPath(route.request()).startsWith('/products/'))await gate;
       await route.continue();
@@ -316,11 +311,11 @@ test('external navigation handles slow, stale, failed and offline column request
       assert.deepEqual((await snapshot(page)).columns.map(column=>column.href),fast.hrefs);
       const finished=page.waitForResponse(response=>new URL(response.url()).pathname===slow.urls.at(-1));
       release();await finished;
-      await afterPaintIfReady(page);
+      await afterPaint(page);
       assert.deepEqual((await snapshot(page)).columns.map(column=>column.href),fast.hrefs,'An older response must not replace the new source.');
       await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]);
       await page.locator('[data-breadcrumb-collection-href='+JSON.stringify(slow.hrefs.at(-1))+']').waitFor();
-      await waitForBrowse(page);await afterPaintIfReady(page);
+      await waitForBrowse(page);await afterPaint(page);
       assert.deepEqual((await snapshot(page)).columns.map(column=>column.href),slow.hrefs);
       for(const url of new Set([...slow.urls,...fast.urls]))assert.equal(requests.filter(value=>value===url).length,1,
         'A shared or previously loaded column must reuse the same request.');
@@ -329,7 +324,7 @@ test('external navigation handles slow, stale, failed and offline column request
   }},{id:'shared-ancestor-updates-selection',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     const next='/products/another/',requests=[];
     let release;const gate=new Promise(resolve=>{release=resolve;});
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       requests.push(fragmentPath(route.request()));
       if(fragmentLogicalPath(route.request())===next)await gate;
       await route.continue();
@@ -352,7 +347,7 @@ test('external navigation handles slow, stale, failed and offline column request
       assert.equal(new URLSearchParams(header.hash.slice(1)).get('from'),'products/another',
         'The preserved ancestor header must follow the new lineage before its terminal arrives.');
       assert.equal(await page.locator('nav.breadcrumb-column').last().locator('[data-list-entry]').count(),0);
-      release();await waitForBrowse(page);await afterPaintIfReady(page);
+      release();await waitForBrowse(page);await afterPaint(page);
       const ready=await snapshot(page);
       assert.deepEqual(ready.columns.map(column=>column.path),['/products/',next]);
       assert.equal(ready.x,held.x);assert.equal(ready.scrollX,held.scrollX);assert.deepEqual(ready.widths,held.widths);
@@ -370,14 +365,14 @@ test('external navigation handles slow, stale, failed and offline column request
     }finally{release();}
   }},{id:'default-breadcrumb-after-source-change',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     const sorts='sorts=name-asc,name-asc';
-    await page.goto(baseUrl+article+'#'+sorts,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+article+'#'+sorts,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     await waitForCondition(page,()=>[...document.querySelectorAll('[data-breadcrumb-column] [data-sort-indicator]')]
       .every(node=>node.textContent==='↓'));
     const expected=(await snapshot(page)).columns;
     assert.ok(expected.length>0,'The fixture needs a default directory path.');
     for(const hash of [sorts,'from=missing&'+sorts,'from=articles&'+sorts]){
       await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]);await waitForBrowse(page);
-      await page.evaluate(hash=>{location.hash=hash;},hash);await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.evaluate(hash=>{location.hash=hash;},hash);await waitForBrowse(page);await afterPaint(page);
       assert.deepEqual((await snapshot(page)).columns,expected,
         'Clearing or invalidating the source must restore the sorted default rows and their link state.');
     }
@@ -386,7 +381,7 @@ test('external navigation handles slow, stale, failed and offline column request
   scenarios.push({id:'missing-terminal-skips-candidate-request',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     const requests=[];page.on('request',request=>{const pathname=fragmentPath(request);if(pathname)requests.push(pathname);});
     await page.goto(baseUrl+article+'?keep=%2F+value#anchor=reading&from=missing&sorts=name-asc,name-asc',{waitUntil:'load'});
-    await waitForBrowse(page);await afterPaintIfReady(page);
+    await waitForBrowse(page);await afterPaint(page);
     const expected=await defaultData(page),url=new URL(page.url()),fields=new URLSearchParams(url.hash.slice(1));
     assert.deepEqual((await snapshot(page)).columns.map(column=>column.path),expected.paths);
     assert.deepEqual(requests.sort(),expected.urls.sort(),'An unknown terminal must request only the default prefixes.');
@@ -395,7 +390,7 @@ test('external navigation handles slow, stale, failed and offline column request
     return {requests:requests.length};
   }},{id:'existing-ancestor-validates-before-default',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;}),requests=[];
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       requests.push(fragmentPath(route.request()));
       if(fragmentLogicalPath(route.request())==='/products/')await gate;
       await route.continue();
@@ -403,12 +398,12 @@ test('external navigation handles slow, stale, failed and offline column request
     try{
       await page.goto(baseUrl+article+'?keep=%2F+value#anchor=reading&from=products&sorts=name-asc,name-asc',{waitUntil:'domcontentloaded'});
       await waitForCondition(page,()=>document.documentElement.hasAttribute('data-breadcrumb-pending'));
-      await afterPaintIfReady(page);
+      await afterPaint(page);
       const candidate=await sourceData(page,'/products/');
       assert.deepEqual(requests,candidate.urls,'An existing terminal must be checked before its candidate is rejected.');
       assert.equal((await snapshot(page)).widths.length,1,'The candidate may reserve its own prefix count before validation.');
       assert.equal(await page.locator('[data-root-navigation] .is-current').getAttribute('data-root-href'),'/products/');
-      release();await waitForBrowse(page);await afterPaintIfReady(page);
+      release();await waitForBrowse(page);await afterPaint(page);
       const expected=await defaultData(page),ready=await snapshot(page),url=new URL(page.url()),fields=new URLSearchParams(url.hash.slice(1));
       assert.deepEqual(ready.columns.map(column=>column.path),expected.paths);
       assert.equal(ready.widths.length,expected.paths.length,'An invalid ancestor must restore the default prefix count.');
@@ -425,13 +420,13 @@ test('external navigation handles slow, stale, failed and offline column request
       for(const hash of ['','#from='+collection.slice(1,-1)]){
         await page.goto('about:blank');
         requests.length=0;
-        await page.goto(baseUrl+collection+hash,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+        await page.goto(baseUrl+collection+hash,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
         assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).has('from'),false,'Collections must use their own path without from.');
         const expected=await defaultData(page);
         assert.deepEqual((await snapshot(page)).columns.map(column=>column.path),expected.paths);
-        const warm=await page.locator('head link[rel=prefetch]').getAttribute('href');
+        const warm=await page.locator('head meta[name=warm-column]').getAttribute('content');
         assert.deepEqual(requests.filter(url=>url!==warm).sort(),expected.urls.sort());
-        assert.ok(requests.filter(url=>url===warm).length<=1,'The current collection may only prefetch its shared fragment once.');
+        assert.ok(!requests.includes(warm),'Without SW the collection must not download a column just to revalidate it.');
         const initialRequests=[...requests].sort();
         assert.ok(await page.locator('main [data-list-entry]').count());
         const toggle=page.locator('.breadcrumb-column[data-breadcrumb-column-path="'+parent+'"] [data-breadcrumb-sort-toggle]');
@@ -450,20 +445,20 @@ test('external navigation handles slow, stale, failed and offline column request
         assert.ok(links.length>0,'Each collection must contain an article.');
         for(const href of links)assert.equal(new URLSearchParams(new URL(href).hash.slice(1)).get('from'),articleSource,'Article links must retain only their required source.');
         assert.deepEqual(requests.sort(),initialRequests,'Sorting a parent must not add fragment requests.');
-        await toggle.press('Enter');await afterPaintIfReady(page);
+        await toggle.press('Enter');await afterPaint(page);
         assert.equal(new URL(page.url()).hash,'','Returning to default sorting must leave a clean collection URL.');
       }
     }
     for(const collection of ['/plain/','/articles-all/']){
-      await page.goto(baseUrl+collection+'#from='+collection.slice(1,-1),{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.goto(baseUrl+collection+'#from='+collection.slice(1,-1),{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
       assert.equal(await page.locator('[data-breadcrumb-column]').count(),0,'Root collections must also cover sorting without breadcrumb columns.');
       assert.equal(new URL(page.url()).hash,'','Collections without breadcrumb columns must remove redundant from.');
       const control=page.locator('main [data-sort-active="true"]');
       assert.equal(new URLSearchParams(new URL(await control.getAttribute('href'),baseUrl).hash.slice(1)).has('from'),false);
-      await control.click();await afterPaintIfReady(page);
+      await control.click();await afterPaint(page);
       assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).has('from'),false,'Main sorting must not retain a redundant collection source.');
     }
-    await page.goto(baseUrl+'/articles/product-info/nested/#from=articles&sorts=date-asc,_,_',{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+'/articles/product-info/nested/#from=articles&sorts=date-asc,_,_',{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const expected=await defaultData(page);
     assert.equal(expected.paths.length,2,'The nested collection must have two ancestor columns.');
     assert.deepEqual((await snapshot(page)).columns.map(column=>column.path),expected.paths,'An ancestor from must not shorten the collection path.');
@@ -492,7 +487,7 @@ test('external navigation handles slow, stale, failed and offline column request
   scenarios.push({id:'hash-retry-respects-newer-state',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release,retrying;const gate=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{retrying=resolve;});
     let attempts=0;
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       if(fragmentLogicalPath(route.request())===slowSource){
         attempts++;
         if(attempts===1)return route.fulfill({status:404,contentType:'text/plain',body:'{}'});
@@ -510,7 +505,7 @@ test('external navigation handles slow, stale, failed and offline column request
       const hash=routeFor(slowSource).split('#')[1]+'&sorts=name-asc,name-desc';
       await page.evaluate(hash=>{location.hash=hash;},hash);
       const latest=page.url(),finished=page.waitForResponse(response=>fragmentLogicalPath(response.request())===slowSource);
-      release();await finished;await waitForBrowse(page);await afterPaintIfReady(page);
+      release();await finished;await waitForBrowse(page);await afterPaint(page);
       assert.equal(page.url(),latest,'An older retry must not replace a newer URL state after its request completes.');
       assert.equal(await column.locator('[data-sort-indicator]').textContent(),'↑','The latest sort direction must win.');
       assert.equal(await column.locator('[data-list-entry]').count(),2,'The latest state must also restore complete column rows.');
@@ -521,22 +516,21 @@ test('external navigation handles slow, stale, failed and offline column request
   }});
   for(const fault of ['404','malformed','nested-item'])scenarios.push({id:'column-'+fault+'-recovers',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let failing=true;const requests=[];
-    await page.route('**/site/navigation/**',async route=>{
+    await page.route('**/columns/**',async route=>{
       const pathname=fragmentPath(route.request());requests.push(pathname);
       if(failing&&fragmentLogicalPath(route.request())===slowSource){
         let body=fault==='404'?'{}':'{broken';
         if(fault==='nested-item'){
           const valid=fs.readFileSync(path.join(output,pathname.slice(1)),'utf8');
-          const start=valid.indexOf('document.currentScript.src,')+'document.currentScript.src,'.length;
-          const html=JSON.parse(valid.slice(start,-2));
-          body=valid.slice(0,start)+JSON.stringify(html.replace(/(<a\b[^>]*\bdata-list-entry\b[^>]*>)/,'$1<div data-list-item>Extra marker</div>'))+');';
+          const html=JSON.parse(valid);
+          body=JSON.stringify(html.replace(/(<a\b[^>]*\bdata-list-entry\b[^>]*>)/,'$1<div data-list-item>Extra marker</div>'));
           assert.notEqual(body,valid,'The fault must insert a nested item marker.');
         }
-        return route.fulfill({status:fault==='404'?404:200,contentType:'text/plain',body});
+        return route.fulfill({status:fault==='404'?404:200,contentType:'application/json',body});
       }
       await route.continue();
     });
-    await page.goto(baseUrl+routeFor(slowSource),{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+routeFor(slowSource),{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const expected=await sourceData(page,slowSource),failed=await snapshot(page);
     assert.deepEqual(failed.columns.map(column=>column.path),expected.paths,'Failures must keep every reserved column.');
     assert.ok(failed.widths.every(width=>width>0));
@@ -556,7 +550,7 @@ test('external navigation handles slow, stale, failed and offline column request
     await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]+'&sorts=name-asc,name-desc');
     await waitForCondition(page,source=>document.querySelector('.breadcrumb-column[data-breadcrumb-column-path="'+source+'"]')
       &&!document.querySelector('.breadcrumb-column[data-breadcrumb-column-path="'+source+'"]')?.hasAttribute('data-breadcrumb-failed'),slowSource);
-    await waitForBrowse(page);await afterPaintIfReady(page);
+    await waitForBrowse(page);await afterPaint(page);
     assert.equal(await column.locator('[data-list-entry]').count(),2,'A hash change must retry and restore the full column.');
     assert.equal(await column.evaluate(node=>node===window.failedNavigationColumn),true);
     assert.equal(await successful.evaluate(node=>node.firstElementChild===window.successfulColumnList
@@ -567,7 +561,7 @@ test('external navigation handles slow, stale, failed and offline column request
     assert.equal(await column.locator('[data-breadcrumb-sort-toggle]').evaluate(node=>node===document.activeElement),true,
       'Sorting after recovery must keep keyboard focus.');
     await page.evaluate(hash=>{location.hash=hash;},routeFor(fastSource).split('#')[1]);await waitForBrowse(page);
-    await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]);await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.evaluate(hash=>{location.hash=hash;},routeFor(slowSource).split('#')[1]);await waitForBrowse(page);await afterPaint(page);
     assert.deepEqual((await snapshot(page)).columns.map(column=>column.href),expected.hrefs);
     const retried=expected.urls.find(value=>publishedColumns.get(value)===slowSource);
     assert.ok(retried,'The selected column must resolve through its published payload, not its filename.');
@@ -599,7 +593,7 @@ test('external navigation handles slow, stale, failed and offline column request
   }});
   scenarios.push({id:'default-sort-links-are-compact',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
     for(const pathname of ['/plain/','/plain/names/','/articles/product-info/','/articles/product-info/nested/']){
-      await page.goto(baseUrl+pathname,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.goto(baseUrl+pathname,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
       assert.equal(page.url(),baseUrl+pathname);
       const links=await page.locator('main [data-list-entry], [data-breadcrumb-column] [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>({
         href:node.href,kind:node.closest('[data-list-item]').dataset.kind
@@ -610,11 +604,11 @@ test('external navigation handles slow, stale, failed and offline column request
         if(kind==='section')assert.equal(url.hash,'','Default collection hrefs must not have a fragment.');
       }
     }
-    await page.locator('main [data-sort-field=name]').click();await afterPaintIfReady(page);
+    await page.locator('main [data-sort-field=name]').click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=_,_,name-asc','A third-column sort must keep both leading positions.');
     const restore=await page.locator('main [data-sort-field=date]').getAttribute('href');
     assert.equal(new URL(restore,baseUrl).hash,'','The restore-default href must already be clean.');
-    await page.locator('main [data-sort-field=date]').click();await afterPaintIfReady(page);
+    await page.locator('main [data-sort-field=date]').click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'');
 
     const extra=await context.newPage();
@@ -647,7 +641,7 @@ test('external navigation handles slow, stale, failed and offline column request
     });
     for(const route of ['/plain/names/?keep=%2f+value#anchor=chapter&sorts=date-desc,name-asc',
       '/articles/product-info/nested/#sorts=_,_,date-desc','/plain/names/#sorts=name-asc,_,_']){
-      await page.goto(baseUrl+route,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.goto(baseUrl+route,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
       assert.equal(page.url(),baseUrl+route,'Loading must read the supplied sorting without rewriting its URL.');
       assert.deepEqual(await page.evaluate(()=>window.sortUrlWrites),[]);
     }
@@ -655,8 +649,8 @@ test('external navigation handles slow, stale, failed and offline column request
   }});
   scenarios.push({id:'parent-entries-retain-expanded-column-sorts',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
     const route=article+'#from=articles/product-info&sorts=name-desc,date-asc';
-    await page.goto(baseUrl+route,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-    await page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]').first().click();await afterPaintIfReady(page);
+    await page.goto(baseUrl+route,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
+    await page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]').first().click();await afterPaint(page);
     await assertRootLinks(page);
     const columns=await readColumns(page),url=page.url();
     assert.equal(columns.length,2);assert.deepEqual(columns.map(column=>column.field),['Name','Updated']);
@@ -676,11 +670,11 @@ test('external navigation handles slow, stale, failed and offline column request
       } finally {await tab.close();}
       const currentRow=page.locator('[data-breadcrumb-collection-href='+JSON.stringify(column.href)+'] a[aria-current="page"]');
       await currentRow.click();
-      await page.waitForURL(href);await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.waitForURL(href);await waitForBrowse(page);await afterPaint(page);
       assert.deepEqual(await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname)),column.rows.map(row=>row.key));
-      await page.goto(url,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+      await page.goto(url,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     }
-    await page.evaluate(()=>location.hash='from=articles-all&sorts=name-desc');await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.evaluate(()=>location.hash='from=articles-all&sorts=name-desc');await waitForBrowse(page);await afterPaint(page);
     await waitForCondition(page,()=>document.querySelector('nav.breadcrumb-column')?.dataset.breadcrumbColumnPath==='/articles-all/');
     assert.equal(await page.locator('[data-root-href="/articles/"]').getAttribute('href'),'/articles/','The old root entry must lose the previous lineage sort.');
     assert.equal(await page.locator('[data-root-href="/articles-all/"]').getAttribute('href'),'/articles-all/#sorts=name-desc');
@@ -694,14 +688,14 @@ test('external navigation handles slow, stale, failed and offline column request
   }});
   scenarios.push({id:'mixed-defaults-and-native-sort-links',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
     const collection='/plain/names/';
-    await page.goto(baseUrl+collection,{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+collection,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const parent=page.locator('[data-breadcrumb-column-path="/plain/"]');
     const parentToggle=parent.locator('[data-breadcrumb-sort-toggle]'),main=page.locator('main [data-sort-field=name]');
     assert.equal(await parent.locator('[data-sort-indicator]').textContent(),'↑','The directory parent defaults to descending dates.');
     assert.equal(await main.locator('[data-sort-indicator]').textContent(),'↓','The name-only main list has a different default.');
     const initialOrder=await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname));
     const source=page.url();
-    await main.click();await afterPaintIfReady(page);
+    await main.click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=_,name-desc');
     assert.deepEqual(await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname)),initialOrder.slice().reverse());
     const toggleHref=await parentToggle.getAttribute('href');
@@ -714,7 +708,7 @@ test('external navigation handles slow, stale, failed and offline column request
       assert.equal(await extra.locator('main [data-sort-field=name] [data-sort-indicator]').textContent(),'↑');
       assert.equal(new URL(page.url()).hash,'#sorts=_,name-desc','Opening the native link must leave its opener unchanged.');
     }finally{await extra.close();}
-    await parentToggle.click();await afterPaintIfReady(page);
+    await parentToggle.click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=date-asc,name-desc');
     const parentHref=await page.locator('[data-root-navigation] [data-root-href="/plain/"]').getAttribute('href');
     assert.equal(new URL(parentHref,baseUrl).pathname,'/plain/');
@@ -728,12 +722,12 @@ test('external navigation handles slow, stale, failed and offline column request
     const articleHref=await page.locator('main [data-list-entry]').first().getAttribute('href');
     assert.equal(new URLSearchParams(new URL(articleHref,baseUrl).hash.slice(1)).get('sorts'),'date-asc,name-desc');
     assert.equal(new URLSearchParams(new URL(articleHref,baseUrl).hash.slice(1)).has('sort'),false);
-    await main.click();await afterPaintIfReady(page);
+    await main.click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=date-asc','Restoring the main default must keep the parent sort.');
-    await parentToggle.click();await afterPaintIfReady(page);
+    await parentToggle.click();await afterPaint(page);
     assert.equal(page.url(),source,'Restoring both defaults must remove sorts.');
-    await page.goto(baseUrl+collection+'#sorts=name-asc,_',{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
-    await main.click();await afterPaintIfReady(page);await main.click();await afterPaintIfReady(page);
+    await page.goto(baseUrl+collection+'#sorts=name-asc,_',{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
+    await main.click();await afterPaint(page);await main.click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=name-asc','A main default must not erase the same token used as a non-default parent sort.');
     const links=await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>node.href));
     for(const href of links)assert.equal(new URLSearchParams(new URL(href).hash.slice(1)).get('sorts'),'name-asc');
@@ -752,20 +746,20 @@ test('external navigation handles slow, stale, failed and offline column request
       const depth=route.split('/').filter(Boolean).length;
       await page.goto(baseUrl+route+'#sorts='+Array(depth).fill('name-desc').join(','),{waitUntil:'commit'});
       await page.locator('main').waitFor({state:'attached'});
-      const expected=await defaultData(page),next=await page.locator('head link[rel=prefetch]').getAttribute('href');
+      const expected=await defaultData(page),next=await page.evaluate(()=>document.querySelector('meta[name=warm-column]')?.content);
       assert.equal(expected.paths.length,depth-1,'Every ancestor must have its own visible breadcrumb column.');
-      assert.equal(publishedColumns.get(next),route,'The next-page prefetch must remain separate from the visible parent columns.');
-      // WebKit may defer async script execution while earlier deferred scripts are held.
+      if(index)assert.equal(next,undefined,'An empty collection has no child column to warm.');
+      else assert.equal(publishedColumns.get(next),route,'The next-page hint is separate from the visible parent columns.');
       await waitForCondition(page,urls=>urls.every(url=>document.shycometBreadcrumbRequests?.has(new URL(url,location.href).href)),expected.urls);
       assert.ok(heldScripts>0,'The controller must still be held when the head startup requests its parent fragments.');
       assert.deepEqual(requests.filter(url=>url!==next).sort(),expected.urls.sort(),'Each visible parent must load once, independently of the next-page prefetch.');
       assert.equal(await page.locator('[data-breadcrumb-column] [data-list-entry]').count(),0,'Reading fragments must not bypass runtime validation and rendering.');
       assert.equal(await page.evaluate(()=>document.documentElement.hasAttribute('data-breadcrumb-pending')),true);
-      release();await page.waitForLoadState('load');await waitForBrowse(page);await afterPaintIfReady(page);
+      release();await page.waitForLoadState('load');await waitForBrowse(page);await afterPaint(page);
       const ready=await snapshot(page);
       assert.deepEqual(ready.columns.map(column=>column.href),expected.hrefs);
       assert.deepEqual(requests.filter(url=>url!==next).sort(),expected.urls.sort(),'The controller must reuse the successful head requests.');
-      assert.equal(await page.evaluate(()=>document.shycometBreadcrumbFragments.size),0,'The controller consumes the registered fragments.');
+      assert.equal(await page.evaluate(()=>document.shycometBreadcrumbRequests.size),0,'Startup promises are released after consumption.');
       assert.equal(await page.locator('.breadcrumb-column [aria-current=page]').count(),expected.paths.length);
       assert.deepEqual(await page.locator('.breadcrumb-column [data-sort-indicator]').allTextContents(),expected.paths.map(()=> '↑'),'Every parent column must retain its requested sort state.');
       assert.equal(await page.locator('main [data-sort-control][data-sort-active=true]').getAttribute('data-sort-field'),'name','The main column must retain its independent requested sort.');
@@ -805,32 +799,38 @@ test('external navigation handles slow, stale, failed and offline column request
       return {attempts};
     }finally{release();}
   }});
-  for(const worker of [false,true])scenarios.push({id:'native-column-prefetch-'+(worker?'sw':'http'),kind:'single',serviceWorkers:worker?'allow':'block',async run({page,baseUrl}){
+  for(const worker of [false,true])scenarios.push({id:'column-warmup-'+(worker?'sw':'http'),kind:'single',serviceWorkers:worker?'allow':'block',async run({page,baseUrl}){
     if(worker){await page.goto(baseUrl+'/',{waitUntil:'load'});await waitForCondition(page,()=>Boolean(navigator.serviceWorker.controller));}
-    const warmed=page.waitForResponse(response=>fragmentLogicalPath(response.request())==='/articles/product-info/');
+    const requests=[];
+    page.on('request',request=>{if(fragmentLogicalPath(request)==='/articles/product-info/')requests.push(request.url());});
+    const warmed=worker?page.waitForResponse(response=>fragmentLogicalPath(response.request())==='/articles/product-info/'):null;
     await page.goto(baseUrl+'/articles/product-info/',{waitUntil:'load'});await waitForBrowse(page);
-    const response=await warmed;assert.ok(response.ok());await response.finished();await afterPaintIfReady(page);
-    assert.equal(await page.locator('head link[rel=prefetch][href='+JSON.stringify(new URL(response.url()).pathname)+']').count(),1);
+    const url=new URL(await page.locator('head meta[name=warm-column]').getAttribute('content'),baseUrl).href;
+    if(worker){const response=await warmed;assert.ok(response.ok());await response.finished();}
+    assert.deepEqual(requests,worker?[url]:[]);
     await page.locator('main [data-list-entry][href='+JSON.stringify(article)+']').click();
     await page.waitForURL(baseUrl+article);await waitForBrowse(page);
     const timing=await page.evaluate(url=>{
       const entry=performance.getEntriesByType('resource').find(item=>item.name===url);
       return entry?{transferSize:entry.transferSize,decodedBodySize:entry.decodedBodySize}:null;
-    },response.url());
-    assert.ok(timing?.decodedBodySize>0,'The article must consume the warmed fragment.');
-    assert.equal(timing.transferSize,0,'The warmed fragment must not be downloaded again.');
+    },url);
+    assert.ok(timing?.decodedBodySize>0,'The article must consume its current column.');
+    if(worker)assert.equal(timing.transferSize,0,'A warmed column is served from the worker cache.');
     return {worker,...timing};
   }});
   for(const worker of [false,true])for(const source of ['/articles-all/','/products/'])scenarios.push({
     id:'cold-column-runtime-prefetch-'+(source==='/products/'?'products':'all')+'-'+(worker?'sw':'http'),
     kind:'single',serviceWorkers:worker?'allow':'block',async run({page,context,baseUrl}){
     const runtimeReady=page.waitForResponse(response=>new URL(response.url()).pathname.includes('/browse/breadcrumb-entry.'));
-    const columnReady=page.waitForResponse(response=>fragmentLogicalPath(response.request())===source);
+    const requested=[];page.on('request',r=>{if(fragmentLogicalPath(r)===source)requested.push(r.url());});
     await page.goto(baseUrl+source,{waitUntil:'load'});await waitForBrowse(page);
-    const warmed=await Promise.all([runtimeReady,columnReady]);
-    for(const response of warmed){assert.ok(response.ok());await response.finished();}
-    const urls=warmed.map(response=>response.url()),runtime=urls[0];
-    assert.equal(await page.locator('.breadcrumb-column').count(),0,'The first page must not already need the path controller.');
+    const response=await runtimeReady;
+    assert.ok(response.ok());await response.finished();
+    const runtime=response.url();
+    const hint=await page.locator('head meta[name=warm-column]').getAttribute('content');
+    assert.equal(publishedColumns.get(hint),source);
+    assert.deepEqual(requested,[],'A cold collection with no controlling SW must not prefetch JSON.');
+    assert.equal(await page.locator('.breadcrumb-column').count(),0,'The first page does not need a path controller.');
     assert.equal(await page.locator('script[src]').evaluateAll((nodes,runtime)=>nodes.filter(node=>node.src===runtime).length,runtime),0,
       'The first collection must only prefetch the runtime, without executing it.');
     assert.equal(await page.locator('head link[rel=prefetch][as=script]').getAttribute('href'),new URL(runtime).pathname);
@@ -839,7 +839,7 @@ test('external navigation handles slow, stale, failed and offline column request
     const active=worker?context.serviceWorkers()[0]:null;
     const since=active?await active.evaluate(()=>performance.now()):0;
     const network=[];
-    const record=request=>{if(request.serviceWorker()&&urls.includes(request.url()))network.push(request.url());};
+    const record=request=>{if(request.serviceWorker()&&request.url()===runtime)network.push(request.url());};
     context.on('request',record);
     const target=source==='/products/'?'/products/themes/':routeFor(source);
     const actualTarget=await page.locator('main [data-list-entry]').evaluateAll((nodes,target)=>{
@@ -847,35 +847,34 @@ test('external navigation handles slow, stale, failed and offline column request
       if(!link)throw new Error('The first collection must link to '+target);
       const href=link.href;link.click();return href;
     },target);
-    await page.waitForURL(actualTarget);await page.waitForLoadState('load');await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.waitForURL(actualTarget);await page.waitForLoadState('load');await waitForBrowse(page);await afterPaint(page);
     context.off('request',record);
     assert.equal(await page.locator('script[src]').evaluateAll((nodes,runtime)=>nodes.filter(node=>node.src===runtime).length,runtime),1,
       'The target must execute the exact prefetched runtime.');
-    const timings=await page.evaluate(urls=>urls.map(url=>{
-      const entry=performance.getEntriesByName(url).find(entry=>entry.initiatorType==='script'||entry.initiatorType==='fetch');
+    const timing=await page.evaluate(url=>{
+      const entry=performance.getEntriesByName(url).find(entry=>entry.initiatorType==='script');
       return entry?{url,transferSize:entry.transferSize,decodedBodySize:entry.decodedBodySize}:null;
-    }),urls);
-    for(const timing of timings){
-      assert.ok(timing?.decodedBodySize>0,'The target must consume both prefetched resources.');
-      assert.equal(timing.transferSize,0,'The prefetched resource must reuse cache.');
-    }
-    const workerTimings=active?await active.evaluate(({urls,since})=>performance.getEntriesByType('resource')
-      .filter(entry=>urls.includes(entry.name)&&entry.startTime>=since)
-      .map(entry=>({url:entry.name,transferSize:entry.transferSize,decodedBodySize:entry.decodedBodySize})),{urls,since}):[];
+    },runtime);
+    assert.ok(timing?.decodedBodySize>0,'The target must consume the prefetched runtime.');
+    assert.equal(timing.transferSize,0,'The prefetched resource must reuse cache.');
+    const workerTimings=active?await active.evaluate(({runtime,since})=>performance.getEntriesByName(runtime)
+      .filter(entry=>entry.startTime>=since)
+      .map(entry=>({url:entry.name,transferSize:entry.transferSize,decodedBodySize:entry.decodedBodySize})),{runtime,since}):[];
     for(const url of network){
       assert.ok(workerTimings.some(entry=>entry.url===url&&entry.decodedBodySize>0),
         'A worker fetch must expose its inner HTTP-cache timing.');
       assert.ok(workerTimings.filter(entry=>entry.url===url).every(entry=>entry.transferSize===0),
         'A Service Worker response alone must not hide another network download.');
     }
+    assert.deepEqual(requested,[new URL(hint,baseUrl).href]);
     assert.equal(await page.locator('[data-breadcrumb-failed]').count(),0);
     assert.equal(await page.locator('.breadcrumb-column [aria-current=page]').count(),1);
-    return {worker,source,timings,workerTimings};
+    return {worker,source,timing,workerTimings};
   }});
   scenarios.push({id:'visited-breadcrumb-offline-reload',kind:'single',async run({page,context,baseUrl}){
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await visit(page,baseUrl+'/');
-    await page.goto(baseUrl+routeFor(slowSource),{waitUntil:'load'});await waitForBrowse(page);await afterPaintIfReady(page);
+    await page.goto(baseUrl+routeFor(slowSource),{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     const expected=await sourceData(page,slowSource),online=await snapshot(page);
     const cached=await page.evaluate(async urls=>Promise.all(urls.map(async url=>Boolean((await caches.match(new URL(url,location.href)))?.ok))),expected.urls);
     assert.deepEqual(cached,expected.urls.map(()=>true),'Every loaded path fragments must enter the worker cache.');
@@ -885,27 +884,34 @@ test('external navigation handles slow, stale, failed and offline column request
       'Candidate sources must not all be fetched for offline use.');
     await context.setOffline(true);
     const response=await page.reload({waitUntil:'load'});assert.ok(response?.ok()&&response.fromServiceWorker());
-    await waitForBrowse(page);await afterPaintIfReady(page);
+    await waitForBrowse(page);await afterPaint(page);
     assert.deepEqual((await snapshot(page)).columns,online.columns,'Offline reload must restore the same source rows and selection.');
     assert.deepEqual(errors,[]);
     return {columns:expected.urls.length,unused:unused.length};
   }});
-  scenarios.push({id:'navigation-integrity-rejects-modified-script',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
-    await page.route('**/site/navigation/**',async route=>{
+  scenarios.push({id:'navigation-rejects-script-response',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
+    await page.route('**/columns/**',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,contentType:'text/javascript',body:'window.modifiedNavigationExecuted=true;'+await response.text()});
     });
     await page.goto(baseUrl+article,{waitUntil:'load'});await waitForBrowse(page);
-    assert.equal(await page.evaluate(()=>window.modifiedNavigationExecuted),undefined,'Integrity must reject code before it executes.');
+    assert.equal(await page.evaluate(()=>window.modifiedNavigationExecuted),undefined,'Data responses must never execute.');
     assert.ok(await page.locator('[data-breadcrumb-failed]').count());
   }});
-  for(const held of ['data','controller'])scenarios.push({id:'navigation-'+held+'-timeout-releases-paint',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
+  scenarios.push({id:'main-anchor-after-delayed-column',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    await page.route('**/columns/**',async route=>{await gate;await route.continue();});
+    try{
+      await page.goto(baseUrl+article+'#main',{waitUntil:'load'});
+      await afterPaint(page);
+      release();
+      await waitForBrowse(page);
+      await waitForCondition(page,()=>document.activeElement?.id==='main');
+    }finally{release();}
+  }});
+  for(const held of ['data','controller'])scenarios.push({id:'navigation-'+held+'-does-not-block-direct-entry',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;});
-    await page.addInitScript(()=>{
-      const timeout=window.setTimeout.bind(window);
-      window.setTimeout=(callback,delay,...args)=>timeout(callback,delay===8000?250:delay,...args);
-      requestAnimationFrame(()=>{window.navigationFirstFrame=performance.now();});
-    });
     await page.route('**/*',async route=>{
       const url=route.request().url();
       if(held==='data'?!!fragmentPath(route.request()):url.includes('/breadcrumb-entry.'))await gate;
@@ -913,11 +919,13 @@ test('external navigation handles slow, stale, failed and offline column request
     });
     try{
       await page.goto(baseUrl+article,{waitUntil:'commit'});
-      await waitForCondition(page,()=>window.navigationFirstFrame>0);
-      if(await page.evaluate(()=>document.createElement('script').blocking?.supports('render')))
-        assert.ok(await page.evaluate(()=>window.navigationFirstFrame>=200),'First paint must wait until the bounded release.');
-      if(held==='data')assert.ok(await page.locator('[data-breadcrumb-failed]').count());
+      await waitForCondition(page,()=>document.querySelector('main'));
+      await afterPaint(page);
+      assert.equal(await page.locator('script[blocking~=render]').count(),0);
+      assert.ok(await page.locator('main').isVisible());
+      assert.ok(await page.evaluate(()=>document.documentElement.hasAttribute('data-breadcrumb-pending')));
       release();await page.waitForLoadState('load');await waitForBrowse(page);
+      assert.equal(await page.locator('[data-breadcrumb-failed]').count(),0);
     }finally{release();}
   }});
   const result=await runScenarioSuite({primaryBuildDir:output,outputDir:path.join(work,'reports'),timeout:15000,scenarios});
@@ -933,7 +941,7 @@ test('external navigation handles slow, stale, failed and offline column request
       'parent-entries-retain-expanded-column-sorts',
       'collection-breadcrumb-text-before-controller-single','collection-breadcrumb-text-before-controller-deep',
       'collection-head-failure-is-consumed-once-and-retried',
-      'navigation-integrity-rejects-modified-script','navigation-data-timeout-releases-paint','navigation-controller-timeout-releases-paint']});
+      'main-anchor-after-delayed-column','navigation-rejects-script-response','navigation-data-does-not-block-direct-entry','navigation-controller-does-not-block-direct-entry']});
   checkResult(result);
   checkResult(webkit);
 });

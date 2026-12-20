@@ -47,7 +47,7 @@
     {{/* 首屏同步主题，避免浅色与深色切换时闪烁。 */}}
     <script>{{ $themeBootInline | safeJS }}</script>
     {{/* Mark path loading before parsing the page. */}}
-    {{- if $navigation.has_breadcrumb_columns }}
+    {{- if or $navigation.has_breadcrumb_columns $navigation.sortable }}
     <script>{{ $breadcrumbPendingInline | safeJS }}</script>
     {{- end }}
     {{- partial "system-ui/page-styles.html" . -}}
@@ -66,8 +66,7 @@
     {{- $js = $js | fingerprint -}}
     <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
     {{- if $navigation.has_breadcrumb_columns -}}
-    {{- /* 数据先到时仍需等待控制脚本；两者共同推迟首屏，直到正常路径的微任务填充完成。 */ -}}
-    <script src="{{ $navigation.runtime.RelPermalink }}" integrity="{{ $navigation.runtime.Data.Integrity }}" defer blocking="render" data-breadcrumb-runtime></script>
+    <script src="{{ $navigation.runtime.RelPermalink }}" integrity="{{ $navigation.runtime.Data.Integrity }}" defer></script>
     {{- end -}}
     {{- partial "system-delivery/pwa/service-worker.html" (dict
       "config" $pwaConfig

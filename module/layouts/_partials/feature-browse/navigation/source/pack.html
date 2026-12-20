@@ -19,9 +19,10 @@
 {{- $resources := "" -}}
 {{- range $column := $entries -}}
   {{- $logicalPath := $column.source.logicalPath | default "" -}}
-  {{- $resource := findRESubmatch `^(.*/)([a-f0-9]{64})\.js$` ($column.payloadUrl | default "") 1 -}}
+  {{- $payloadUrl := (urls.Parse $column.payloadResource.Permalink).EscapedPath -}}
+  {{- $resource := findRESubmatch `^(.*/by-path-)([a-f0-9]{64})\.json$` ($payloadUrl | default "") 1 -}}
   {{- if or (not $logicalPath) (ne (len $resource) 1) -}}
-    {{- errorf "Build failed: navigation for %q has an invalid column %q or resource %q." $ctx.RelPermalink $logicalPath ($column.payloadUrl | default "") -}}
+    {{- errorf "Build failed: navigation for %q has an invalid column %q or resource %q." $ctx.RelPermalink $logicalPath ($payloadUrl | default "") -}}
     {{- continue -}}
   {{- end -}}
   {{- $base := index (index $resource 0) 1 -}}

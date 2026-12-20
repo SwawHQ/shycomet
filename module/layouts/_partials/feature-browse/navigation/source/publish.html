@@ -1,13 +1,12 @@
 {{- $html := partial "./fragment.html" . -}}
 {{- $content := (resources.FromString (printf "navigation/%s.html" (sha256 $html)) $html | minify).Content -}}
-{{- /* 共享 HTML 包装为 JS，使加载过程可用 blocking="render" 推迟首屏，避免先显示空面包屑列。 */ -}}
-{{- /* This is an external script, so JSON needs no HTML embedding escapes. */ -}}
-{{- $content = printf "(document.shycometBreadcrumbFragments ||= new Map()).set(document.currentScript.src,%s);" ($content | jsonify (dict "noHTMLEscape" true)) -}}
-{{- $target := printf "site/navigation/%s.js" (sha256 $content) -}}
-{{- $url := (urls.Parse (resources.FromString $target $content).Permalink).EscapedPath -}}
+{{- /* Use a content-specific source for Hugo, but publish one stable URL per site language and column. */ -}}
+{{- $target := printf "columns/by-path-%s.json" (sha256 (printf "%s|%s" .page.Language.Lang .source.logicalPath)) -}}
+{{- $resource := resources.FromString (printf "navigation/%s.tmpl" (sha256 $content)) "{{ . }}" -}}
+{{- $payloadResource := resources.ExecuteAsTemplate $target ($content | jsonify (dict "noHTMLEscape" true)) $resource -}}
 {{- /* Resolve the SVG names once for this column. Consumers register them on their own pages. */ -}}
 {{- $icons := newScratch -}}
 {{- range .rows -}}
   {{- if and .icon (not (reflect.IsMap .icon)) -}}{{- $icons.Set .icon true -}}{{- end -}}
 {{- end -}}
-{{- return (dict "source" .source "payloadUrl" $url "config" .config "rows" .rows "iconNames" $icons.Values) -}}
+{{- return (dict "source" .source "payloadResource" $payloadResource "config" .config "rows" .rows "iconNames" $icons.Values) -}}

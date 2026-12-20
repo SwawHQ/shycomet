@@ -138,6 +138,7 @@ test('default policy generates explicit Cloudflare overrides and independent Edg
   for(const [url,expected] of [['/','public, max-age=900, must-revalidate'],
     ['/js/main.hash.js','public, max-age=31536000, immutable'],
     ['/site/app.hash.webmanifest','public, max-age=31536000, immutable'],
+    ['/columns/by-path-'+'0'.repeat(64)+'.json','no-cache, max-age=0, must-revalidate'],
     ['/favicon.ico','public, max-age=86400, must-revalidate'],
     ['/sw.js','no-cache, max-age=0, must-revalidate'],['/sw-version.json','no-cache, max-age=0, must-revalidate']]) {
     assert.equal(cloudflareHeaders(rules,url)['cache-control'],expected,url);
@@ -465,14 +466,31 @@ test('bucket caching preserves query keys, validates versioned responses and war
     'A resource failure must not return offline HTML.');
 });
 
-test('visited navigation fragments stays offline without warming unused source columns',async()=>{
+test('column cache retries HTML fallbacks, truncated JSON and invalid payload types',async()=>{
+  const output=contentOutput??=passed(build('content-version'));
+  const url='/columns/by-path-'+'a'.repeat(64)+'.json';
+  let attempts=0;
+  const runtime=cachedWorker(output,()=>++attempts===1
+    ?new Response('<html>Unavailable</html>',{headers:{'Content-Type':'text/html'}})
+    :attempts===2?new Response('"partial',{headers:{'Content-Type':'application/json'}})
+    :attempts===3?Response.json({error:true}):Response.json('Recovered'));
+  const get=()=>dispatch(runtime.listeners,requestFor(url));
+  assert.match(await (await get()).text(),/Unavailable/);
+  assert.equal(await (await get()).text(),'"partial');
+  assert.deepEqual(await (await get()).json(),{error:true});
+  assert.equal(await (await get()).json(),'Recovered');
+  assert.equal(await (await get()).json(),'Recovered');
+  assert.equal(attempts,4);
+});
+
+test('visited navigation fragments stay offline in their own content version',async()=>{
   const output=contentOutput??=passed(build('content-version'));
   const urls={
-    '/articles/':'/site/navigation/'+'0'.repeat(64)+'.js',
-    '/articles/tools/':'/site/navigation/'+'1'.repeat(64)+'.js',
-    '/articles-all/':'/site/navigation/'+'2'.repeat(64)+'.js',
+    '/articles/':'/columns/by-path-'+'0'.repeat(64)+'.json',
+    '/articles/tools/':'/columns/by-path-'+'1'.repeat(64)+'.json',
+    '/articles-all/':'/columns/by-path-'+'2'.repeat(64)+'.json',
   };
-  const encoded=JSON.stringify({home:'/',resources:'/site/navigation/',columns:Object.fromEntries(Object.keys(urls).map((key,index)=>[key,String(index).repeat(64)])),
+  const encoded=JSON.stringify({home:'/',resources:'/columns/by-path-',columns:Object.fromEntries(Object.keys(urls).map((key,index)=>[key,String(index).repeat(64)])),
     default:'/articles/tools/'}).replaceAll('"','&quot;');
   const html='<html data-navigation="'+encoded+'"><body>'+
     '<script src="/js/shared.hash.js"></script><p>Article</p></body></html>';
@@ -483,18 +501,21 @@ test('visited navigation fragments stays offline without warming unused source c
     if(pathname==='/article/')return new Response(html,{headers:{'Content-Type':'text/html'}});
     if(pathname==='/js/shared.hash.js')return new Response('/* script */',{headers:{'Content-Type':'text/javascript'}});
     const logicalPath=Object.keys(urls).find(key=>urls[key]===pathname);
-    if(logicalPath)return new Response('<div data-breadcrumb-column-path="'+logicalPath+'">Entry</div>',{headers:{'Content-Type':'text/plain; charset=utf-8'}});
+    if(logicalPath)return Response.json('<div data-breadcrumb-column-path="'+logicalPath+'">Entry</div>');
     throw new Error('Unexpected request '+request.url);
   });
   await runtime.probe.warmNavigationUrl('https://example.test/article/#from=articles/tools');
   assert.deepEqual(runtime.requests.map(request=>new URL(request.url).pathname).sort(),
     ['/article/','/js/shared.hash.js'],'HTML warming must not fetch every candidate source fragments.');
   const selected=['/articles/','/articles/tools/'];
-  await Promise.all(selected.map(async logicalPath=>{
+  await Promise.all([...selected,...selected].map(async logicalPath=>{
     const response=await dispatch(runtime.listeners,requestFor(urls[logicalPath]));
-    assert.ok((await response.text()).includes('data-breadcrumb-column-path="'+logicalPath+'"'));
+    assert.ok((await response.json()).includes('data-breadcrumb-column-path="'+logicalPath+'"'));
   }));
-  const assetCache=runtime.stores.get(runtime.probe.getCacheNameForRoute(runtime.probe.getMatchingRoute(urls['/articles/'])));
+  const route=runtime.probe.getMatchingRoute(urls['/articles/']);
+  assert.equal(route.bucket,'versioned');
+  for(const key of selected)assert.equal(runtime.requests.filter(request=>new URL(request.url).pathname===urls[key]).length,1);
+  const assetCache=runtime.stores.get(runtime.probe.getCacheNameForRoute(route));
   assert.ok(assetCache.has('https://example.test'+urls['/articles/']));
   assert.ok(assetCache.has('https://example.test'+urls['/articles/tools/']));
   assert.equal(assetCache.has('https://example.test'+urls['/articles-all/']),false);
@@ -502,16 +523,16 @@ test('visited navigation fragments stays offline without warming unused source c
   offline=true;
   assert.equal(await (await dispatch(runtime.listeners,requestFor('/article/',true))).text(),html);
   for(const logicalPath of selected)
-    assert.ok((await (await dispatch(runtime.listeners,requestFor(urls[logicalPath]))).text()).includes('data-breadcrumb-column-path="'+logicalPath+'"'));
+    assert.ok((await (await dispatch(runtime.listeners,requestFor(urls[logicalPath]))).json()).includes('data-breadcrumb-column-path="'+logicalPath+'"'));
   assert.equal(runtime.requests.length,count,'Offline reload must reuse both the page and its loaded column fragments.');
   await assert.rejects(dispatch(runtime.listeners,requestFor(urls['/articles-all/'])),/Network unavailable/,
     'An unvisited source must remain uncached.');
   runtime.stores.get('sw-content-state').set('https://example.test/sw-version.json',
     Response.json({version:'v-next',lastAttemptAt:Date.now()}));
-  const reopened=cachedWorker(output,()=>{throw new TypeError('Network unavailable');},{},runtime.stores);
+  const reopened=cachedWorker(output,()=>Response.json('New version'),{},runtime.stores);
   for(const logicalPath of selected)
-    assert.ok((await (await dispatch(reopened.listeners,requestFor(urls[logicalPath]))).text()).includes('data-breadcrumb-column-path="'+logicalPath+'"'));
-  assert.equal(reopened.requests.length,0,'Content version changes must keep unchanged fingerprinted column fragments.');
+    assert.equal(await (await dispatch(reopened.listeners,requestFor(urls[logicalPath]))).json(),'New version');
+  assert.equal(reopened.requests.length,selected.length,'A new bucket must not return a previous version of a fixed URL.');
 });
 
 test('content versions change JSON without changing the worker program, and intervals require positive integers',()=>{
