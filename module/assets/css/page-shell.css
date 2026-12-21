@@ -124,6 +124,19 @@ body {
     max-inline-size: min(100%, var(--main-column-inline));
 }
 
+@media screen {
+    /* 留出三分之一列间距供画幅接收滚轮事件，窄屏滚动区域最多延伸到视口边缘。 */
+    .page--article .page-content {
+        --scroll-space: min(var(--page-shell-gap-inline) * 2 / 3, 100cqi + var(--page-edge-inline) - var(--main-column-inline));
+        inline-size: calc(var(--main-column-inline) + var(--scroll-space));
+        margin-inline-end: calc(-1 * var(--scroll-space));
+    }
+
+    .page--article .page-content > .article {
+        max-inline-size: min(100%, var(--main-column-inline));
+    }
+}
+
 .page-content > :where(#main) {
     scroll-margin-block-start: var(--page-edge-block-start);
     scroll-margin-inline-start: var(--page-edge-inline);

@@ -61,7 +61,8 @@ export const readCanvasTail=page=>page.evaluate(()=>{
   };
   const columns=[...shell.querySelectorAll(':scope > .page-content,:scope > .document-aside')]
     .filter(node=>node.getClientRects().length);
-  const mainLeft=rect(columns[0]).start,lastRight=rect(columns.at(-1)).end;
+  const last=columns.at(-1);
+  const mainLeft=rect(columns[0]).start,lastRight=rect(last).end+parseFloat(getComputedStyle(last).marginInlineEnd);
   const padding=parseFloat(style.paddingInlineEnd);
   return {mainLeft,lastRight,readingWidth:lastRight-mainLeft,viewport,rtl,padding,
     edge:parseFloat(getComputedStyle(document.body).paddingInlineStart),

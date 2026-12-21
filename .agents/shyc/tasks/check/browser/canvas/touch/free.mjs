@@ -190,7 +190,7 @@ export async function check({page,context,baseUrl,options}) {
     assert.ok(Math.abs((await read()).x-nestedBefore.x)<=1,'Nested code scrolling must preserve the canvas position.');
 
     // A wide final column must remain reachable without a native snap point pulling it back.
-    await content.evaluate(node=>{node.style.inlineSize='700px';node.style.maxInlineSize='none';
+    await content.evaluate(node=>{node.style.inlineSize='700px';node.style.maxInlineSize='none';node.style.marginInlineEnd='0';
       node.scrollIntoView({inline:'start',block:'nearest',behavior:'instant'});});await afterPaint(page);
     const wideStart=await read();
     assert.ok(wideStart.columns.at(-1).width>wideStart.width,'The final column must exceed the visible viewport.');

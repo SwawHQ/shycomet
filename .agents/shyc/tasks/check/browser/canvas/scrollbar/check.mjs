@@ -9,7 +9,8 @@ const read=page=>page.locator('.page-content').evaluate(column=>{
     nestedColor:getComputedStyle(column.firstElementChild).getPropertyValue('scrollbar-color'),
     width:column.clientWidth,scrollbar:column.offsetWidth-column.clientWidth,
     gap:getComputedStyle(column).direction==='rtl'?column.getBoundingClientRect().left-aside.right:aside.left-column.getBoundingClientRect().right,
-    expectedGap:parseFloat(getComputedStyle(column.parentElement).columnGap),overflowX:column.scrollWidth-column.clientWidth,
+    expectedGap:parseFloat(getComputedStyle(column.parentElement).columnGap)+parseFloat(getComputedStyle(column).marginInlineEnd),
+    overflowX:column.scrollWidth-column.clientWidth,
     maxY:column.scrollHeight-column.clientHeight,y:column.scrollTop,
     hidesIdle:matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)').matches};
 });

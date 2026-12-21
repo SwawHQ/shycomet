@@ -15,7 +15,7 @@ const staticState=page=>page.evaluate(()=>{
   const shell=document.querySelector('.page-shell');
   return {direction:document.documentElement.dir,flow:getComputedStyle(shell).direction,navigationOnly:shell.id==='main',
     onlyRootColumn:columns.length===1&&columns[0].contains(first)&&first.matches('[data-root-navigation]'),
-    first:rect(first),last:rect(columns.at(-1)),viewport,scroller:scroller.tagName,
+    first:rect(first),last:rect(columns.at(-1).querySelector(':scope > .article')??columns.at(-1)),viewport,scroller:scroller.tagName,
     x:scroller===document.scrollingElement?(view?.pageLeft??scrollX):scroller.scrollLeft,
     edge:parseFloat(getComputedStyle(document.body).paddingInlineStart),
     scrollWidth:scroller.scrollWidth};
