@@ -951,7 +951,7 @@ test('reference directories follow resource publishing and identify unlisted anc
   }
 });
 
-test('preview rebuilds invalidate refs and target URLs; renamed section trees survive restart',async()=>{
+test('preview updates mapped dates, references and target URLs and reloads renamed section trees',async()=>{
   const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const base='http://127.0.0.1:'+port,file=path.join(source,'content/library/second/_map.toml');
@@ -1002,6 +1002,30 @@ test('preview rebuilds invalidate refs and target URLs; renamed section trees su
     await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
     await until(async()=>((await state()).direct['/library/second']||[]).some(item=>item.path==='/library/original/item')
       &&navigationMatches('/p/item/'));
+    // Only the nested map receives the second article. When it becomes the
+    // latest, the parent list and the same column URL must both update.
+    const other=path.join(source,'content/library/original/second/index.md');
+    const originalOther=fs.readFileSync(other,'utf8');
+    const column=readBreadcrumbData(await text('/library/references/')).columnURLs['/library/'];
+    assert.ok(column);
+    async function checkDates(latest,earlier,later) {
+      const main=extractBlocks(stripRawText(await text('/library/')),'main')[0].inner;
+      const items=extractBlocks(main,'div',tag=>/\bdata-list-item\b/.test(tag));
+      const rows=readNavigationResource(await text(column)).rows;
+      for(const [name,count,date] of [['references',2,latest],['second',1,'20260101']]) {
+        const href='/library/'+name+'/';
+        const item=items.find(row=>extractStartTags(row.inner,'a').some(a=>extractTagAttribute(a,'href')===href));
+        assert.equal(extractTagAttribute(item.open,'data-sort-count'),String(count),href);
+        assert.equal(extractTagAttribute(item.open,'data-sort-date'),date+'000000',href);
+      }
+      const rank=name=>Number(rows.find(row=>row.href==='/library/'+name+'/').sort_date);
+      return rank(earlier)<rank(later);
+    }
+    await until(()=>checkDates('20260101','references','second'));
+    write(other,originalOther.replace('date: 2026-01-01','date: 2026-01-01\nlastmod: 2026-03-01'));
+    await until(()=>checkDates('20260301','second','references'));
+    write(other,originalOther);
+    await until(()=>checkDates('20260101','references','second'));
     write(file,refs(['/library/original/second']));
     // The directory model can finish before deferred discovery output.
     await until(async()=>{
