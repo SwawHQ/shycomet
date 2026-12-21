@@ -10,6 +10,7 @@ Set pagefind.max_fragments in assets/deploy/settings.toml to limit fragment file
 Indexing runs once at startup. Restart to index content changes.
 
 shyc dev/fast                 #Preview incremental edits locally with manual browser refresh
+shyc dev/bench [pages]        #Time builds, preview startup and edits
 shyc dev/lan                  #Preview the local Module on the LAN
 shyc dev -p 8080              #Use port 8080
 shyc dev -D=false             #Exclude drafts

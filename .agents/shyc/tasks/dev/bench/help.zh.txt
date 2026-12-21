@@ -1,0 +1,8 @@
+shyc dev/bench [页数] [--compare]  #测全量构建、预览启动和单篇更新耗时
+
+在 temp_workspace 复制参考站，默认增加 1000 篇测试文章，结束后清理副本。
+预览分别计时到文章可读和搜索就绪。更新计时包含 HTTP 验证，修改和回退各测一次。
+
+shyc dev/bench                 #测 dev/build 和 dev/fast
+shyc dev/bench 10000           #增加一万篇测试文章
+shyc dev/bench 1000 --compare  #加测普通 dev 预览

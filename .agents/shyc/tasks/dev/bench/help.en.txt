@@ -1,0 +1,8 @@
+shyc dev/bench [pages] [--compare]  #Time builds, preview startup and single-page edits
+
+Adds 1000 articles by default to a temporary reference site in temp_workspace.
+Reports article and search readiness separately. Each edit and rollback includes HTTP verification.
+
+shyc dev/bench                 #Time dev/build and dev/fast
+shyc dev/bench 10000           #Add 10000 articles
+shyc dev/bench 1000 --compare  #Also time regular dev preview

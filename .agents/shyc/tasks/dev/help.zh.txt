@@ -10,6 +10,7 @@ hugo server --buildDrafts --disableFastRender --noHTTPCache --port 5678 --bind 1
 启动时建立一次索引。修改内容后，重启命令更新索引。
 
 shyc dev/fast                 #本机增量预览，手动刷新浏览器
+shyc dev/bench [页数]         #测全量构建、预览启动和单篇更新耗时
 shyc dev/lan                  #用本地 Module 供局域网预览
 shyc dev -p 8080              #改用 8080 端口
 shyc dev -D=false             #排除草稿

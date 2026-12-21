@@ -42,6 +42,11 @@ export function updateComplete(log,key){
   return complete&&!building;
 }
 
+export function updateMetrics(log){
+  return {hugo:[...log.matchAll(/Total in (\d+) ms/g)].map(m=>+m[1]),
+    checks:[...log.matchAll(/change set changes (\d+) checked (\d+)/g)].map(m=>[+m[1],+m[2]])};
+}
+
 function startServer(directory,options){
   const {port,origin,entry,environment,onOutput}=options;
   const args=[path.join(import.meta.dirname,'dev-child.mjs'),entry,'--port',String(port),'--bind','127.0.0.1',
@@ -177,8 +182,7 @@ export async function openBackend({directory,files,origin,fast,stableLlmsFields=
     const elapsed=Math.round(performance.now()-time);
     service.check();
     if(!complete())throw new Error('Unfinished preview rebuild');
-    return {elapsed,hugo:[...service.log.matchAll(/Total in (\d+) ms/g)].map(m=>+m[1]),
-      checks:[...service.log.matchAll(/change set changes (\d+) checked (\d+)/g)].map(m=>[+m[1],+m[2]])};
+    return {elapsed,...updateMetrics(service.log)};
   }
   return {start,searchReady,update,out,dir:directory,snap,close:service.close,check:service.check,backend};
 }

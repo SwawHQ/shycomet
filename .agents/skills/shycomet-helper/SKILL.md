@@ -16,6 +16,7 @@ Windows x64 使用站点根目录中的 `shyc.cmd`；Linux x64 和 macOS x64/ARM
 ```text
 shyc dev              #用本地 Module 启动开发服，停用本站 SW
 shyc dev/fast         #在独立副本中增量预览，手动刷新浏览器
+shyc dev/bench        #在源码仓库测千页构建、预览启动和单篇更新耗时
 shyc dev/lan          #供局域网预览，停用本站 SW
 shyc dev/sw           #用本地 Module 按站点 SW 配置预览
 shyc dev/build        #用本地 Module 构建站点

@@ -6,6 +6,13 @@ Browser suites also need shyc's Chromium and WebKit. Tests use system
 temporary directories and remove their fixtures;
 Hugo caches and resources stay there. They do not change site content or Git state.
 
+## Performance
+
+Run `shyc dev/bench 1000 --compare` to compare incremental and regular preview, or `shyc dev/bench 10000` for a larger run with incremental preview only.
+The page count is added to a copy of the reference site in `temp_workspace`. Each run shares a fresh Hugo cache across the build and previews.
+Startup times start at launch. Each edit and rollback reports elapsed milliseconds from save through HTTP verification, Hugo's own rebuild time and the number of dependency checks.
+These measurements are opt-in and have no pass threshold.
+
 ## SW acceptance
 
 Run this suite from the ShyComet repository root after changing `module/assets/deploy/policy.toml` or the code that generates `sw.js`. The fixtures build the local Module, check both platforms' generated cache headers, and use Chromium to verify controlled offline navigation, cache buckets, content updates, worker activation and disable cleanup. They prepare both builds for each update scenario.
