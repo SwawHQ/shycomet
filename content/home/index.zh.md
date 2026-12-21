@@ -15,25 +15,33 @@ params:
   "brand_line": "为探索型发布提供清晰结构。",
   "signals": [
     {
-      "name": "文章 - 全部",
-      "url": "/zh/articles-all/",
+      "name": "本地运行",
+      "url": "/zh/p/getting-started/",
       "primary": true
     },
     {
-      "name": "文章 - 分类",
-      "url": "/zh/articles/"
+      "name": "主题介绍",
+      "url": "/zh/p/shycomet/"
     },
     {
-      "name": "产品 - 全部",
-      "url": "/zh/products-all/"
+      "name": "写第一篇文章",
+      "url": "/zh/p/first-article/"
     },
     {
-      "name": "产品 - 分类",
-      "url": "/zh/products/"
+      "name": "制作图片墙",
+      "url": "/zh/p/image-wall/"
     },
     {
-      "name": "使用文档",
-      "url": "/zh/articles/docs-start/"
+      "name": "定制首页风场",
+      "url": "/zh/p/appearance-customization/"
+    },
+    {
+      "name": "构建与发布",
+      "url": "/zh/p/deploying/"
+    },
+    {
+      "name": "更新日志",
+      "url": "/zh/articles/changelog/"
     },
     {
       "name": "GitHub",

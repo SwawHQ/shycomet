@@ -5,7 +5,7 @@ import {loadDependency} from '../../../_shared/dependencies.mjs';
 import {parseFrontMatter,splitFrontMatter} from '../../../_shared/parsers.mjs';
 
 export const fixtureSiteMounts='\n[[module.mounts]]\nsource = "assets"\ntarget = "assets"\n'+
-  '[[module.mounts]]\nsource = "layouts"\ntarget = "layouts"\n';
+  '[[module.mounts]]\nsource = "layouts/_shortcodes"\ntarget = "layouts/_shortcodes"\n';
 export function fixtureSiteFiles(directory) {
   fs.cpSync(new URL('../../../../../../i18n/',import.meta.url),path.join(directory,'i18n'),{recursive:true});
   fs.mkdirSync(path.join(directory,'content'),{recursive:true});

@@ -15,25 +15,21 @@ params:
   "brand_line": "بنية واضحة لاكتشاف المحتوى ونشره.",
   "signals": [
     {
-      "name": "جميع المقالات",
-      "url": "/ar/articles-all/",
+      "name": "التشغيل محليًا",
+      "url": "/ar/p/getting-started/",
       "primary": true
     },
     {
-      "name": "تصنيفات المقالات",
-      "url": "/ar/articles/"
+      "name": "مزايا القالب",
+      "url": "/ar/p/shycomet/"
     },
     {
-      "name": "جميع المنتجات",
-      "url": "/ar/products-all/"
+      "name": "تنزيل الحزمة",
+      "url": "https://github.com/SwawHQ/shycomet/releases/latest"
     },
     {
-      "name": "تصنيفات المنتجات",
-      "url": "/ar/products/"
-    },
-    {
-      "name": "التوثيق",
-      "url": "/ar/articles/docs-start/"
+      "name": "تنظيم المحتوى",
+      "url": "/ar/about/"
     },
     {
       "name": "GitHub",

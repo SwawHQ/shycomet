@@ -181,7 +181,7 @@ test('the reference site owns its columns and links to its local documentation',
       const pathname='/'+prefix+name+'/';
       const html=fs.readFileSync(path.join(output,pathname,'index.html'),'utf8');
       assert.equal(extractCanonicalHref(html),origin+pathname);
-      assert.ok(roots.includes(pathname),'Direct child pages appear without an opt-in field: '+pathname);
+      assert.equal(roots.includes(pathname),!['articles-all','products'].includes(name),'Root navigation visibility: '+pathname);
     }
     assert.ok(!roots.includes('/'+prefix));
     assert.ok(roots.includes('/'+prefix+'home/'));
@@ -204,7 +204,7 @@ test('the reference site owns its columns and links to its local documentation',
     assert.equal(roots.includes('/'+prefix+'github/'),true,'GitHub is available in every enabled language.');
     for(const name of ['notes','notes-all','discover','all','catalog','catalog-all','changelog'])
       assert.equal(fs.existsSync(path.join(output,prefix,name)),false,'No retired or unconfigured column is published: '+name);
-    const docs='/'+prefix+'articles/docs-start/';
+    const docs='/'+prefix+'p/getting-started/';
     assert.ok(extractStartTags(landing,'a').some(tag=>tag.includes('data-home-art-wind-signal') && extractTagAttribute(tag,'href')===docs),'Localized homepage documentation link: '+docs);
     assert.match(landing,/data-art=(?:"wind"|wind)/);
     assert.doesNotMatch(home,/data-wall-width=/);

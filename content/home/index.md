@@ -15,25 +15,21 @@ params:
   "brand_line": "Clear structure for exploratory publishing.",
   "signals": [
     {
-      "name": "Articles - All",
-      "url": "/articles-all/",
+      "name": "Run locally",
+      "url": "/p/getting-started/",
       "primary": true
     },
     {
-      "name": "Articles - Categories",
-      "url": "/articles/"
+      "name": "Explore the theme",
+      "url": "/p/shycomet/"
     },
     {
-      "name": "Products - All",
-      "url": "/products-all/"
+      "name": "Download starter",
+      "url": "https://github.com/SwawHQ/shycomet/releases/latest"
     },
     {
-      "name": "Products - Categories",
-      "url": "/products/"
-    },
-    {
-      "name": "Documentation",
-      "url": "/articles/docs-start/"
+      "name": "Changelog",
+      "url": "/articles/changelog/"
     },
     {
       "name": "GitHub",
