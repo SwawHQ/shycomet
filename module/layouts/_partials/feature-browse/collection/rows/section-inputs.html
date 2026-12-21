@@ -1,0 +1,19 @@
+{{- $page := . -}}
+{{- $directory := partialCached "feature-browse/collection/members.html" $page $page.Language.Lang $page.Path -}}
+{{- $direct := $directory.direct -}}
+{{- $children := slice -}}
+{{- range $section := partial "./sections.html" (dict "page" $page "directory" $directory) -}}
+  {{- $membership := partialCached "feature-browse/collection/members.html" $section $section.Language.Lang $section.Path -}}
+  {{- $members := $membership.recursive -}}
+  {{- $count := len $members -}}
+  {{- $dateValue := $section.Lastmod -}}
+  {{- /* Read each member so a new maximum invalidates the parent list in
+         Hugo server. A nonempty group always takes its date from articles. */ -}}
+  {{- range $i, $article := $members -}}
+    {{- if or (eq $i 0) ($article.Lastmod.After $dateValue) -}}
+      {{- $dateValue = $article.Lastmod -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $children = $children | append (dict "page" $section "count" $count "date" $dateValue) -}}
+{{- end -}}
+{{- return (dict "direct" $direct "children" $children) -}}

@@ -5,20 +5,13 @@
 {{- if ne $page.Kind "section" -}}
   {{- errorf "Build failed: feature-browse/collection/rows/section.html only supports kind=section; current page %q has kind=%q." $page.RelPermalink $page.Kind -}}
 {{- end -}}
-{{- $directory := partialCached "feature-browse/collection/members.html" $page $page.Language.Lang $page.Path -}}
-{{- $direct := $directory.direct -}}
-{{- $sections := $page.Sections -}}
-{{- if isset $directory "sections" -}}{{- $sections = $directory.sections -}}{{- end -}}
+{{- $inputs := partial "./section-inputs.html" $page -}}
+{{- $direct := $inputs.direct -}}
 {{- $sectionRows := slice -}}
-{{- range $section := $sections -}}
-  {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
-  {{- $membership := partialCached "feature-browse/collection/members.html" $section $section.Language.Lang $section.Path -}}
-  {{- $members := $membership.recursive -}}
-  {{- $count := len $members -}}
-  {{- $dateValue := $section.Lastmod -}}
-  {{- with first 1 (sort $members "Lastmod" "desc") -}}
-    {{- $dateValue = (index . 0).Lastmod -}}
-  {{- end -}}
+{{- range $inputs.children -}}
+  {{- $section := .page -}}
+  {{- $count := .count -}}
+  {{- $dateValue := .date -}}
   {{- $text := $section.LinkTitle | default $section.Title -}}
   {{- $config := partial "feature-browse/collection/config.html" (dict "page" $section) -}}
   {{- $sectionRows = $sectionRows | append (dict

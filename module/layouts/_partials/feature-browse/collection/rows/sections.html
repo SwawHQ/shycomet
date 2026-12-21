@@ -1,0 +1,12 @@
+{{- /* A time range can replace the physical child sections. Both the preview
+       snapshot and the rendered column need the same visible children. */ -}}
+{{- $page := .page -}}
+{{- $directory := .directory -}}
+{{- $sections := $page.Sections -}}
+{{- if isset $directory "sections" -}}{{- $sections = $directory.sections -}}{{- end -}}
+{{- $children := slice -}}
+{{- range $section := $sections -}}
+  {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
+  {{- $children = $children | append $section -}}
+{{- end -}}
+{{- return $children -}}
