@@ -11,6 +11,8 @@
 {{- $prefetch := partialCached "system-delivery/prefetch/config.html" (dict "delivery" $delivery) "prefetch" -}}
 {{- $isPoweredBy := eq .Layout "page-powered-by" -}}
 {{- $isArticle := in (slice "page-article-rss" "page-article-norss") .Layout -}}
+{{- /* A preview can reuse Page.Store after a menu or column drops an icon. */ -}}
+{{- if hugo.IsServer -}}{{- .Store.Delete "used_icons" -}}{{- end -}}
 {{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
 {{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
 {{- $defaultSite := hugo.Sites.Default -}}

@@ -98,7 +98,9 @@ try {
             await until(async () => {
                 const document = await html(`${prefix}/d/shycomet-path-rebuild-probe/`);
                 checkRootLink(document, prefix, 'After rename', 'appearance-dark', true);
-                checkRootLink(await html(prefix + '/search/'), prefix, 'After rename', 'appearance-dark', false);
+                const search = await html(prefix + '/search/');
+                checkRootLink(search, prefix, 'After rename', 'appearance-dark', false);
+                assert.ok(!search.includes('<symbol id="icon-appearance-light"'), prefix + '/search/ retained the former menu icon');
                 assert.equal(directoryLabel(document), 'After rename');
                 return await columnLabel(document) === 'After rename';
             });
