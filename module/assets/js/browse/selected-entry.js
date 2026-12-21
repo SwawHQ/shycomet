@@ -5,6 +5,8 @@ export function initSelectedEntry(container, selector, parentHref) {
     container?.addEventListener('click', event => {
         const entry = event.target.closest?.(selector);
         if (!entry || !isPlainPrimaryClick(event, entry)) return;
+        // Ancestors are highlighted too. Only the current page collapses its column.
+        if (entry.pathname !== window.location.pathname) return;
         const href = parentHref(entry);
         if (!href) return;
         event.preventDefault();

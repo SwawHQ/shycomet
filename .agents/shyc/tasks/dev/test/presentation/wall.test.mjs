@@ -167,7 +167,10 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
    await trigger.click();await page.waitForSelector('.wall-info:popover-open');await trigger.press('Escape');
    await first.locator('.wall-cover').click();await page.waitForURL('**/p/wall-item-0/**');await waitForBrowse(page);assert.match(new URL(page.url()).hash,/from=wall-tree\/branch\/leaf/);
    assert.equal(await page.locator('.breadcrumb-column').count(),3);assert.equal(await page.locator('link[href*="collection-wall"],script[src*="collection-wall"]').count(),0);
-   await page.locator('.breadcrumb-column').nth(1).locator('a[data-list-entry][aria-current="page"]').click();
+   const leaf=page.locator('.breadcrumb-column').nth(1).locator('a[data-list-entry][aria-current="page"]');
+   await leaf.click();
+   await page.waitForURL(server.getBaseUrl()+'/'+language+'/wall-tree/branch/leaf/');await waitForBrowse(page);
+   await leaf.click();
    await page.waitForURL(server.getBaseUrl()+'/'+language+'/wall-tree/branch/');await page.waitForSelector('[data-wall-ready]');
    await page.goto(server.getBaseUrl()+'/'+language+'/wall-tree/empty/');await page.waitForSelector('[data-wall-ready]');assert.equal(await page.locator('.wall-empty').isVisible(),true);
   }

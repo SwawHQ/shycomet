@@ -748,8 +748,8 @@ test('external navigation handles slow, stale, failed and offline column request
         assert.deepEqual(await tab.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname)),
           column.rows.map(row=>row.key),'Opening the parent entry in a new tab preserves the exact row order.');
       } finally {await tab.close();}
-      const currentRow=page.locator('[data-breadcrumb-collection-href='+JSON.stringify(column.href)+'] a[aria-current="page"]');
-      await currentRow.click();
+      const selected=page.locator('[data-root-navigation] a[aria-current="page"], [data-breadcrumb-column] a[aria-current="page"]');
+      await selected.nth(columns.indexOf(column)).click();
       await page.waitForURL(href);await waitForBrowse(page);await afterPaint(page);
       assert.deepEqual(await page.locator('main [data-list-entry]').evaluateAll(nodes=>nodes.map(node=>new URL(node.href).pathname)),column.rows.map(row=>row.key));
       await page.goto(url,{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
