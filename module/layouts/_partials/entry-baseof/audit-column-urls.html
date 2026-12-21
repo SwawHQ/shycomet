@@ -1,17 +1,18 @@
-{{- $site := . -}}
-{{- $pages := slice -}}
+{{- /* Site.Pages may omit ancestors of listed pages. The first visit to
+       an ancestor also walks its full chain, nearest parent first. */ -}}
+{{- $pages := .Pages -}}
+{{- $extra := slice -}}
 {{- $seenAncestors := newScratch -}}
-{{- range $site.Pages -}}
-  {{- $pages = $pages | append . -}}
+{{- range $pages -}}
   {{- range .Ancestors -}}
-    {{- if eq ($seenAncestors.Get .Path) . -}}{{- continue -}}{{- end -}}
+    {{- if eq ($seenAncestors.Get .Path) . -}}{{- break -}}{{- end -}}
     {{- $seenAncestors.Set .Path . -}}
-    {{- $pages = $pages | append . -}}
+    {{- $extra = $extra | append . -}}
   {{- end -}}
 {{- end -}}
 {{- /* baseof caches this audit by language. Per-page cache keys here can evict the audit itself. */ -}}
 {{- $verified := newScratch -}}
-{{- range $page := uniq $pages -}}
+{{- range $page := uniq ($pages | append $extra) -}}
   {{- partial "feature-browse/collection/assert-url.html" $page -}}
   {{- partial "feature-browse/navigation/assert-structure.html" (dict "page" $page "verified" $verified) -}}
 {{- end -}}
