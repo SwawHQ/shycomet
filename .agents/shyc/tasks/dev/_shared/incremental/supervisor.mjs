@@ -98,6 +98,9 @@ export async function supervise({
     const readFile=key=>{row.reads++;return readOne(source,key)};
     const article=singleArticle({src:source,keys,inputs,index,pages:active?.snap?.pages,readFile});
     if(!article)return reload(row);
+    // Recover a backend lost between saves from the latest source. Errors
+    // from the edit itself still surface without retrying invalid content.
+    try{active.check()}catch{return reload(row)}
     const {key,valid}=article,current=readFile(key);
     const action=classify(inputs.get(key),current,parsers);
     if(action==='rebuild')return reload(row);
@@ -117,7 +120,6 @@ export async function supervise({
       row.posted=change.sitemap.size;
     }
     row.action=action;row.relatedPaths=keys.length-1;
-    active.check();
     if(action!=='same'){
       const {href}=active.snap.pages[key];
       const stats=await active.update(key,decoder.decode(current.bytes),href,writes,change?.sitemap);

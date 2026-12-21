@@ -92,15 +92,20 @@ function startServer(directory,options){
   return {get log(){return log},clear(){log=''},check,waitForUpdate,close};
 }
 
-export async function openBackend({directory,files,origin,fast,stableLlmsFields=false,hugo,goBin,entry,environment,port,onOutput,signal}){
+export async function openBackend({directory,files,origin,fast,stableLlmsFields=false,hugo,goBin,entry,environment=process.env,port,onOutput,signal}){
   signal?.throwIfAborted();
+  // Both discovery and the fallback server run inside the copy. Do not let
+  // inherited output paths bypass inspectSite (including Windows case variants).
+  environment=Object.fromEntries(Object.entries(environment).filter(([name])=>
+    !/^HUGO.(?:PUBLISHDIR|RESOURCEDIR|WORKINGDIR|CONFIGDIR)$/i.test(name)));
   const started=performance.now();
-  const snap=fast?preparePreview({directory,inputs:files,origin,hugo,goBin,environment}):null;
+  const snap=fast?await preparePreview({directory,inputs:files,origin,hugo,goBin,environment,signal}):null;
   if(snap)snap.summary.ms=Math.round(performance.now()-started);
   else copySite(files,directory);
   port??=await reservePort();
+  signal?.throwIfAborted();
   const backend='http://127.0.0.1:'+port,out=path.join(directory,'public');
-  const env={...environment,HUGO_SHYC_STABLE_LLMS_FIELDS:snap&&stableLlmsFields?'1':'',
+  const env={...environment,HUGO_PUBLISHDIR:out,HUGO_SHYC_STABLE_LLMS_FIELDS:snap&&stableLlmsFields?'1':'',
     HUGO_SHYC_INCREMENTAL:snap?'columns':''};
   const time=performance.now(),service=startServer(directory,{port,origin,entry,environment:env,onOutput,signal});
   // The CLI announces its address after it has published the search bundle.

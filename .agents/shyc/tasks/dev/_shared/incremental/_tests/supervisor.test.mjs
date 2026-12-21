@@ -191,6 +191,41 @@ test('audit finds missed writes and simultaneous close settles a pending scan', 
   }finally{await app.close()}
 });
 
+test('the first save after backend exit restarts from source without waiting for an audit',{timeout:6000},async t=>{
+  const {source}=fixture(t);
+  let notify,dead=false,closed=0;
+  const starts=[],results=[];
+  const app=await supervise({source,parsers,debounce:5,auditInterval:0,
+    watch(dir,options,cb){
+      if(dir===path.join(source,'content'))notify=()=>cb('change',key.slice('content/'.length));
+      return {on(){},close(){}};
+    },
+    onResult:row=>results.push(row),
+    async launch({files}){
+      starts.push(files.get(key).bytes.toString());
+      dead=false;
+      return {snap:{pages:{[key]:{href:'/p/elm/'}}},close(){closed++},
+        check(){if(dead)throw Error('server stopped')},
+        update(){throw Error('invalid edit')}};
+    }
+  });
+  try{
+    while(!app.idle)await delay(5);
+    dead=true;
+    fs.writeFileSync(path.join(source,key),text+'saved');notify();
+    while(!app.idle)await delay(5);
+    assert.equal(app.status,200);
+    assert.equal(results.at(-1).action,'reset');
+    assert.equal(closed,1);
+    assert.deepEqual(starts,[text,text+'saved']);
+    fs.writeFileSync(path.join(source,key),text+'broken');notify();
+    while(!app.idle)await delay(5);
+    assert.equal(app.status,500);
+    assert.equal(results.at(-1).error,'invalid edit');
+    assert.equal(starts.length,2);
+  }finally{await app.close()}
+});
+
 test('only a complete Hugo rebuild with the requested source marks an edit ready',()=>{
   const start='Change detected, rebuilding site (#1).\r\n';
   const target='Source changed /day/elm/index.md\r\n',other='Source changed /day/elm/index.md.bak\r\n';

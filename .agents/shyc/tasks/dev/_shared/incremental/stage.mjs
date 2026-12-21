@@ -97,7 +97,7 @@ function collect(root,inputs,records) {
 
 // Only the discovery pass installs private files. The live server uses the
 // site's layouts, scripts and Module directly.
-export function stagePreview({directory,inputs,renderSnapshot}) {
+export async function stagePreview({directory,inputs,renderSnapshot}) {
   const root=path.resolve(directory),snapshot=snapshotFiles();
   for(const key of [dataFile,...snapshot.map(([name])=>name)]){
     if(inputs.has(key)||inputs.has('module/'+key))throw new Error('Reserved preview path already exists: '+key);
@@ -105,7 +105,7 @@ export function stagePreview({directory,inputs,renderSnapshot}) {
   copySite(inputs,root);
   fs.mkdirSync(path.join(root,'assets'),{recursive:true});
   install(root,snapshot);
-  const records=renderSnapshot(root);
+  const records=await renderSnapshot(root);
   for(const [key] of snapshot)fs.unlinkSync(checkedPath(root,key));
   return collect(root,inputs,records);
 }

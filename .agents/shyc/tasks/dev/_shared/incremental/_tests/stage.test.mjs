@@ -29,9 +29,9 @@ function fixture(t) {
   return {directory,inputs,record,renderSnapshot:()=>[record]};
 }
 
-test('a fresh isolated root uses site overrides and preserves all module bytes',t=>{
+test('a fresh isolated root uses site overrides and preserves all module bytes',async t=>{
   const f=fixture(t),root=f.directory;
-  const result=stagePreview({...f,renderSnapshot(dir){
+  const result=await stagePreview({...f,renderSnapshot(dir){
     assert.equal(dir,root);
     assert.equal(read(root,original),'original');
     assert.equal(read(root,section),yaml);
@@ -61,32 +61,32 @@ test('a fresh isolated root uses site overrides and preserves all module bytes',
   assert(!fs.existsSync(path.join(root,'layouts/rss.xml')));
 });
 
-test('existing sites and overrides are never overwritten',t=>{
+test('existing sites and overrides are never overwritten',async t=>{
   const f=fixture(t);
   fs.mkdirSync(f.directory);
-  assert.throws(()=>stagePreview(f),{code:'EEXIST'});
+  await assert.rejects(stagePreview(f),{code:'EEXIST'});
   assert.deepEqual(fs.readdirSync(f.directory),[]);
   for(const name of ['layouts/home.snap.json','layouts/_partials/preview-stub.html','assets/shycomet-preview.json',
     'module/layouts/home.snap.json','module/assets/shycomet-preview.json']){
     const copy=fixture(t);
     copy.inputs.set(name,entry('custom'));
-    assert.throws(()=>stagePreview(copy),/Reserved preview path/);
+    await assert.rejects(stagePreview(copy),/Reserved preview path/);
     assert(!fs.existsSync(copy.directory));
   }
 });
 
-test('site layouts take priority and unrelated custom code remains available',t=>{
+test('site layouts take priority and unrelated custom code remains available',async t=>{
   const f=fixture(t);
   const names=['layouts/sitemap.xml','layouts/_partials/feature-browse/collection/render.html',
     'layouts/_shortcodes/my-own.html','assets/js/example.js','static/logo.svg'];
   for(const key of names)f.inputs.set(key,entry('site '+key));
-  stagePreview(f);
+  await stagePreview(f);
   for(const key of names)assert.equal(read(f.directory,key),'site '+key);
   assert.equal(read(f.directory,original),'original');
 });
 
 
-test('a partial or invalid snapshot is never made available to the live server',t=>{
+test('a partial or invalid snapshot is never made available to the live server',async t=>{
   for(const [name,mutate] of [
     ['missing language',r=>r.languages.push('zh')],
     ['unchecked pages',r=>r.checked=false],
@@ -96,22 +96,22 @@ test('a partial or invalid snapshot is never made available to the live server',
     ['date injection',r=>r.dates[0].lastmod=date+'\nkey: other']
   ]){
     const f=fixture(t);mutate(f.record);
-    assert.throws(()=>stagePreview(f),name);
+    await assert.rejects(stagePreview(f),name);
     assert(!fs.existsSync(path.join(f.directory,'assets/shycomet-preview.json')));
   }
   const f=fixture(t);
-  assert.throws(()=>stagePreview({...f,renderSnapshot:()=>[]}),/Missing snapshot/);
+  await assert.rejects(stagePreview({...f,renderSnapshot:()=>[]}),/Missing snapshot/);
   const g=fixture(t);
-  assert.throws(()=>stagePreview({...g,renderSnapshot:()=>[g.record,g.record]}),/Ambiguous/);
+  await assert.rejects(stagePreview({...g,renderSnapshot:()=>[g.record,g.record]}),/Ambiguous/);
 });
 
-test('unsafe source paths and non-loopback origins fail before use',t=>{
+test('unsafe source paths and non-loopback origins fail before use',async t=>{
   const f=fixture(t);
   f.inputs.set('../outside',entry('hidden'));
-  assert.throws(()=>stagePreview(f),/Invalid input path/);
+  await assert.rejects(stagePreview(f),/Invalid input path/);
   assert(!fs.existsSync(path.join(path.dirname(f.directory),'outside')));
   assert(!fs.existsSync(path.join(f.directory,'..','outside')));
   for(const origin of ['https://example.org','http://127.0.0.1/test','http://user@127.0.0.1']){
-    assert.throws(()=>renderSnapshot({origin,directory:f.directory}),/loopback/);
+    await assert.rejects(renderSnapshot({origin,directory:f.directory}),/loopback/);
   }
 });
