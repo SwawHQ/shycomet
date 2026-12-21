@@ -49,7 +49,9 @@ function cachedWorker(output,respond,environment={},stores=new Map()) {
     if(!stores.has(name))stores.set(name,new Map());
     const entries=stores.get(name);
     return {
+      async keys(request){return entries.has(key(request))?[new Request(key(request))]:[];},
       async match(request){return entries.get(key(request))?.clone();},
+      async delete(request){return entries.delete(key(request));},
       async put(request,response){entries.set(key(request),response.clone());}
     };
   }};
@@ -481,6 +483,50 @@ test('column cache retries HTML fallbacks, truncated JSON and invalid payload ty
   assert.equal(await (await get()).json(),'Recovered');
   assert.equal(await (await get()).json(),'Recovered');
   assert.equal(attempts,4);
+});
+
+test('timed out column downloads release readers and cannot overwrite a successful retry',async()=>{
+  const output=contentOutput??=passed(build('content-version')),clock=fakeClock();
+  const url='/columns/by-path-'+'c'.repeat(64)+'.json';
+  let release;
+  // Simulate a transport that delivers the old response even after cancellation.
+  const late=new Promise(resolve=>{release=resolve;});
+  const runtime=cachedWorker(output,()=>runtime.requests.length===1?late:Response.json('fresh'),clock);
+  const get=()=>dispatch(runtime.listeners,requestFor(url));
+  const first=get();
+  await clock.tick(0);
+  const waiting=get();
+  await clock.tick(7999);
+  assert.equal(runtime.requests.length,1);
+  assert.equal(runtime.requests[0].signal.aborted,false);
+  await clock.tick(1);
+  assert.equal(runtime.requests[0].signal.aborted,true);
+  assert.equal((await first).type,'error');
+  assert.equal(await (await waiting).json(),'fresh');
+  release(Response.json('expired'));
+  await clock.tick(0);
+  assert.equal(await (await get()).json(),'fresh');
+  assert.equal(runtime.requests.length,2);
+});
+
+test('a late page rejection cannot evict an updated column or another asset',async()=>{
+  const output=contentOutput??=passed(build('content-version'));
+  const url='/columns/by-path-'+'d'.repeat(64)+'.json';
+  let html='invalid';
+  const runtime=cachedWorker(output,()=>Response.json(html));
+  const get=(path,reload=false)=>dispatch(runtime.listeners,new Request('https://example.test'+path,{cache:reload?'reload':'no-cache'}));
+  const reject=async path=>{
+    let task;
+    runtime.listeners.message({data:{type:'REJECT_COLUMN',url:'https://example.test'+path,html:'invalid'},waitUntil:value=>{task=value;}});
+    await task;
+  };
+  await get(url);await get('/other.json');html='replacement';
+  assert.equal(await (await get(url)).json(),'invalid');
+  assert.equal(await (await get(url,true)).json(),html);
+  await reject(url);await reject('/other.json');
+  assert.equal(await (await get(url)).json(),html);
+  assert.equal(await (await get('/other.json')).json(),'invalid');
+  assert.equal(runtime.requests.length,3);
 });
 
 test('visited navigation fragments stay offline in their own content version',async()=>{

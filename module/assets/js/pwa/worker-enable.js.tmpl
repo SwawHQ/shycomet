@@ -8,6 +8,7 @@ import {
 const CONTENT_VERSION_URL = new URL({{ .version_url | jsonify }}, self.location.origin).href;
 const CONTENT_CHECK_INTERVAL_MS = {{ .content_check_interval_ms }};
 const CONTENT_CHECK_TIMEOUT_MS = 10000;
+const COLUMN_TIMEOUT_MS = 8000;
 const SW_ROUTES = {{ .sw_routes | jsonify }};
 let currentGeneration = null;
 let generationPromise = null;
@@ -275,7 +276,7 @@ async function updateAssetCache(request, cache, route, signal) {
     try {
         const response = await fetchCacheResponse(request, route, signal);
         if (isCacheableAssetResponse(response) && (!isColumnPath(getRequestPathname(request))
-            || await isColumnResponse(response))) {
+            || await isColumnResponse(response)) && !signal?.aborted) {
             await cache.put(request, response.clone());
         }
         return response;
@@ -399,39 +400,74 @@ async function handleAssetRequest(request, pathname) {
     const cache = await getCacheForRoute(route, generation);
     if (!cache) return fetchCacheResponse(request, route);
 
-    if (route.bucket === 'versioned' && generation && !new URL(request.url).search
-        && isColumnPath(pathname)) {
-        // Wait only for the same generation's cache write. Each reader gets
-        // its own Cache.match response, including the normal Vary checks.
-        const pending = generation.pendingColumns;
-        const previous = pending.get(request.url);
-        if (previous) {
-            await previous.catch(() => {});
-        } else {
-            const task = readOrFetchAsset(request, cache, route);
-            pending.set(request.url, task);
-            try {
-                return await task;
-            } finally {
-                pending.delete(request.url);
-            }
-        }
+    if (route.bucket === 'versioned' && !new URL(request.url).search && isColumnPath(pathname)) {
+        return runColumnTask(generation, request.url, () => handleColumnRequest(request, cache, route));
     }
     return readOrFetchAsset(request, cache, route);
 }
 
-async function readOrFetchAsset(request, cache, route) {
-    const cachedResponse = await cache.match(request);
-    if (cachedResponse) {
-        return cachedResponse;
+async function runColumnTask(generation, key, run) {
+    // Serialize writes and conditional deletions per generation and URL.
+    // Each reader still gets its own Cache.match response with normal Vary checks.
+    const pending = generation.pendingColumns;
+    while (pending.has(key)) await pending.get(key).catch(() => {});
+    const task = run();
+    pending.set(key, task);
+    try {
+        return await task;
+    } finally {
+        pending.delete(key);
     }
+}
 
-    const networkResponse = await updateAssetCache(request, cache, route);
+async function handleColumnRequest(request, cache, route) {
+    // Aborting a page fetch does not reliably cancel a fetch inside the worker.
+    const controller = new AbortController();
+    let timer;
+    const timeout = new Promise(resolve => {
+        timer = setTimeout(() => {
+            controller.abort();
+            // Do not start the generic network fallback after the deadline.
+            resolve(Response.error());
+        }, COLUMN_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([timeout, readOrFetchAsset(request, cache, route, {
+            signal: controller.signal, reload: request.cache === 'reload',
+        })]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function readOrFetchAsset(request, cache, route, { signal, reload = false } = {}) {
+    if (!reload) {
+        const cachedResponse = await cache.match(request);
+        if (cachedResponse) return cachedResponse;
+    }
+    const networkResponse = await updateAssetCache(request, cache, route, signal);
     if (networkResponse) {
         return networkResponse;
     }
 
     throw new Error('Asset request failed with no network response.');
+}
+
+async function discardRejectedColumn({ url, html }) {
+    if (!url || typeof url !== 'string' || typeof html !== 'string' || normalizeSameOriginUrl(url) !== url) return;
+    const { pathname, search } = new URL(url);
+    if (search || !isColumnPath(pathname) || getMatchingRoute(pathname)?.bucket !== 'versioned') return;
+    const generation = await getCurrentGeneration();
+    if (!generation) return;
+    await runColumnTask(generation, url, async () => {
+        const cache = generation.assetCache;
+        // The message has no request headers. Only remove variants whose
+        // content still matches the rejected fragment, never a later repair.
+        for (const request of await cache.keys(url, { ignoreVary: true })) {
+            const cached = await cache.match(request);
+            if (cached && await cached.json().catch(() => null) === html) await cache.delete(request);
+        }
+    });
 }
 
 async function fetchContentVersion(signal) {
@@ -542,6 +578,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'WARM_NAV_BATCH' && Array.isArray(event.data.urls)) {
         event.waitUntil(warmNavigationUrls(event.data.urls));
+    } else if (event.data?.type === 'REJECT_COLUMN') {
+        event.waitUntil(discardRejectedColumn(event.data));
     }
 });
 

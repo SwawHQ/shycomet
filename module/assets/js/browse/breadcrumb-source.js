@@ -89,16 +89,26 @@ export function readBreadcrumbColumns() {
     }));
 }
 
-export async function loadBreadcrumbColumn(column) {
+export async function loadBreadcrumbColumn(column, { reload = false } = {}) {
     const key = column.url;
     if (!key) throw new Error('Missing navigation resource');
-    if (loadedColumns.get(key)?.logicalPath === column.key) return;
+    const cached = loadedColumns.get(key);
+    // A reload bypasses the last validated column. Replace it only after validation.
+    if (!reload && cached?.logicalPath === column.key) return cached;
     const url = new URL(key, window.location.href);
     if (!loadingColumns.has(key)) {
         const task = (async () => {
             try {
-                const payload = readColumnFragment(await requestBreadcrumbText(url), column.key);
-                loadedColumns.set(key, payload);
+                const html = await requestBreadcrumbText(url, reload);
+                try {
+                    const payload = readColumnFragment(html, column.key);
+                    loadedColumns.set(key, payload);
+                    return payload;
+                } catch (error) {
+                    // Only the page can validate the DOM and its language-specific links.
+                    navigator.serviceWorker?.controller?.postMessage({ type: 'REJECT_COLUMN', url: url.href, html });
+                    throw error;
+                }
             } finally {
                 breadcrumbRequests().delete(url.href);
                 loadingColumns.delete(key);
@@ -106,5 +116,5 @@ export async function loadBreadcrumbColumn(column) {
         })();
         loadingColumns.set(key, task);
     }
-    await loadingColumns.get(key);
+    return loadingColumns.get(key);
 }

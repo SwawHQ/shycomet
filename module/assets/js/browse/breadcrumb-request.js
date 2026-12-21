@@ -9,7 +9,7 @@ export function breadcrumbRequests() {
     return document.shycometBreadcrumbRequests ||= new Map();
 }
 
-async function fetchColumn(url, warm = false) {
+async function fetchColumn(url, { warm = false, reload = false } = {}) {
     if (!/^https?:$/.test(url.protocol) || url.origin !== location.origin
         || !/\/columns\/by-path-[a-f0-9]{64}\.json$/.test(url.pathname) || url.search || url.hash) {
         throw new Error('Invalid navigation resource');
@@ -18,7 +18,7 @@ async function fetchColumn(url, warm = false) {
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
         const response = await fetch(url, {
-            mode: 'same-origin', redirect: 'error', cache: 'no-cache', signal: controller.signal,
+            mode: 'same-origin', redirect: 'error', cache: reload ? 'reload' : 'no-cache', signal: controller.signal,
         });
         if (!response.ok || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') || '')) {
             throw new Error('Missing navigation column');
@@ -32,12 +32,13 @@ async function fetchColumn(url, warm = false) {
     }
 }
 
-export function requestBreadcrumbText(url) {
+export function requestBreadcrumbText(url, reload = false) {
+    if (reload) return fetchColumn(url, { reload });
     const requests = breadcrumbRequests();
     if (!requests.has(url.href)) requests.set(url.href, fetchColumn(url));
     return requests.get(url.href);
 }
 
 export async function warmBreadcrumb(target) {
-    await fetchColumn(new URL(target, window.location.href), true);
+    await fetchColumn(new URL(target, window.location.href), { warm: true });
 }

@@ -8,6 +8,18 @@ import { refreshMainCollectionNavigation } from './collection-navigation.js';
 
 let initialization = 0;
 
+async function invalidSource(column, payload) {
+    const pathname = normalizePathname(window.location.pathname);
+    const containsArticle = data => data.rows.some(row => row.kind === 'page'
+        && normalizePathname(new URL(row.href, window.location.origin).pathname) === pathname);
+    if (containsArticle(payload)) return false;
+    // New HTML can arrive before the worker notices a content update.
+    if (!navigator.serviceWorker?.controller) return true;
+    // Offline, the validated ancestor can still be part of the default path.
+    const refreshed = await loadBreadcrumbColumn(column, { reload: true }).catch(() => payload);
+    return !containsArticle(refreshed);
+}
+
 export async function initializeBreadcrumbNavigation() {
     const request = ++initialization;
     const html = document.documentElement;
@@ -15,18 +27,22 @@ export async function initializeBreadcrumbNavigation() {
     const renderColumns = async () => {
         const columns = readBreadcrumbColumns();
         const slots = prepareBreadcrumbColumns(columns);
-        const lineage = readActiveNavigationRoute().lineage;
+        const { lineage, from } = readActiveNavigationRoute();
+        let invalid = false;
         refreshBreadcrumbColumns();
         await Promise.allSettled(columns.map(async (column, index) => {
             try {
-                await loadBreadcrumbColumn(column);
+                const payload = await loadBreadcrumbColumn(column);
+                if (request === initialization && from === column.key) invalid = await invalidSource(column, payload);
             } finally {
-                if (request === initialization && !slots[index].querySelector('[data-list-header]')) {
-                    fillBreadcrumbColumn(slots[index], { ...column, ...readBreadcrumbColumn(column.key) }, readNavigation()?.error || '', lineage);
+                const current = readBreadcrumbColumn(column.key);
+                if (request === initialization && (column.payload !== current.payload || !slots[index].querySelector('[data-list-header]'))) {
+                    fillBreadcrumbColumn(slots[index], { ...column, ...current }, readNavigation()?.error || '', lineage);
                     refreshBreadcrumbParentLinks();
                 }
             }
         }));
+        return invalid;
     };
     try {
         if (html.dataset.hasBreadcrumbColumns !== 'true' || !document.querySelector('.page-shell')) return;
@@ -37,13 +53,9 @@ export async function initializeBreadcrumbNavigation() {
             applyFromPathToUrl(url, '');
             window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
         }
-        await renderColumns();
+        const invalid = await renderColumns();
         // A later source selection owns the DOM, even if this request finishes last.
         if (request !== initialization) return;
-        const terminal = route.from ? readBreadcrumbColumn(route.from).payload : null;
-        const pathname = normalizePathname(window.location.pathname);
-        const invalid = terminal && !terminal.rows.some(row => row.kind === 'page'
-            && normalizePathname(new URL(row.href, window.location.origin).pathname) === pathname);
         if (invalid && readCurrentFromPath() === route.from) {
             const url = new URL(window.location.href);
             applyFromPathToUrl(url, '');

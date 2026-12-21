@@ -153,6 +153,86 @@ test('rendered default collection links omit sorting fragments and declare child
   }
 });
 
+test('an offline ancestor link restores the visited default columns and keeps sort and anchor state',async()=>{
+  const scenarios=[{id:'offline-ancestor',kind:'single',async run({page,context,baseUrl}){
+    await visit(page,baseUrl+'/');
+    const url=baseUrl+article+'?keep=1';
+    const fields='anchor=reading&sorts=name-asc,name-asc';
+    await page.goto(url+'#'+fields);await waitForBrowse(page);
+    const online=await snapshot(page);
+    assert.deepEqual(online.columns.map(column=>column.path),['/articles/','/articles/product-info/']);
+    await page.goto('about:blank');
+    await context.setOffline(true);
+    const requests=[];
+    page.on('request',request=>{if(fragmentPath(request))requests.push(fragmentLogicalPath(request));});
+    const response=await page.goto(url+'#from=articles&'+fields);
+    assert.ok(response.ok()&&response.fromServiceWorker());
+    await waitForBrowse(page);
+    const current=new URL(page.url()),params=new URLSearchParams(current.hash.slice(1));
+    assert.equal(params.has('from'),false);
+    assert.equal(current.search,'?keep=1');
+    assert.equal(params.get('anchor'),'reading');
+    assert.equal(params.get('sorts'),'name-asc,name-asc');
+    assert.deepEqual((await snapshot(page)).columns,online.columns);
+    assert.deepEqual(requests,['/articles/','/articles/','/articles/product-info/'],
+      'The default path must reuse the validated ancestor after one failed refresh.');
+  }}];
+  checkResult(await runScenarioSuite({primaryBuildDir:output,outputDir:path.join(work,'reports-offline-ancestor'),timeout:15000,scenarios}));
+});
+
+test('controlled columns recover from stale content, rejected markup and stalled downloads',async()=>{
+  const resource=[...publishedHrefs].find(([,href])=>href===slowSource)[0];
+  const html=JSON.parse(fs.readFileSync(path.join(output,resource),'utf8'));
+  const current=routeFor(slowSource);
+  const scenarios=['stale','rejected','timeout'].map(fault=>({
+    id:'controlled-column-'+fault,kind:'single',async run({page,context,baseUrl}){
+      await visit(page,baseUrl+'/');
+      const url=baseUrl+resource;
+      let attempts=0,release;
+      const stalled=new Promise(resolve=>{release=resolve;});
+      context.on('request',request=>{
+        if(request.serviceWorker()&&request.url()===url)attempts++;
+      });
+      await context.route(url,async route=>{
+        if(fault==='timeout'){await stalled;return;}
+        const invalid=fault==='stale'?html.replaceAll(article,'/p/old-article/')
+          :html.replace(/(<a\b[^>]*\bdata-list-entry\b[^>]*>)/,'$1<div data-list-item>Extra marker</div>');
+        assert.notEqual(invalid,html);
+        await route.fulfill({json:invalid,headers:fault==='rejected'?{Vary:'Accept'}:{}});
+      },{times:1});
+      try {
+        if(fault==='stale'){
+          // The worker has a valid previous column but has not seen the new article yet.
+          await page.evaluate(url=>fetch(url).then(response=>response.json()),url);
+          assert.equal(await page.evaluate(async url=>(await (await caches.match(url)).json()).includes('/p/old-article/'),url),true);
+        }
+        await page.goto(baseUrl+current,{waitUntil:'load'});
+        await waitForBrowse(page);
+        const column=page.locator('[data-breadcrumb-column-path="'+slowSource+'"]');
+        if(fault!=='stale'){
+          assert.notEqual(await column.getAttribute('data-breadcrumb-failed'),null);
+          if(fault==='rejected')await waitForCondition(page,async url=>!await caches.match(url,{ignoreVary:true}),url);
+          const retry=page.waitForResponse(url);
+          await page.evaluate(()=>{location.hash+='&sorts=name-asc,name-desc';});
+          await retry;
+          await waitForCondition(page,path=>document.querySelector('[data-breadcrumb-column-path="'+path+'"] [aria-current=page]'),slowSource);
+        }
+        assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('from'),'products/themes');
+        assert.equal(await column.locator('[aria-current=page]').count(),1);
+        assert.equal(attempts,2,'Only the original download and one recovery request should reach the server.');
+        assert.equal(await page.evaluate(async url=>(await caches.match(url)).json(),url),html);
+        release();
+        await context.unroute(url);
+        await context.setOffline(true);
+        const offline=await page.reload();await waitForBrowse(page);
+        assert.ok(offline.ok()&&offline.fromServiceWorker());
+        assert.equal(await column.locator('[aria-current=page]').count(),1,'The repaired column remains available offline.');
+      } finally {release();}
+    }
+  }));
+  checkResult(await runScenarioSuite({primaryBuildDir:output,outputDir:path.join(work,'reports-recovery'),timeout:15000,scenarios}));
+});
+
 test('external navigation handles slow, stale, failed and offline column requests',{timeout:120000},async()=>{
   const scenarios=[{id:'default-columns-load-from-fragments',kind:'single',serviceWorkers:'block',async run({page,baseUrl}){
     let release;const gate=new Promise(resolve=>{release=resolve;}),requests=[],responses=[];
