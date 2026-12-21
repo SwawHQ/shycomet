@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {browserProcessTimeout} from '../fixtures/browser-tools.mjs';
 import {createHash} from 'node:crypto';
 import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
@@ -26,7 +27,7 @@ function cli(name,directory=full,args=[]) {
   const pageArgs=args.includes('--page')?[]:['--page',name==='debug'?debugPage:probePage];
   const result=spawnSync(toolExecutable(readBindings().runtime),[path.join(skill,'tasks','check/browser/prefetch/'+name,'entry.mjs'),directory,
     ...pageArgs,'--timeout','2500','--out',path.join(work,'reports'),...args],
-  {cwd:work,encoding:'utf8',timeout:20000});
+  {cwd:work,encoding:'utf8',timeout:browserProcessTimeout(20000)});
   assert.ifError(result.error);return result;
 }
 function passed(name,directory=full,args=[]) {

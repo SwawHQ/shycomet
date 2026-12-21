@@ -1,4 +1,4 @@
-import {installBrowserFixture} from '../fixtures/browser-tools.mjs';
+import {browserProcessTimeout,installBrowserFixture} from '../fixtures/browser-tools.mjs';
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ const faults={};
 function write(file,text){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);}
 function cli(name,args=[],directory=old,newBuild=next){
   const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/'+name,'entry.mjs'),directory,
-    '--next',newBuild,...(args.includes('--page')?[]:['--page',panel]),...(name==='native'||args.includes('--from')?[]:['--from',from]),...args],{cwd:work,encoding:'utf8',timeout:30000});
+    '--next',newBuild,...(args.includes('--page')?[]:['--page',panel]),...(name==='native'||args.includes('--from')?[]:['--from',from]),...args],{cwd:work,encoding:'utf8',timeout:browserProcessTimeout(30000)});
   assert.ifError(result.error);return result;
 }
 function report(result){
@@ -36,7 +36,7 @@ function report(result){
 }
 function languageCLI(page=language,to='zh',directory=old){
   const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/language','entry.mjs'),directory,
-    '--next',next,'--page',page,'--to',to,'--out',path.join(work,'reports')],{cwd:work,encoding:'utf8',timeout:30000});
+    '--next',next,'--page',page,'--to',to,'--out',path.join(work,'reports')],{cwd:work,encoding:'utf8',timeout:browserProcessTimeout(30000)});
   assert.ifError(result.error);return result;
 }
 before(()=>{
@@ -161,7 +161,7 @@ test('native checks reject capturing modifier clicks to another document',{timeo
   const result=cli('native',['--timeout','1500'],faults['captures-modifiers']);assert.equal(result.status,1,result.stdout+result.stderr);assert.match(result.stderr,/Timeout|waiting service worker/);
 });
 
-test('the panel reports failed registration and retries without a global runtime',{timeout:30000},async()=>{
+test('the panel reports failed registration and retries without a global runtime',{timeout:browserProcessTimeout(30000)},async()=>{
   const result=await runScenarioSuite({primaryBuildDir:old,outputDir:path.join(work,'registration-retry'),timeout:15000,
     scenarios:[{id:'panel-registration-retry',kind:'single',async run({page,context,baseUrl}){
       await context.addInitScript(()=>{

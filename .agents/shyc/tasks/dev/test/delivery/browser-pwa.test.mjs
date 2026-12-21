@@ -1,4 +1,4 @@
-import {installBrowserFixture} from '../fixtures/browser-tools.mjs';
+import {browserProcessTimeout,installBrowserFixture} from '../fixtures/browser-tools.mjs';
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,11 +21,11 @@ const variants={};
 function write(file,text){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);}
 function fixture(name,directory=output){const target=path.join(work,name);fs.cpSync(directory,target,{recursive:true});return target;}
 function cli(args=[],directory=output){
-  const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/panel','entry.mjs'),directory,...args],{cwd:work,encoding:'utf8',timeout:30000});
+  const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/panel','entry.mjs'),directory,...args],{cwd:work,encoding:'utf8',timeout:browserProcessTimeout(30000)});
   assert.ifError(result.error);return result;
 }
 function offline(args=[],directory=enabled){
-  const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/offline','entry.mjs'),directory,...args],{cwd:work,encoding:'utf8',timeout:30000});
+  const result=spawnSync(process.execPath,[path.join(skill,'tasks','check/browser/pwa/offline','entry.mjs'),directory,...args],{cwd:work,encoding:'utf8',timeout:browserProcessTimeout(30000)});
   assert.ifError(result.error);return result;
 }
 function report(result){

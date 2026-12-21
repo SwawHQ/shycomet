@@ -3,6 +3,12 @@ import path from 'node:path';
 import {skillRoot} from '../../../_shared/tools/manifest.mjs';
 import {writeBindings} from '../../../_shared/tools/bindings.mjs';
 
+// On Windows Chromium can remain alive after Playwright disconnects. Give
+// browser.close() its own 30 s grace period outside the actual check timeout.
+export function browserProcessTimeout(checkMs) {
+  return checkMs+(process.platform==='win32'?30000:0);
+}
+
 export function installBrowserFixture(destination) {
   fs.cpSync(skillRoot, destination, {
     recursive: true,
