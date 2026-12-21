@@ -62,7 +62,8 @@ export async function supervise({
     let healthy=Boolean(active);
     if(healthy)try{active.check()}catch{healthy=false}
     row.action=!healthy?'reset':changed?'rebuild':'same';
-    if(changed||!healthy){
+    const restartNeeded=changed||!healthy;
+    if(restartNeeded){
       try{await restart(files,row)}
       catch(error){failedDigest=digest(files,true);throw error}
     }
@@ -80,10 +81,11 @@ export async function supervise({
     }
     // Serve the verified snapshot, but queue edits until Pagefind is done
     // reading this generation. Shutdown must be able to interrupt this wait.
+    if(!restartNeeded)return;
     if(!closed&&active.searchReady){
       if(row.token===revision){
         status=200;
-        if(changed||!healthy)onReady(relay.origin);
+        onReady(relay.origin);
       }
       const stop=Promise.withResolvers();
       cancelWait=stop.resolve;
@@ -91,7 +93,8 @@ export async function supervise({
       catch(error){failedDigest=digest(files,true);throw error}
       finally{cancelWait=undefined}
     }
-    inputs=files;index=indexFolders(inputs);
+    inputs=files;
+    index=active.snap?indexFolders(files):undefined;
   }
 
   async function apply(keys,row) {
@@ -111,7 +114,7 @@ export async function supervise({
     const unchanged=()=>change.parents.every(k=>readFile(k)?.digest===inputs.get(k).digest);
     if(action==='date'){
       if(!active.snap.localDates)return reload(row);
-      try{change=projectDates(active.snap.tree,key,inputs,current,parsers)}
+      try{change=projectDates(active.snap.pages[key].dateNode,key,inputs,current,parsers)}
       catch{/* Leave ambiguous front matter to a fresh Hugo build. */}
       if(!change||!unchanged())return reload(row);
       writes=new Map();

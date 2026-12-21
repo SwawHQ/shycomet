@@ -41,6 +41,7 @@ test('a fresh isolated root uses site overrides and preserves all module bytes',
     return [f.record];
   }});
   assert.equal(result.pages[article].href,'/p/post/');
+  assert.equal(result.pages[article].dateNode,undefined);
   assert.equal(result.summary.pinned,1);
   assert.deepEqual(JSON.parse(read(root,'assets/shycomet-preview.json')),{en:f.record.table});
   assert.equal(read(root,original),'original');
@@ -59,6 +60,26 @@ test('a fresh isolated root uses site overrides and preserves all module bytes',
     .filter(key=>!f.inputs.has(key));
   assert.deepEqual(added,['assets/shycomet-preview.json']);
   assert(!fs.existsSync(path.join(root,'layouts/rss.xml')));
+});
+
+test('each language attaches the same logical article to its own physical parent',async t=>{
+  const f=fixture(t);
+  const records=['en','zh'].map(lang=>{
+    const file='docs/post.'+lang+'.md',parent='docs/_index.'+lang+'.md';
+    f.inputs.set('content/'+file,entry('post'));
+    f.inputs.set('content/'+parent,entry(yaml));
+    return {lang,checked:true,languages:['en','zh'],bounds:[],
+      table:{columns:{},members:{},incoming:{},staticIncoming:true},
+      dates:[{...f.record.dates[0],file:parent,path:'/docs',parent:'/'}],
+      pages:{[file]:{href:'/'+lang+'/post/',path:'/docs/post',parent:'/docs'}}};
+  });
+  const {pages}=await stagePreview({...f,renderSnapshot:()=>records});
+  for(const {lang} of records){
+    const page=pages['content/docs/post.'+lang+'.md'];
+    assert.equal(page.lang,lang);
+    assert.equal(page.dateNode.parent.key,'content/docs/_index.'+lang+'.md');
+    assert.equal(page.dateNode.parent.children.length,1);
+  }
 });
 
 test('existing sites and overrides are never overwritten',async t=>{

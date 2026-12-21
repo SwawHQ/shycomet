@@ -21,7 +21,7 @@ export function sameInputs(a,b,dates=false){
   return true;
 }
 
-function physical(root,key) {
+export function physical(root,key) {
   if(!key || key.split('/').some(part=>!part||part==='.'||part==='..'||/[:\\\0]/.test(part))) {
     throw new Error('Invalid input path: '+key);
   }
@@ -105,6 +105,8 @@ export function observe(src,notify,watch=fs.watch) {
 export function indexFolders(inputs) {
   const dirs=new Set(),leaves=new Map();
   for(const key of inputs.keys()){
+    // Only an article's own folder and temporary siblings can be admitted.
+    if(!key.startsWith('content/'))continue;
     let dir=path.posix.dirname(key);
     if(!leaves.has(dir))leaves.set(dir,new Set());
     leaves.get(dir).add(key);

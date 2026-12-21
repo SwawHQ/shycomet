@@ -11,7 +11,7 @@ import {classify,inspectSite} from '../policy.mjs';
 import {listen} from '../relay.mjs';
 import {sessionAllocator,startPreview} from '../runtime.mjs';
 import {updateComplete} from '../backend.mjs';
-import {dateTree,projectDates} from '../dates.mjs';
+import {createDateTree,projectDates} from '../dates.mjs';
 import {supervise} from '../supervisor.mjs';
 
 const item=s=>({bytes:Buffer.from(s),digest:hash(s)});
@@ -447,12 +447,12 @@ test('single date saves check the physical chain and never publish a superseded 
       assert(fast);
       const stamp=front(files.get(key).bytes.toString()).date+'T00:00:00Z';
       const dates={date:stamp,lastmod:stamp,publishDate:stamp};
-      const tree=dateTree([{
+      const attachArticle=createDateTree({
         dates:[{path:'/',file:'_index.md',parent:'',...dates},{path:'/day',file:'day/_index.md',parent:'/',liveDates:true,...dates}],
-        pages:{'day/elm/index.md':{path:'/day/elm',parent:'/day',...dates}},
         bounds:[],table:{members:{},incoming:{},staticIncoming:true}
-      }]);
-      return {snap:{tree,pages:{[key]:{href:'/p/elm/'}}},check(){},close(){},
+      });
+      const dateNode=attachArticle({path:'/day/elm',parent:'/day',...dates});
+      return {snap:{pages:{[key]:{href:'/p/elm/',dateNode}}},check(){},close(){},
         async update(name,body,href,writes,sitemap){
           assert.equal(name,key);
           assert.deepEqual([...writes.keys()],[parent]);
@@ -521,11 +521,13 @@ test('date projection follows physical parents, mapped ranges and a committed ro
       {source:'/days',start:at('07'),end:at('14')}],
     table:{members:{},incoming:{'/day/elm':['/market/green']},staticIncoming:true}
   };
-  const tree=dateTree([record]);
+  const attachArticle=createDateTree(record);
+  const elm=attachArticle(record.pages['day/elm/index.md']);
+  attachArticle(record.pages['day/ash.md']);
   const plan=(day,section={},prior='10')=>{
     const files=new Map([[key,item('before')],['content/day/_index.md',item('section')],['content/_index.md',item('home')]]);
     const parseFrontMatter=s=>s==='before'?values(prior):s==='article'?{url:'p/elm/',...values(day)}:section;
-    return projectDates(tree,key,files,item('article'),{parseFrontMatter});
+    return projectDates(elm,key,files,item('article'),{parseFrontMatter});
   };
   assert.equal(plan('05'),undefined);
   assert.equal(plan('06'),undefined);
@@ -541,5 +543,6 @@ test('date projection follows physical parents, mapped ranges and a committed ro
   assert.deepEqual([...back.sitemap],[['/day',null],['/',null]]);
   back.commit();
   assert.equal(plan('10',{},'09').sitemap.size,0);
-  assert.equal(dateTree([{...record,table:{}}]).size,0);
+  assert.equal(createDateTree({...record,table:{}}),undefined);
+  assert.equal(attachArticle({path:'/other/elm',parent:'/other'}),undefined);
 });

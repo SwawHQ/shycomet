@@ -6,35 +6,31 @@ import path from 'node:path';
 const fields=['date','lastmod','publishDate'];
 const contentKey=file=>'content/'+file.replaceAll('\\','/');
 
-export function dateTree(records) {
-  const articles=new Map();
-  for(const {dates,pages,table,bounds,menu:roots=[]} of records){
-    if(!table.staticIncoming||!table.members||!bounds)continue;
-    const ranges=new Map();
-    for(const {source,start,end} of bounds){
-      if(!ranges.has(source))ranges.set(source,[]);
-      ranges.get(source).push([Date.parse(start),Date.parse(end)]);
-    }
-    const menu=roots.map(item=>({...item}));
-    const byPath=new Map(menu.map(item=>[item.path,item]));
-    const sections=new Map();
-    for(const row of dates){
-      sections.set(row.path,{key:contentKey(row.file),initial:row,current:row,children:[]});
-    }
-    function attach(node){
-      const item=byPath.get(node.current.path);
-      if(item)item.node=node;
-      const parent=sections.get(node.current.parent);
-      if(parent){node.parent=parent;parent.children.push(node)}
-    }
-    for(const section of sections.values())attach(section);
-    for(const [file,row] of Object.entries(pages)){
-      const node={current:row,ranges,menu,incoming:table.incoming[row.path]??[]};
-      attach(node);
-      if(node.parent)articles.set(contentKey(file),node);
-    }
+export function createDateTree({dates,table,bounds,menu:roots=[]}) {
+  if(!table.staticIncoming||!table.members||!bounds)return;
+  const ranges=new Map();
+  for(const {source,start,end} of bounds){
+    if(!ranges.has(source))ranges.set(source,[]);
+    ranges.get(source).push([Date.parse(start),Date.parse(end)]);
   }
-  return articles;
+  const menu=roots.map(item=>({...item}));
+  const byPath=new Map(menu.map(item=>[item.path,item]));
+  const sections=new Map();
+  for(const row of dates){
+    sections.set(row.path,{key:contentKey(row.file),initial:row,current:row,children:[]});
+  }
+  function attach(node){
+    const item=byPath.get(node.current.path);
+    if(item)item.node=node;
+    const parent=sections.get(node.current.parent);
+    if(parent){node.parent=parent;parent.children.push(node)}
+  }
+  for(const section of sections.values())attach(section);
+  return function attachArticle(row){
+    const node={current:row,ranges,menu,incoming:table.incoming[row.path]??[]};
+    attach(node);
+    if(node.parent)return node;
+  };
 }
 
 // Compare exact UTC instants. Leave offsets, sub-second dates and calendar
@@ -84,8 +80,7 @@ function menuChanged(menu,updates){
   return false;
 }
 
-export function projectDates(tree,key,inputs,current,{parseFrontMatter}){
-  let child=tree?.get(key);
+export function projectDates(child,key,inputs,current,{parseFrontMatter}){
   if(!child)return;
   const read=file=>parseFrontMatter(file.bytes.toString('utf8'));
   const article=read(current),date=utc(article.date),lastmod=utc(article.lastmod);

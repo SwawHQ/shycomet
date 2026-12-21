@@ -1,17 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {dateTree} from './dates.mjs';
-import {copySite} from './inputs.mjs';
+import {createDateTree} from './dates.mjs';
+import {copySite,physical} from './inputs.mjs';
 
 const base=import.meta.dirname;
 const dataFile='assets/shycomet-preview.json';
-
-function checkedPath(root,key) {
-  if(!key || key.split('/').some(p=>!p||p==='.'||p==='..'||/[:\\\0]/.test(p))) {
-    throw new Error('Invalid preview input path: '+key);
-  }
-  return path.join(root,key);
-}
 
 function snapshotFiles() {
   const folder=path.join(base,'snapshot');
@@ -30,7 +23,7 @@ function snapshotFiles() {
 
 function install(root,files) {
   for(const [key,source] of files) {
-    const target=checkedPath(root,key);
+    const target=physical(root,key);
     fs.mkdirSync(path.dirname(target),{recursive:true});
     fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
   }
@@ -60,7 +53,7 @@ function pinDates(root,inputs,dates) {
     const input=inputs.get(key);
     if(!input||!/(^|\/)_index(?:\.[^/]+)?\.md$/.test(key))throw new Error('Unrecognized section: '+key);
     const body=pinnedText(input,row);
-    if(body){fs.writeFileSync(checkedPath(root,key),body);pinned++}
+    if(body){fs.writeFileSync(physical(root,key),body);pinned++}
   }
   return pinned;
 }
@@ -69,16 +62,19 @@ function collect(root,inputs,records) {
   const pages=Object.create(null),data=Object.create(null),counts=Object.create(null);
   const dates=[];
   if(!records.length)throw new Error('Missing snapshot');
-  for(const {lang,table,pages:articles,dates:sections} of records) {
+  for(const record of records) {
+    const {lang,table,pages:articles,dates:sections}=record;
     if(!lang||Object.hasOwn(data,lang))throw new Error('Ambiguous snapshot language');
     data[lang]=table;
-    counts[lang]=[Object.keys(articles).length,Object.keys(table.columns).length,Object.keys(table.incoming).length];
-    for(const [name,info] of Object.entries(articles)) {
+    const attachArticle=createDateTree(record);
+    const entries=Object.entries(articles);
+    counts[lang]=[entries.length,Object.keys(table.columns).length,Object.keys(table.incoming).length];
+    for(const [name,info] of entries) {
       const key='content/'+name.replaceAll('\\','/');
       if(!inputs.has(key)||Object.hasOwn(pages,key)||!info.href?.startsWith('/')||info.href.startsWith('//')) {
         throw new Error('Unrecognized preview article: '+key);
       }
-      pages[key]={href:info.href,path:info.path,lang};
+      pages[key]={href:info.href,lang,dateNode:attachArticle?.(info)};
     }
     dates.push(...sections);
   }
@@ -91,8 +87,8 @@ function collect(root,inputs,records) {
   }
   const pinned=pinDates(root,inputs,dates);
   const json=JSON.stringify(data);
-  fs.writeFileSync(checkedPath(root,dataFile),json,{flag:'wx'});
-  return {pages,tree:dateTree(records),summary:{counts,pinned,bytes:Buffer.byteLength(json)}};
+  fs.writeFileSync(physical(root,dataFile),json,{flag:'wx'});
+  return {pages,summary:{counts,pinned,bytes:Buffer.byteLength(json)}};
 }
 
 // Only the discovery pass installs private files. The live server uses the
@@ -106,6 +102,6 @@ export async function stagePreview({directory,inputs,renderSnapshot}) {
   fs.mkdirSync(path.join(root,'assets'),{recursive:true});
   install(root,snapshot);
   const records=await renderSnapshot(root);
-  for(const [key] of snapshot)fs.unlinkSync(checkedPath(root,key));
+  for(const [key] of snapshot)fs.unlinkSync(physical(root,key));
   return collect(root,inputs,records);
 }
