@@ -1,0 +1,13 @@
+{{- /* In a supervised preview only dates, prices and bodies change in
+       place. A live selection in any language can affect alternate links. */ -}}
+{{- $preview := partialCached "entry-baseof/preview-data.html" . "session" -}}
+{{- if not (and $preview (eq (os.Getenv "HUGO_SHYC_STABLE_LLMS_FIELDS") "1")) -}}
+  {{- return dict -}}
+{{- end -}}
+{{- range hugo.Sites -}}
+  {{- if not (and (index $preview.languages .Language.Lang).staticIncoming (.Store.Get "shycomet.metadata.stableSelection")) -}}
+    {{- return dict -}}
+  {{- end -}}
+{{- end -}}
+{{- $entries := .Store.Get "shycomet.metadata.entries" | default dict -}}
+{{- return (dict "byPath" $entries "pages" (sort $entries "permalink")) -}}

@@ -1,15 +1,32 @@
 {{- $page := .page -}}
 {{- $config := .config -}}
 {{- if not $config -}}{{- $config = partial "./config.html" (dict "page" $page) -}}{{- end -}}
+{{- $flat := and (eq $config.provider "aggregate") (not $config.time_tree) -}}
+{{- $iconDefaults := partial "system-ui/list/icon-defaults.html" (dict "page" $page) -}}
 {{- $rows := slice -}}
-{{- if and (eq $config.provider "aggregate") (not $config.time_tree) -}}
+{{- if $page.Site.Store.Get "shycomet.preview.discovery" -}}
+  {{- /* The snapshot indexes article URLs and icon names. Display fields,
+         product data and ordering belong to the live column. */ -}}
+  {{- $members := partialCached "./members.html" $page $page.Language.Lang $page.Path -}}
+  {{- range $members.direct -}}
+    {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" . "defaults" $iconDefaults "kind" "file") -}}
+    {{- $rows = $rows | append (dict "kind" "page" "href" .RelPermalink "icon" $icon) -}}
+  {{- end -}}
+  {{- if not $flat -}}
+    {{- range partial "./rows/sections.html" (dict "page" $page "directory" $members) -}}
+      {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" . "defaults" $iconDefaults "kind" "folder") -}}
+      {{- $rows = $rows | append (dict "kind" "section" "href" .RelPermalink "icon" $icon) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- return $rows -}}
+{{- end -}}
+{{- if $flat -}}
   {{- $members := partialCached "./members.html" $page $page.Language.Lang $page.Path -}}
   {{- range $members.direct -}}{{- $rows = $rows | append (partial "feature-browse/collection/rows/page.html" (dict "page" .)) -}}{{- end -}}
 {{- else -}}
   {{- $rows = partial "feature-browse/collection/rows/section.html" (dict "page" $page) -}}
 {{- end -}}
 {{- $decorated := slice -}}
-{{- $iconDefaults := partial "system-ui/list/icon-defaults.html" (dict "page" $page) -}}
 {{- range $row := $rows -}}
   {{- $node := $row.node -}}
   {{- if and (eq $config.view "wall") (eq $row.kind "page") -}}

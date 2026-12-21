@@ -1,9 +1,12 @@
-{{- $html := partial "./fragment.html" . -}}
-{{- $content := (resources.FromString (printf "navigation/%s.html" (sha256 $html)) $html | minify).Content -}}
-{{- /* Use a content-specific source for Hugo, but publish one stable URL per site language and column. */ -}}
 {{- $target := printf "columns/by-path-%s.json" (sha256 (printf "%s|%s" .page.Language.Lang .source.logicalPath)) -}}
-{{- $resource := resources.FromString (printf "navigation/%s.tmpl" (sha256 $content)) "{{ . }}" -}}
-{{- $payloadResource := resources.ExecuteAsTemplate $target ($content | jsonify (dict "noHTMLEscape" true)) $resource -}}
+{{- $payloadResource := dict "Permalink" (relURL $target) -}}
+{{- if not (.page.Site.Store.Get "shycomet.preview.discovery") -}}
+  {{- $html := partial "./fragment.html" . -}}
+  {{- $content := (resources.FromString (printf "navigation/%s.html" (sha256 $html)) $html | minify).Content -}}
+  {{- /* Use a content-specific source for Hugo, but publish one stable URL per site language and column. */ -}}
+  {{- $resource := resources.FromString (printf "navigation/%s.tmpl" (sha256 $content)) "{{ . }}" -}}
+  {{- $payloadResource = resources.ExecuteAsTemplate $target ($content | jsonify (dict "noHTMLEscape" true)) $resource -}}
+{{- end -}}
 {{- /* Resolve the SVG names once for this column. Consumers register them on their own pages. */ -}}
 {{- $icons := newScratch -}}
 {{- range .rows -}}

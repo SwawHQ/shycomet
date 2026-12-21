@@ -1,0 +1,20 @@
+{{- /* Read the same reverse links for breadcrumb paths and llms.txt.
+       Only the paths are fixed. Resolve owners in the current language. */ -}}
+{{- $site := . -}}
+{{- with (partialCached "entry-baseof/preview-data.html" $site "session") -}}
+  {{- $data := index .languages $site.Language.Lang -}}
+  {{- if $data.staticIncoming -}}
+    {{- $owners := newScratch -}}
+    {{- range $path, $refs := $data.incoming -}}
+      {{- range $refs -}}
+        {{- with $site.GetPage . -}}
+          {{- $owners.Add $path (slice .) -}}
+        {{- else -}}
+          {{- return (partialCached "./index.html" $site $site.Language.Lang).incoming -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- return $owners.Values -}}
+  {{- end -}}
+{{- end -}}
+{{- return (partialCached "./index.html" $site $site.Language.Lang).incoming -}}

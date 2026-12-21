@@ -16,3 +16,6 @@
   {{- partial "feature-browse/collection/assert-url.html" $page -}}
   {{- partial "feature-browse/navigation/assert-structure.html" (dict "page" $page "verified" $verified) -}}
 {{- end -}}
+{{- if .Store.Get "shycomet.preview.discovery" -}}
+  {{- .Store.Set "shycomet.preview.verified" $verified -}}
+{{- end -}}

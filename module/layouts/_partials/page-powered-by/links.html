@@ -3,6 +3,7 @@
 {{- $collection := false -}}
 {{- $article := false -}}
 {{- range sort $page.Site.Pages "RelPermalink" -}}
+  {{- if and $collection $article -}}{{- break -}}{{- end -}}
   {{- $render := .Params.build.render | default "always" -}}
   {{- if and .RelPermalink (ne .RelPermalink $page.RelPermalink) (.OutputFormats.Get "html") (not (in (slice "never" "link") $render)) -}}
     {{- if not $collection -}}

@@ -1,0 +1,13 @@
+{{- /* The supervisor runs both audits for every language during discovery.
+      Never accept an asset alone as permission to skip them in shyc dev. */ -}}
+{{- $mode := and hugo.IsServer (os.Getenv "HUGO_SHYC_INCREMENTAL") -}}
+{{- if ne $mode "columns" -}}{{- return dict -}}{{- end -}}
+{{- $file := resources.Get "shycomet-preview.json" -}}
+{{- if not $file -}}{{- return dict -}}{{- end -}}
+{{- $languages := transform.Unmarshal $file -}}
+{{- range hugo.Sites -}}
+  {{- if not (isset $languages .Language.Lang) -}}
+    {{- errorf "Missing validated preview snapshot for %s." .Language.Lang -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "languages" $languages "columns" true) -}}

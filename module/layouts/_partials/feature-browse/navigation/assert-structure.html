@@ -4,15 +4,20 @@
   {{- $page = .page -}}
   {{- $verified = .verified -}}
 {{- end -}}
+{{- if and (not $verified) $page.IsSection ($page.Store.Get "preview.branch") -}}{{- return -}}{{- end -}}
 {{- if partial "feature-browse/is-rendered-html.html" $page -}}
   {{- $config := partial "feature-browse/collection/config.html" (dict "page" $page) -}}
   {{- $slots := partial "system-ui/page-slots.html" (dict "ctx" $page) -}}
   {{- if or $config.sortable (index $slots "breadcrumb") -}}
     {{- $name := $page.Path -}}
     {{- with $page.File -}}{{- $name = .Path -}}{{- end -}}
-    {{- /* Only the site audit shares complete valid chains. Individual renders track their own ancestors. */ -}}
+    {{- /* Only reuse an ancestor chain verified during the site audit. Still check the current page. */ -}}
     {{- $nodes := slice $page -}}
-    {{- if not (and $verified $page.Parent ($verified.Get $page.Parent.Path)) -}}
+    {{- $known := and $verified $page.Parent ($verified.Get $page.Parent.Path) -}}
+    {{- if and (not $verified) $page.IsPage -}}
+      {{- $known = index (($page.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) (path.Dir $page.Path) -}}
+    {{- end -}}
+    {{- if not $known -}}
       {{- $nodes = where $page.Ancestors.Reverse "Kind" "section" | append $page -}}
     {{- end -}}
     {{- $valid := true -}}

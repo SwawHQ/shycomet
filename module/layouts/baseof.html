@@ -12,9 +12,28 @@
 {{- $isPoweredBy := eq .Layout "page-powered-by" -}}
 {{- $isArticle := in (slice "page-article-rss" "page-article-norss") .Layout -}}
 {{- /* A preview can reuse Page.Store after a menu or column drops an icon. */ -}}
-{{- if hugo.IsServer -}}{{- .Store.Delete "used_icons" -}}{{- end -}}
-{{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
-{{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
+{{- if hugo.IsServer -}}
+  {{- .Store.Delete "used_icons" -}}
+  {{- /* Only the supervised preview can reuse the validated structure.
+         A change of layout, menu order, titles or URLs starts a new site. */ -}}
+  {{- if not (.Site.Store.Get "shycomet.preview.view") -}}
+    {{- $preview := partialCached "entry-baseof/preview-data.html" . "session" -}}
+    {{- if $preview.columns -}}
+      {{- .Site.Store.Set "shycomet.preview.view" (index $preview.languages .Language.Lang) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* Only reuse a section whose URL and ancestor chain were checked at
+         discovery. Unknown sections retain the live checks and lookups. */ -}}
+  {{- if .IsSection -}}
+    {{- with index ((.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) .Path -}}
+      {{- if eq .href $.RelPermalink -}}{{- $.Store.Set "preview.branch" . -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not (.Site.Store.Get "shycomet.preview.view") -}}
+  {{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
+  {{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
+{{- end -}}
 {{- $defaultSite := hugo.Sites.Default -}}
 {{- $inlineScripts := partialCached "entry-baseof/inline-scripts.html" site (printf "runtime-inline-scripts:%t" hugo.IsServer) -}}
 {{- $themeBootInline := index $inlineScripts "theme_boot" | default "" -}}

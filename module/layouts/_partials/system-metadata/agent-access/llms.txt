@@ -19,10 +19,11 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{ end -}}
 {{- $groups := newScratch -}}
-{{- $incoming := (partialCached "feature-browse/directory/index.html" $site $site.Language.Lang).incoming -}}
-{{- $listing := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
-{{- /* A physical section may label its children even when excluded.
-       A mapped section must itself appear in this language's sitemap. */ -}}
+{{- $incoming := partialCached "feature-browse/directory/incoming.html" $site $site.Language.Lang -}}
+{{- $listing := partialCached "system-metadata/sitemap/order.html" $site $site.Language.Lang -}}
+{{- if not $listing -}}
+  {{- $listing = partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
+{{- end -}}
 {{- range $listing.pages -}}
   {{- $key := .path -}}
   {{- $groups.Add .section (slice $key) -}}

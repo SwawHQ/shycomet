@@ -1,6 +1,10 @@
 {{- $columnsByHref := .columns_by_href | default dict -}}
 {{- $columns := slice -}}
 {{- range $node := .model.nodes | default slice -}}
+  {{- with $node.ownerHref -}}
+    {{- $columns = $columns | append (index $columnsByHref .) -}}
+    {{- continue -}}
+  {{- end -}}
   {{- with $owner := $node.owner -}}
     {{- $column := index $columnsByHref $owner.RelPermalink | default dict -}}
     {{- if not $column -}}

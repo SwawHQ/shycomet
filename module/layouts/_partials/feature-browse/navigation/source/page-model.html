@@ -11,7 +11,9 @@
 {{- end -}}
 {{- $column := partial "./publish.html" (dict "page" $page "source" $source "config" $config "rows" $rows) -}}
 {{- $entryHrefs := slice -}}
-{{- range where $rows "kind" "page" -}}{{- $entryHrefs = $entryHrefs | append .href -}}{{- end -}}
+{{- if not .skipEntries -}}
+  {{- range where $rows "kind" "page" -}}{{- $entryHrefs = $entryHrefs | append .href -}}{{- end -}}
+{{- end -}}
 {{- return (dict
   "logicalPath" $logicalPath
   "page" $page

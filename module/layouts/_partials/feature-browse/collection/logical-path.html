@@ -5,7 +5,9 @@
   {{- $candidate := replaceRE "[?#].*$" "" $href -}}
   {{- if and (ne $candidate "") (not (hasPrefix $candidate "http://")) (not (hasPrefix $candidate "https://")) (hasPrefix $candidate "/") -}}
     {{- $path = replaceRE "/+" "/" $candidate -}}
-    {{- $siteRoot := printf "%v" ($ctx.Site.Home.RelPermalink | default "/") -}}
+    {{- $home := ($ctx.Site.Store.Get "shycomet.preview.view" | default dict).home -}}
+    {{- if not $home -}}{{- $home = $ctx.Site.Home -}}{{- end -}}
+    {{- $siteRoot := printf "%v" ($home.RelPermalink | default "/") -}}
     {{- if and (ne $siteRoot "/") (hasPrefix $path $siteRoot) -}}
       {{- $path = printf "/%s" (strings.TrimPrefix $siteRoot $path) -}}
     {{- end -}}

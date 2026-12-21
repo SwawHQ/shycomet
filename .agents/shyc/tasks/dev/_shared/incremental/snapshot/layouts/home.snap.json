@@ -1,0 +1,108 @@
+{{- /* Run the same site audits before starting the live preview.
+       A changed URL, icon, language or list membership requires a new snapshot. */ -}}
+{{- $languages := slice -}}
+{{- range hugo.Sites -}}{{- $languages = $languages | append .Language.Lang -}}{{- end -}}
+{{- /* The icon audit walks every language. Run it once across the snapshot. */ -}}
+{{- if eq .Language.Lang (index hugo.Sites 0).Language.Lang -}}
+  {{- partial "entry-baseof/audit-content-icons.html" . -}}
+{{- end -}}
+{{- .Site.Store.Set "shycomet.preview.discovery" true -}}
+{{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
+{{- $s := .Site -}}
+{{- $lang := .Language.Lang -}}
+{{- $di := partialCached "feature-browse/directory/index.html" $s $lang -}}
+{{- $nav := partialCached "feature-browse/navigation/source/models.html" (dict "ctx" .) $lang -}}
+{{- $cols := newScratch -}}
+{{- $chains := newScratch -}}
+{{- $byURL := newScratch -}}
+{{- $owners := newScratch -}}
+{{- $pages := newScratch -}}
+{{- $dates := slice -}}
+{{- /* Freeze display fields only. Keep Hugo pages and their dates live.
+       Reuse the same navigation logic that renders the actual sections. */ -}}
+{{- $menu := slice -}}
+{{- range partialCached "feature-browse/navigation/root/pages.html" $s.Home $lang -}}
+  {{- $menu = $menu | append (dict "path" .Path "weight" .Weight "date" .Date) -}}
+{{- end -}}
+{{- $home := dict "title" (partial "system-metadata/site/title.html" $s) "description" $s.Home.Description "RelPermalink" $s.Home.RelPermalink "Permalink" $s.Home.Permalink -}}
+{{- $branches := newScratch -}}
+{{- $verified := $s.Store.Get "shycomet.preview.verified" -}}
+{{- range $section := $di.sections -}}
+  {{- if not (and $verified ($verified.Get $section.Path)) -}}{{- continue -}}{{- end -}}
+  {{- $root := partial "feature-browse/navigation/root/item.html" $section -}}
+  {{- $trail := slice -}}
+  {{- $base := partial "feature-browse/navigation/breadcrumb/model-page.html" (dict "ctx" $section) -}}
+  {{- range $base.nodes -}}
+    {{- $owner := "" -}}
+    {{- with .owner -}}{{- $owner = .RelPermalink -}}{{- end -}}
+    {{- /* An unregistered column still needs its actual Page to build the fallback. */ -}}
+    {{- if and $owner (not (index $nav.columns_by_href $owner)) -}}
+      {{- $trail = slice -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $trail = $trail | append (dict "item" (merge .item (dict "current" false)) "ownerHref" $owner) -}}
+  {{- end -}}
+  {{- $hasImage := false -}}
+  {{- range (slice $section) | append $section.Ancestors -}}
+    {{- if isset .Params "share_image" -}}{{- $hasImage = true -}}{{- break -}}{{- end -}}
+  {{- end -}}
+  {{- $branches.Set $section.Path (dict
+    "href" $section.RelPermalink "root" $root "trail" $trail "hasImage" $hasImage
+    "iconDefaults" ($section.Store.Get "preview.iconDefaults")
+  ) -}}
+{{- end -}}
+{{- /* Use Hugo's physical parents for date inheritance. Cross-listings
+       only affect navigation, including aggregate time ranges. */ -}}
+{{- $bounds := slice -}}
+{{- range $section := $di.sections | append $s.Home -}}
+  {{- if and .Params.aggregate .Params.time_range -}}
+    {{- $source := .Site.GetPage .Params.aggregate -}}
+    {{- with partial "feature-browse/collection/time-range.html" . -}}
+      {{- $bounds = $bounds | append (dict "source" $source.Path "start" .start "end" .end) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $href, $sources := $nav.sources_by_href -}}
+  {{- $keys := slice -}}
+  {{- range $sources -}}
+    {{- $keys = $keys | append .logicalPath -}}
+    {{- if not ($chains.Get .logicalPath) -}}
+      {{- $parents := slice -}}
+      {{- range .columns -}}
+        {{- $parents = $parents | append (partial "preview-stub.html" .) -}}
+      {{- end -}}
+      {{- $chains.Set .logicalPath (dict "logicalPath" .logicalPath "columns" $parents "currentColumn" (partial "preview-stub.html" .currentColumn)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $byURL.Set $href $keys -}}
+{{- end -}}
+{{- range $href,$column := $nav.columns_by_href -}}
+  {{- $cols.Set $href (partial "preview-stub.html" $column) -}}
+{{- end -}}
+{{- range $key,$refs := $di.incoming -}}
+  {{- range $refs -}}{{- $owners.Add $key (slice .Path) -}}{{- end -}}
+{{- end -}}
+{{- range $s.Pages -}}
+  {{- if and (or .IsHome .IsSection) .File -}}
+    {{- $parent := "" -}}
+    {{- with .Parent -}}{{- $parent = .Path -}}{{- end -}}
+    {{- /* A section with an aside prints its own dates. Wall cards read the
+           child section's Date. An empty aggregate may show its own Lastmod. */ -}}
+    {{- $slots := partial "system-ui/page-slots.html" (dict "ctx" .) -}}
+    {{- $liveDates := or $slots.meta (and .Parent (eq .Parent.Layout "page-collection-wall")) (isset .Params "aggregate") -}}
+    {{- $dates = $dates | append (dict "file" .File.Path "path" .Path "parent" $parent "liveDates" $liveDates
+      "date" .Date "lastmod" .Lastmod "publishDate" .PublishDate) -}}
+  {{- else if and .IsPage .File (not .File.IsContentAdapter) (in (slice "page-article-rss" "page-article-norss") .Layout) (partial "feature-browse/is-rendered-html.html" .) -}}
+    {{- $pages.Set .File.Path (dict "href" .RelPermalink "path" .Path "parent" .Parent.Path "date" .Date "lastmod" .Lastmod "publishDate" .PublishDate) -}}
+  {{- end -}}
+{{- end -}}
+{{- jsonify (dict
+  "checked" true
+  "languages" $languages
+  "lang" $lang
+  "bounds" (cond ($di.physicalGroups | default false) $bounds false)
+  "dates" $dates
+  "pages" $pages.Values
+  "menu" $menu
+  "table" (dict "home" $home "branches" $branches.Values "members" ($di.previewMembers | default dict) "sources" $byURL.Values "chain" $chains.Values "incoming" $owners.Values "staticIncoming" ($di.staticIncoming | default false) "columns" $cols.Values)
+) -}}

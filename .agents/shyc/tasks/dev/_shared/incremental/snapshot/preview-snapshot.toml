@@ -1,0 +1,12 @@
+[outputFormats.snap]
+mediaType = "application/json"
+baseName = "snap"
+isPlainText = true
+
+[outputs]
+home = ["HTML", "RSS", "LLMS", "snap"]
+
+[segments.preview]
+[[segments.preview.includes]]
+kind = "home"
+output = "snap"

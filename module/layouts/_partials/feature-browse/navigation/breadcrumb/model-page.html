@@ -1,7 +1,28 @@
 {{- $ctx := .ctx | default . -}}
 {{- $items := slice -}}
 {{- $nodes := slice -}}
-{{- range $page := (where $ctx.Ancestors.Reverse "IsHome" "ne" true) | append $ctx -}}
+{{- $pages := slice $ctx -}}
+{{- if $ctx.IsSection -}}
+  {{- with ($ctx.Store.Get "preview.branch" | default dict).trail -}}
+    {{- /* The same trail is an ancestor list for articles. Here its last node is current. */ -}}
+    {{- $last := sub (len .) 1 -}}
+    {{- range $i, $node := . -}}
+      {{- if eq $i $last -}}{{- $node = merge $node (dict "item" (dict "current" true)) -}}{{- end -}}
+      {{- $items = $items | append $node.item -}}
+      {{- $nodes = $nodes | append $node -}}
+    {{- end -}}
+    {{- return (dict "nodes" $nodes "schema_items" $items) -}}
+  {{- end -}}
+{{- else if $ctx.IsPage -}}
+  {{- with index (($ctx.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) (path.Dir $ctx.Path) -}}
+    {{- range .trail -}}
+      {{- $items = $items | append .item -}}
+      {{- $nodes = $nodes | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $nodes -}}{{- $pages = (where $ctx.Ancestors.Reverse "IsHome" "ne" true) | append $ctx -}}{{- end -}}
+{{- range $page := $pages -}}
   {{- $item := dict
     "text" ($page.LinkTitle | default $page.Title)
     "title" $page.Title

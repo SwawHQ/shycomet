@@ -1,6 +1,10 @@
 {{- $page := .page -}}
-{{- $registry := partialCached "feature-browse/navigation/source/models.html" (dict "ctx" $page) $page.Site.Language.Lang -}}
-{{- $column := index $registry.columns_by_href $page.RelPermalink | default dict -}}
+{{- /* The preview navigation context already built this column for the current page. */ -}}
+{{- $column := and hugo.IsServer ($page.Store.Get "preview.current") -}}
+{{- if not $column -}}
+  {{- $registry := partialCached "feature-browse/navigation/source/models.html" (dict "ctx" $page) $page.Language.Lang -}}
+  {{- $column = index $registry.columns_by_href $page.RelPermalink | default dict -}}
+{{- end -}}
 {{- /* build.list can omit a rendered collection page from Site.Pages. */ -}}
 {{- if not $column -}}
   {{- $config := partial "./config.html" (dict "page" $page) -}}

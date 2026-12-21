@@ -11,7 +11,7 @@
 {{- with $appleTouchIcon }}
 <link rel="apple-touch-icon" href="{{ .RelPermalink }}" fetchpriority="low">
 {{- end }}
-{{- $settings := .Site.Params.manifest | default dict -}}
+{{- $settings := hugo.Sites.Default.Params.manifest | default dict -}}
 {{- if ne $settings.enabled false -}}
   {{- with resources.Get "site/manifest.webmanifest.tmpl" -}}
     {{- $manifest := . | resources.ExecuteAsTemplate "site/site.webmanifest" $ | fingerprint -}}

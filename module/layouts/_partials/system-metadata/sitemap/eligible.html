@@ -1,3 +1,8 @@
+{{- /* This selection rule depends only on structure and metadata.
+       Declare its contract once per language, even if Home is excluded. */ -}}
+{{- if and hugo.IsServer .IsHome -}}
+  {{- .Site.Store.Set "shycomet.metadata.stableSelection" true -}}
+{{- end -}}
 {{- $robots := and .Params.robots (findRE `[^\s,]+` (lower .Params.robots)) -}}
 {{- $render := index (.Params.build | default dict) "render" | default "always" -}}
 {{- return (and

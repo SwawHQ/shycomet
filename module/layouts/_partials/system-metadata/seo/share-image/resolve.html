@@ -1,4 +1,11 @@
 {{- $page := . -}}
+{{- if $page.IsSection -}}
+  {{- with $page.Store.Get "preview.branch" -}}{{- if not .hasImage -}}{{- return "" -}}{{- end -}}{{- end -}}
+{{- else if and $page.IsPage (not (isset $page.Params "share_image")) -}}
+  {{- with index (($page.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) (path.Dir $page.Path) -}}
+    {{- if not .hasImage -}}{{- return "" -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $url := "" -}}
 {{- $found := false -}}
 {{- $candidates := slice $page -}}

@@ -1,0 +1,12 @@
+{{- /* Both the root menu and breadcrumbs use the same selection. */ -}}
+{{- if .IsSection -}}
+  {{- with .Store.Get "preview.branch" -}}{{- return .root -}}{{- end -}}
+{{- else if .IsPage -}}
+  {{- with index ((.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) (path.Dir .Path) -}}
+    {{- return .root -}}
+  {{- end -}}
+{{- end -}}
+{{- with partial "./selected.html" . -}}
+  {{- return (dict "text" (.LinkTitle | default .Title) "title" .Title "href" .RelPermalink "target" (urls.Parse .Permalink).EscapedPath) -}}
+{{- end -}}
+{{- return dict -}}

@@ -1,15 +1,12 @@
 {{- $ctx := .ctx | default . -}}
-{{- /* Read ancestors on each render so incremental builds observe their changes. */ -}}
+{{- /* The page model owns the ancestor trail and the current item. */ -}}
 {{- $base := dict -}}
 {{- if $ctx.IsHome -}}
   {{- $base = partial "./model-home.html" (dict "ctx" $ctx) -}}
 {{- else -}}
   {{- $base = partial "./model-page.html" (dict "ctx" $ctx) -}}
 {{- end -}}
-{{- $rootItem := dict -}}
-{{- with partial "feature-browse/navigation/root/selected.html" $ctx -}}
-  {{- $rootItem = dict "text" (.LinkTitle | default .Title) "title" .Title "href" .RelPermalink -}}
-{{- end -}}
+{{- $rootItem := partial "feature-browse/navigation/root/item.html" $ctx -}}
 {{- $nodes := slice -}}
 {{- range $node := index $base "nodes" | default slice -}}
   {{- if eq $node.item.href (index $rootItem "href") -}}{{- continue -}}{{- end -}}

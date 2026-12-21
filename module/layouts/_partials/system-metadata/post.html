@@ -1,6 +1,14 @@
 {{- /* Called only by rendered HTML. Writers own one path in this language.
        Read the maps only after all languages have finished rendering. */ -}}
 {{- $store := .Site.Store -}}
+{{- /* A private preview can project a new date onto a parent without
+       editing its file. Include the physical chain even for a noindex child
+       and on rollback, when the date override has already disappeared. */ -}}
+{{- with $store.Get "shycomet.sitemap.rows" -}}
+  {{- $rows := . -}}
+  {{- $rows.SetInMap "pending" $.Path true -}}
+  {{- range $.Ancestors -}}{{- $rows.SetInMap "pending" .Path true -}}{{- end -}}
+{{- end -}}
 {{- /* The live server observes edits through Page objects. A full build
        only needs the identity check for pages created by content adapters. */ -}}
 {{- if or hugo.IsServer (and .File .File.IsContentAdapter) -}}

@@ -1,12 +1,24 @@
 {{- $ctx := . -}}
 {{- $defaultHref := "" -}}
-{{- with partial "./selected.html" . -}}{{- $defaultHref = (urls.Parse .Permalink).EscapedPath -}}{{- end -}}
-{{- $items := partialCached "./model.html" .Site.Home .Language.Lang -}}
+{{- with partial "./item.html" . -}}{{- $defaultHref = .target -}}{{- end -}}
+{{- $items := slice -}}
+{{- $url := "" -}}
+{{- with (.Site.Store.Get "shycomet.preview.view" | default dict).home -}}
+  {{- $url = .RelPermalink -}}
+  {{- $items = $ctx.Site.Store.Get "preview.root.items" | default slice -}}
+  {{- if not $items -}}
+    {{- $items = partialCached "./model.html" $ctx.Site.Home $ctx.Language.Lang -}}
+    {{- $ctx.Site.Store.Set "preview.root.items" $items -}}
+  {{- end -}}
+{{- else -}}
+  {{- $items = partialCached "./model.html" .Site.Home .Language.Lang -}}
+  {{- $url = .Site.Home.RelPermalink -}}
+{{- end -}}
 {{- $input := "" -}}
 {{- if eq .Layout "page-search" -}}
   {{- $input = partial "system-ui/list/item.html" (dict "control" "search" "title" .Title) -}}
 {{- end -}}
-<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ .Site.Home.RelPermalink }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
+<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ $url }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
   {{- /* An unlisted search page has no navigation link to replace. */ -}}
   {{- if and $input (not (where $items "href" .RelPermalink)) -}}{{- $input -}}{{- end -}}
   {{- range $item := $items -}}

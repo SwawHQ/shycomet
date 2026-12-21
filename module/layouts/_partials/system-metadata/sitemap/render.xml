@@ -10,5 +10,26 @@
 {{- end -}}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  {{ partial "./entry.xml" (dict "entries" $sitemap.pages "languages" $languages) | safeHTML }}
+  {{ if $sitemap.stable -}}
+    {{- $rows := .site.Store.Get "shycomet.sitemap.rows" -}}
+    {{- if not $rows -}}
+      {{- $rows = newScratch -}}
+      {{- /* Preserve Hugo's permalink ordering, including localized text. */ -}}
+      {{- range $i, $entry := $sitemap.pages -}}
+        {{- $rows.Set .path (printf "%010d" $i) -}}
+        {{- $rows.SetInMap "pending" .path true -}}
+      {{- end -}}
+      {{- .site.Store.Set "shycomet.sitemap.rows" $rows -}}
+    {{- end -}}
+    {{- range $path, $_ := $rows.Get "pending" -}}
+      {{- with index $sitemap.byPath $path -}}
+        {{- $row := partial "./entry.xml" (dict "entries" (slice .) "languages" $languages) -}}
+        {{- $rows.SetInMap "xml" ($rows.Get $path) $row -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $rows.Delete "pending" -}}
+    {{- with $rows.GetSortedMapValues "xml" -}}{{ delimit . "" | safeHTML }}{{- end -}}
+  {{- else -}}
+    {{- partial "./entry.xml" (dict "entries" $sitemap.pages "languages" $languages) | safeHTML -}}
+  {{- end }}
 </urlset>

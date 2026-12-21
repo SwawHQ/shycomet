@@ -10,5 +10,10 @@
 {{- else -}}
   {{- $pages = .Pages -}}
 {{- end -}}
+{{- if (partialCached "entry-baseof/preview-data.html" . "session").languages -}}
+  {{- /* The where filters alone can miss preview dependencies. Read each candidate's
+         date so even an article outside the limit can enter the next feed. */ -}}
+  {{- range $pages -}}{{- $date := .Date -}}{{- end -}}
+{{- end -}}
 {{- $pages = where (where $pages "Layout" "page-article-rss") "IsPage" true -}}
 {{- return (dict "page" . "pages" $pages) -}}

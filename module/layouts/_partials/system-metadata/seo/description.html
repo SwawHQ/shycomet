@@ -1,5 +1,8 @@
 {{- $ctx := . -}}
-{{- $desc := $ctx.Description | default $ctx.Site.Home.Description -}}
+{{- $desc := $ctx.Description -}}
+{{- if not $desc -}}
+  {{- with ($ctx.Site.Store.Get "shycomet.preview.view" | default dict).home -}}{{- $desc = .description -}}{{- else -}}{{- $desc = $ctx.Site.Home.Description -}}{{- end -}}
+{{- end -}}
 {{- if eq $desc "" -}}
   {{- errorf "Build failed: page %q has no description and the homepage description is empty for language %q." ($ctx.File.Path | default $ctx.RelPermalink) $ctx.Site.Language.Lang -}}
 {{- end -}}

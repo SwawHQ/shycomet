@@ -1,4 +1,4 @@
-{{- $column := index .columns_by_href .page.RelPermalink | default dict -}}
+{{- $column := or (.page.Store.Get "preview.current") (index .columns_by_href .page.RelPermalink) | default dict -}}
 {{- if not $column -}}
   {{- /* Unlisted collections must warm the same fallback used by their descendants. */ -}}
   {{- $column = partialCached "feature-browse/navigation/source/fallback-model.html" .page .page.Language.Lang .page.Path -}}

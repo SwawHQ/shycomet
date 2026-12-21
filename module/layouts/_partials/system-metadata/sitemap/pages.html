@@ -1,18 +1,47 @@
+{{- $site := . -}}
 {{- $entries := .Store.Get "shycomet.metadata.entries" | default dict -}}
 {{- $latest := time.AsTime "0001-01-01T00:00:00Z" -}}
+{{- $preview := partialCached "entry-baseof/preview-data.html" . "session" -}}
+{{- if and $preview (os.FileExists "shycomet-preview-dates.json") -}}
+  {{- /* Article edits invalidate this partial. Only the private preview can
+         advance a pinned date, never below the original maximum. Keep the
+         posted entries intact so removing an override restores that date. */ -}}
+  {{- $updates := os.ReadFile "shycomet-preview-dates.json" | transform.Unmarshal -}}
+  {{- $changed := newScratch -}}
+  {{- range $path, $value := index $updates $site.Language.Lang -}}
+    {{- if not (isset $entries $path) -}}{{- continue -}}{{- end -}}
+    {{- $stamp := time.AsTime $value -}}
+    {{- $changed.Set $path (dict "lastmod" $stamp) -}}
+    {{- if $stamp.After $latest -}}{{- $latest = $stamp -}}{{- end -}}
+  {{- end -}}
+  {{- with $changed.Values -}}{{- $entries = merge $entries . -}}{{- end -}}
+{{- end -}}
 {{- if hugo.IsServer -}}
-  {{- /* Site.Store may contain an older page after a rename or a change of
-         outputs. Observe excluded pages too, so an edit can restore them. */ -}}
-  {{- $site := . -}}
+  {{- /* Store writes do not invalidate Hugo outputs. Also observe excluded
+         pages so a later edit can restore them. A normal server may still
+         hold a previous page object after a rename or a change of outputs. */ -}}
   {{- $current := newScratch -}}
   {{- range $path, $page := .Store.Get "shycomet.sitemap.pages" -}}
-    {{- if ne ($site.GetPage $path) $page -}}{{- continue -}}{{- end -}}
+    {{- if and (not $preview) (ne ($site.GetPage $path) $page) -}}{{- continue -}}{{- end -}}
     {{- $stamp := $page.Lastmod -}}
-    {{- with index $entries $path -}}{{- $current.Set $path . -}}{{- end -}}
+    {{- if and ($stamp.After $latest) (isset $entries $path) -}}{{- $latest = $stamp -}}{{- end -}}
+    {{- if not $preview -}}
+      {{- with index $entries $path -}}{{- $current.Set $path . -}}{{- end -}}
+    {{- end -}}
   {{- end -}}
-  {{- $entries = $current.Values -}}
+  {{- if not $preview -}}{{- $entries = $current.Values -}}{{- end -}}
+{{- else -}}
+  {{- range $entries -}}
+    {{- if .lastmod.After $latest -}}{{- $latest = .lastmod -}}{{- end -}}
+  {{- end -}}
 {{- end -}}
-{{- range $entries -}}
-  {{- if .lastmod.After $latest -}}{{- $latest = .lastmod -}}{{- end -}}
+{{- /* Once each URL has a slot, only the current values are needed.
+       The site index still needs the latest date, even on a rollback. */ -}}
+{{- if .Store.Get "shycomet.sitemap.rows" -}}
+  {{- return (dict "byPath" $entries "lastmod" $latest "stable" true) -}}
+{{- end -}}
+{{- $order := partialCached "system-metadata/sitemap/order.html" $site $site.Language.Lang -}}
+{{- if $order -}}
+  {{- return (dict "pages" $order.pages "byPath" $entries "lastmod" $latest "stable" true) -}}
 {{- end -}}
 {{- return (dict "pages" (sort $entries "permalink") "byPath" $entries "lastmod" $latest) -}}

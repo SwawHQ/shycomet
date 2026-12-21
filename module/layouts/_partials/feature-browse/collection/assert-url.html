@@ -1,4 +1,5 @@
 {{- $page := . -}}
+{{- if and $page.IsSection ($page.Store.Get "preview.branch") -}}{{- return -}}{{- end -}}
 {{- $basePath := (urls.Parse $page.Site.BaseURL).Path -}}
 {{- /* shortcut: reject literal %HH directories until Hugo preserves their escaping in RelPermalink. */ -}}
 {{- if findRE `(?i)%[0-9a-f]{2}` $basePath -}}

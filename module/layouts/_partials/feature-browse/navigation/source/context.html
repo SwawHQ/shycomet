@@ -2,9 +2,29 @@
 {{- if not $ctx -}}
   {{- errorf "Build failed: feature-browse/navigation/source/context.html requires ctx." -}}
 {{- end -}}
-{{- $registry := partialCached "./models.html" (dict "ctx" $ctx) $ctx.Site.Language.Lang -}}
-{{- $columnsByHref := $registry.columns_by_href -}}
-{{- $pageColumn := index $columnsByHref $ctx.RelPermalink | default dict -}}
+{{- $columnsByHref := dict -}}
+{{- $pageColumn := dict -}}
+{{- $sources := slice -}}
+{{- $preview := (partialCached "entry-baseof/preview-data.html" . "session") -}}
+{{- if $preview.columns -}}
+  {{- $data := index $preview.languages $ctx.Language.Lang -}}
+  {{- $columnsByHref = $data.columns -}}
+  {{- range index $data.sources $ctx.RelPermalink -}}
+    {{- $sources = $sources | append (index $data.chain .) -}}
+  {{- end -}}
+  {{- /* Only the owner publishes live rows. Other pages keep the stable URL. */ -}}
+  {{- if index $columnsByHref $ctx.RelPermalink -}}
+    {{- $pageColumn = (partial "./page-model.html" (dict "page" $ctx "skipEntries" true)).currentColumn -}}
+    {{- /* Snapshot references are URLs only. Publish live rows here even without a warm hint. */ -}}
+    {{- if $pageColumn.rows -}}{{- $_ := $pageColumn.payloadResource.Permalink -}}{{- end -}}
+    {{- $ctx.Store.Set "preview.current" $pageColumn -}}
+  {{- end -}}
+{{- else -}}
+  {{- $registry := partialCached "./models.html" (dict "ctx" $ctx) $ctx.Language.Lang -}}
+  {{- $columnsByHref = $registry.columns_by_href -}}
+  {{- $pageColumn = index $columnsByHref $ctx.RelPermalink | default dict -}}
+  {{- $sources = index $registry.sources_by_href $ctx.RelPermalink | default slice -}}
+{{- end -}}
 {{- $pageCollectionSource := $pageColumn.source | default dict -}}
 {{- if not $pageColumn -}}
   {{- $config := partial "feature-browse/collection/config.html" (dict "page" $ctx) -}}
@@ -13,5 +33,5 @@
 {{- return (dict
   "page_collection_source" $pageCollectionSource
   "columns_by_href" $columnsByHref
-  "browser_sources" (index $registry.sources_by_href $ctx.RelPermalink | default slice)
+  "browser_sources" $sources
 ) -}}

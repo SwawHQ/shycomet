@@ -25,9 +25,12 @@
 {{- $sections = sort $sections "Path" -}}
 {{- $index := newScratch -}}
 {{- range slice "direct" "recursive" "incoming" -}}{{- $index.Set . dict -}}{{- end -}}
-{{- /* Physical articles and _map.toml references already reach every ancestor.
-       Only a nested aggregate can contribute articles from another tree. */ -}}
+{{- /* Direct members are posted to all physical ancestors, including mapped
+       articles. Only an aggregate below a section can add a different tree. */ -}}
 {{- $hasAggregate := newScratch -}}
+{{- $groups := newScratch -}}
+{{- $preview := $site.Store.Get "shycomet.preview.discovery" -}}
+{{- $membership := newScratch -}}
 {{- range $section := $sections -}}
   {{- $members := slice -}}
   {{- range $section.RegularPages -}}
@@ -35,6 +38,8 @@
       {{- $members = $members | append . -}}
     {{- end -}}
   {{- end -}}
+  {{- $all := and $preview (eq (len $members) (len $section.RegularPages)) -}}
+  {{- $refs := slice -}}
   {{- with partial "./assert-map-resources.html" $section -}}
     {{- $source := printf "%s/_map.toml" $section.Path -}}
     {{- $parsed := try (transform.Unmarshal (dict "format" "toml") .Content) -}}
@@ -102,19 +107,19 @@
           {{- continue -}}
         {{- end -}}
         {{- $members = $members | append $target -}}
+        {{- if $preview -}}{{- $refs = $refs | append $target.Path -}}{{- end -}}
         {{- $incoming := index ($index.Get "incoming") $target.Path | default slice -}}
         {{- $index.SetInMap "incoming" $target.Path ($incoming | append $section) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
   {{- $index.SetInMap "direct" $section.Path $members -}}
+  {{- if $preview -}}{{- $membership.Set $section.Path (dict "all" $all "refs" $refs) -}}{{- end -}}
   {{- $ancestors := slice $section -}}
-  {{- range $section.Ancestors -}}
-    {{- if ne .Kind "section" -}}{{- continue -}}{{- end -}}
-    {{- $ancestors = $ancestors | append . -}}
-    {{- if $section.Params.aggregate -}}{{- $hasAggregate.Set .Path true -}}{{- end -}}
-  {{- end -}}
+  {{- range $section.Ancestors -}}{{- if eq .Kind "section" -}}{{- $ancestors = $ancestors | append . -}}{{- end -}}{{- end -}}
   {{- range $ancestors -}}
+    {{- if and $section.Params.aggregate (ne .Path $section.Path) -}}{{- $hasAggregate.Set .Path true -}}{{- end -}}
+    {{- if and $preview $members -}}{{- $groups.Add .Path (slice $section.Path) -}}{{- end -}}
     {{- $recursive := index ($index.Get "recursive") .Path | default slice -}}
     {{- $recursive = $recursive | append $members -}}
     {{- $index.SetInMap "recursive" .Path $recursive -}}
@@ -122,6 +127,11 @@
 {{- end -}}
 {{- range $path, $members := $index.Get "recursive" -}}
   {{- $index.SetInMap "recursive" $path (uniq $members) -}}
+  {{- if $preview -}}
+    {{- $membership.SetInMap $path "groups" ($groups.Get $path | default slice) -}}
+    {{- $membership.SetInMap $path "hasAggregateDescendant" ($hasAggregate.Get $path | default false) -}}
+  {{- end -}}
 {{- end -}}
-{{- return (dict "sections" $sections "hasAggregateDescendant" $hasAggregate.Values
-  "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
+{{- /* Incoming references come from _map.toml. A custom index may instead
+       derive its references from live article content or offer amounts. */ -}}
+{{- return (dict "hasAggregateDescendant" $hasAggregate.Values "previewMembers" $membership.Values "physicalGroups" true "staticIncoming" true "sections" $sections "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
