@@ -49,7 +49,7 @@ function fixture(t) {
   return {source,root,files};
 }
 
-test('body and numeric offer edits must not mix with other changes',()=>{
+test('body and numeric offer edits stay separate and structural edits rebuild',()=>{
   const change=s=>classify(item(text),item(s),parsers);
   assert.equal(change(text),'same');
   assert.equal(change(text+'more'),'body');
@@ -413,13 +413,16 @@ test('isolated copies preserve sibling contents and dates without overwriting ex
   assert.equal(fs.readFileSync(path.join(collision,key),'utf8'),text);
 });
 
-test('date candidates change only existing date or lastmod lines',()=>{
+test('plain body edits may accompany changes to existing date and lastmod fields',()=>{
   const original=text.replace('title:','date: 2024-02-01\nlastmod: 2024-03-01\ntitle:');
   const check=s=>classify(item(original),item(s),parsers);
   const later=original.replace('2024-03-01','2024-04-01T11:23:45+02:00');
   assert.equal(check(later),'date');
   assert.equal(check(later.replace('2024-02-01','2024-01-01')),'date');
-  for(const s of [later+'body',later.replace('Elm','Oak'),later.replace('12.20','99.99'),
+  assert.equal(check(later+'body'),'date');
+  assert.equal(check(original.replace('2024-02-01','2024-01-01')+'body'),'date');
+  for(const s of [later+'{{< item >}}',later+'<!--more-->',later.replace('Elm','Oak')+'body',
+    later.replace('12.20','99.99')+'body',later.replace('Elm','Oak'),later.replace('12.20','99.99'),
     later.replace('lastmod:','modified:'),later.replace('2024-02-01','today')]){
     assert.equal(check(s),'rebuild');
   }

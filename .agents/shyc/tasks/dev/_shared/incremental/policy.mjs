@@ -109,16 +109,17 @@ function fields(file,{parseFrontMatter,splitFrontMatter}) {
   return {body,header:s.slice(0,s.length-body.length),amount:fm.params?.offer?.amount};
 }
 
-// A new backend is the default. Only a single, already rendered article can
-// retain a snapshot. Do not relax this for mixed metadata and body edits.
+// Only a single, already rendered article can retain a snapshot.
 export function classify(previous,current,parsers) {
   if(!previous||!current)return 'rebuild';
   if(previous.digest===current.digest)return 'same';
   try{
     const a=fields(previous,parsers),b=fields(current,parsers);
     if(a.header===b.header)return 'body';
-    if(a.body!==b.body)return 'rebuild';
+    // The date update writes the complete article and checks its ancestors.
+    // Both bodies have already passed the plain-content checks above.
     if(a.header.replace(dateLine,'$1:')===b.header.replace(dateLine,'$1:'))return 'date';
+    if(a.body!==b.body)return 'rebuild';
     if(Number.isFinite(a.amount)&&Number.isFinite(b.amount)&&a.amount!==b.amount
       &&[a,b].every(x=>x.header.match(amount)?.length===1)
       &&a.header.replace(amount,'PRICE')===b.header.replace(amount,'PRICE'))return 'price';

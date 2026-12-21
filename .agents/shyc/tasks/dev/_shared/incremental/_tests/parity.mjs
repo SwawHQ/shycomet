@@ -39,7 +39,12 @@ export async function checkParity({seed,workspace,parsers,tools}){
   // Keep prior edits in place until the reverse sequence undoes them.
   const body=edits.body,price=edits.price+body.slice(original.length);
   const date=price.replace('2026-11-01','2026-12-15').replace('2026-12-01','2026-12-15');
-  const steps=[['initial',key,original],['body',key,body],['price',key,price],['date',key,date],
+  // A single save changes the opening paragraph and moves the article
+  // to the top of its physical and mapped columns. Undo both at once.
+  const combined=edits.date.replace('\n## ','\nCombined edit.\n\n## ');
+  assert.notEqual(combined,edits.date,'The combined edit must also change the article body');
+  const steps=[['initial',key,original],['date',key,combined],['date',key,original],
+    ['body',key,body],['price',key,price],['date',key,date],
     ['date',key,price],['rebuild',map,refs.replace('vm-31','vm-30')],
     ['date',key,date],['rebuild',map,refs],
     // The restored map starts a generation at the later date. Dropping
