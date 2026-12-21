@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {openBackend} from '../backend.mjs';
 import {scan} from '../inputs.mjs';
 import {checkOrdering} from './ordering.mjs';
+import {checkParity} from './parity.mjs';
 import {checkSearch} from './search.mjs';
 import {checkSelections,checkSectionDates} from './selection.mjs';
 
@@ -63,6 +64,8 @@ test('cancelling discovery stops Hugo before launching the server',{timeout:6000
     assert(!fs.existsSync(path.join(directory,'assets/shycomet-preview.json')));
   }));
 
+test('incremental outputs match fresh renders after successive edits and rollback',
+  {timeout:600000},()=>run(false,checkParity));
 test('RSS ordering, metadata edits and alternate links follow live changes and rollback',
   {timeout:180000},()=>run(false,checkOrdering));
 test('one-item RSS follows cross-listing, live summaries and date rollback',
