@@ -1,0 +1,28 @@
+{{- /* Called only by rendered HTML. Writers own one path in this language.
+       Read the maps only after all languages have finished rendering. */ -}}
+{{- $store := .Site.Store -}}
+{{- /* The live server observes edits through Page objects. A full build
+       only needs the identity check for pages created by content adapters. */ -}}
+{{- if or hugo.IsServer (and .File .File.IsContentAdapter) -}}
+  {{- $store.SetInMap "shycomet.sitemap.pages" .Path . -}}
+{{- end -}}
+{{- if not (partial "./sitemap/eligible.html" .) -}}
+  {{- /* A previously included page may now be excluded, e.g. by noindex. */ -}}
+  {{- $store.DeleteInMap "shycomet.metadata.entries" .Path -}}
+{{- else -}}
+  {{- $links := slice -}}
+  {{- if .IsTranslated -}}
+    {{- range .AllTranslations -}}
+      {{- $links = $links | append (dict "lang" .Language.Lang "path" .Path) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $section := .CurrentSection | default .Site.Home -}}
+  {{- $entry := dict
+    "path" .Path "permalink" .Permalink "lastmod" .Lastmod
+    "changefreq" .Sitemap.ChangeFreq "priority" .Sitemap.Priority "links" $links
+    "section" $section.Path
+    "title" (partial "./agent-access/text.txt" .Title)
+    "description" (partial "./agent-access/text.txt" .Description)
+  -}}
+  {{- $store.SetInMap "shycomet.metadata.entries" .Path $entry -}}
+{{- end -}}

@@ -1,9 +1,6 @@
-{{- $registered := index (.Site.Store.Get "shycomet.sitemap.pages" | default dict) .Path -}}
 {{- $robots := and .Params.robots (findRE `[^\s,]+` (lower .Params.robots)) -}}
 {{- $render := index (.Params.build | default dict) "render" | default "always" -}}
-{{- /* Site.Store survives preview rebuilds; accept only the current rendered page. */ -}}
 {{- return (and
-  (eq $registered .)
   (ne .Kind "404")
   (.OutputFormats.Get "HTML")
   .Permalink

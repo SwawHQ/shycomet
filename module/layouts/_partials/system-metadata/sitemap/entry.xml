@@ -1,0 +1,18 @@
+{{- $languages := .languages -}}
+{{- range .entries }}
+  <url>
+    <loc>{{ .permalink }}</loc>{{ if not .lastmod.IsZero }}
+    <lastmod>{{ safeHTML ( .lastmod.Format "2006-01-02T15:04:05-07:00" ) }}</lastmod>{{ end }}{{ with .changefreq }}
+    <changefreq>{{ . }}</changefreq>{{ end }}{{ if ge .priority 0.0 }}
+    <priority>{{ .priority }}</priority>{{ end }}{{ range $link := .links }}
+    {{- $target := $languages.Get $link.lang -}}
+    {{- if hugo.IsServer -}}
+      {{- with $target.site.GetPage $link.path -}}
+        {{- $stamp := .Lastmod -}}
+        {{- if ne . (index $target.pages $link.path) -}}{{- continue -}}{{- end -}}
+      {{- else -}}{{- continue -}}{{- end -}}
+    {{- end -}}
+    {{- with index $target.entries $link.path }}
+    <xhtml:link rel="alternate" hreflang="{{ $link.lang }}" href="{{ .permalink }}" />{{ end }}{{ end }}
+  </url>
+  {{ end -}}

@@ -1,0 +1,14 @@
+{{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+{{- $sitemap := partialCached "system-metadata/sitemap/pages.html" .site .site.Language.Lang -}}
+{{- /* Only a translated entry can affect another language’s alternate links. */ -}}
+{{- $languages := newScratch -}}
+{{- range hugo.Sites -}}
+  {{- $languages.Set .Language.Lang (dict
+    "site" . "entries" (.Store.Get "shycomet.metadata.entries" | default dict)
+    "pages" (.Store.Get "shycomet.sitemap.pages" | default dict)
+  ) -}}
+{{- end -}}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  {{ partial "./entry.xml" (dict "entries" $sitemap.pages "languages" $languages) | safeHTML }}
+</urlset>

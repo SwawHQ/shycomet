@@ -19,25 +19,19 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{ end -}}
 {{- $groups := newScratch -}}
-{{- $sections := newScratch -}}
-{{- $directory := partialCached "feature-browse/directory/index.html" $site $site.Language.Lang -}}
-{{- $sitemap := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
-{{- range $sitemap.pages -}}
-  {{- $page := . -}}
-  {{- /* Physical sections label their children even if excluded themselves.
-         A mapped section must also be included in this language's sitemap. */ -}}
-  {{- $root := .CurrentSection | default $site.Home -}}
-  {{- $sections.Set $root.Path $root -}}
-  {{- $groups.Add $root.Path (slice $page) -}}
-  {{- range index $directory.incoming .Path | default slice -}}
-    {{- with index $sitemap.byPath .Path -}}
-      {{- $sections.Set .Path . -}}
-      {{- $groups.Add .Path (slice $page) -}}
-    {{- end -}}
+{{- $incoming := (partialCached "feature-browse/directory/index.html" $site $site.Language.Lang).incoming -}}
+{{- $listing := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
+{{- /* A physical section may label its children even when excluded.
+       A mapped section must itself appear in this language's sitemap. */ -}}
+{{- range $listing.pages -}}
+  {{- $key := .path -}}
+  {{- $groups.Add .section (slice $key) -}}
+  {{- range index $incoming $key | default slice -}}
+    {{- if index $listing.byPath .Path -}}{{- $groups.Add .Path (slice $key) -}}{{- end -}}
   {{- end -}}
 {{- end -}}
 {{- range $path, $pages := $groups.Values }}
-{{- $section := $sections.Get $path -}}
+{{- $section := $site.GetPage $path -}}
 
 {{- $labels := slice -}}
 {{- range $section.Ancestors.Reverse -}}
@@ -46,7 +40,7 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{- $labels = $labels | append $section.Title -}}
 {{ printf "\n\n" }}## {{ partial "./text.txt" (delimit $labels " / ") }}
 {{ range uniq $pages -}}
-{{ $entryDescription := partial "./text.txt" .Description -}}
-- [{{ partial "./text.txt" .Title }}](<{{ .Permalink }}>){{ with $entryDescription }}: {{ . }}{{ end }}
+{{ $entry := index $listing.byPath . -}}
+- [{{ $entry.title }}](<{{ $entry.permalink }}>){{ with $entry.description }}: {{ . }}{{ end }}
 {{ end -}}
 {{ end -}}

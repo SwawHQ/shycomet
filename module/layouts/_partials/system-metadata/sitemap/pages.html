@@ -1,14 +1,18 @@
-{{- $site := . -}}
-{{- $included := newScratch -}}
-{{- /* Track the newest included entry while filtering, including on date rollback. */ -}}
+{{- $entries := .Store.Get "shycomet.metadata.entries" | default dict -}}
 {{- $latest := time.AsTime "0001-01-01T00:00:00Z" -}}
-{{- range $path, $page := $site.Store.Get "shycomet.sitemap.pages" -}}
-  {{- /* Only a running server can retain registrations from an earlier render. */ -}}
-  {{- if hugo.IsServer -}}{{- $page = $site.GetPage $path -}}{{- end -}}
-  {{- if and $page (partial "./eligible.html" $page) -}}
-    {{- $included.Set $path $page -}}
-    {{- if $page.Lastmod.After $latest -}}{{- $latest = $page.Lastmod -}}{{- end -}}
+{{- if hugo.IsServer -}}
+  {{- /* Site.Store may contain an older page after a rename or a change of
+         outputs. Observe excluded pages too, so an edit can restore them. */ -}}
+  {{- $site := . -}}
+  {{- $current := newScratch -}}
+  {{- range $path, $page := .Store.Get "shycomet.sitemap.pages" -}}
+    {{- if ne ($site.GetPage $path) $page -}}{{- continue -}}{{- end -}}
+    {{- $stamp := $page.Lastmod -}}
+    {{- with index $entries $path -}}{{- $current.Set $path . -}}{{- end -}}
   {{- end -}}
+  {{- $entries = $current.Values -}}
 {{- end -}}
-{{- $byPath := $included.Values -}}
-{{- return (dict "pages" (sort $byPath "Permalink") "byPath" $byPath "lastmod" $latest) -}}
+{{- range $entries -}}
+  {{- if .lastmod.After $latest -}}{{- $latest = .lastmod -}}{{- end -}}
+{{- end -}}
+{{- return (dict "pages" (sort $entries "permalink") "byPath" $entries "lastmod" $latest) -}}

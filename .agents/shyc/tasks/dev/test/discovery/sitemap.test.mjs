@@ -96,6 +96,8 @@ test('sitemap and grouped LLMS share rendered HTML pages, exclusions and metadat
   for(const [,prefix] of languages) {
     const xml=fs.readFileSync(path.join(output,prefix||'/en','sitemap.xml'),'utf8'), locs=urls(xml);
     assert.equal(new Set(locs).size,locs.length,'Duplicate sitemap loc');
+    const local=xml.split('<url>').find(entry=>entry.includes('<loc>https://example.test'+prefix+'/sitemap-local/</loc>'));
+    for(const [,other] of languages)assert.ok(local?.includes('href="https://example.test'+other+'/sitemap-local/"'),prefix+' alternate '+other);
     for(const name of ['local','never-list']) assert.ok(locs.includes(`https://example.test${prefix}/sitemap-${name}/`),`${prefix}/${name}`);
     for(const name of ['disabled','noindex','none','unrendered','link','text','draft','alias','cascade','cascade/sitemap-child']) {
       assert.ok(!locs.includes(`https://example.test${prefix}/sitemap-${name}/`),`${prefix}/${name}`);
@@ -171,6 +173,13 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
           assert.equal(llms.status,200);
           assert.deepEqual(urls(await sitemap.text()),pageURLs);
           assert.equal(await llms.text(),text);
+          if(language==='zh'){
+            // Removing or restoring one translation must also refresh its siblings.
+            const ar=fs.readFileSync(path.join(preview,'ar/sitemap.xml'),'utf8');
+            const local=ar.split('<url>').find(entry=>entry.includes('<loc>'+base+'/ar/sitemap-local/</loc>'));
+            assert.ok(local);
+            assert.equal(local.includes('href="'+base+'/zh/sitemap-local/"'),present.includes('/zh/sitemap-local/'));
+          }
           if(dates)assert.deepEqual(sitemapDates(preview),dates);
           return;
         }
