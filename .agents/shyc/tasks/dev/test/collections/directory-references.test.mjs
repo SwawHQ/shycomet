@@ -960,8 +960,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
   const base='http://127.0.0.1:'+port,file=path.join(source,'content/library/second/_index.md');
   const original=fs.readFileSync(file,'utf8'),target=path.join(source,'content/library/original/item/index.md'),originalTarget=fs.readFileSync(target,'utf8');
   const translated=path.join(source,'content/library/preview-translated'),translatedIndex=path.join(translated,'_index.zh.md');
-  write(path.join(translated,'_index.zh.md'),directoryPage('Chinese preview'));
-  setRefs(translatedIndex,['/library/original/item']);
+  write(translatedIndex,directoryPage('Chinese preview','build: {list: local}'));
   let logs='';
   function start() {
     const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
@@ -995,14 +994,24 @@ test('preview updates mapped dates, references and target URLs and reloads renam
   }
   let llms;
   try {
-    async function translatedMembers() {return JSON.parse(await text('/zh/directory.json')).direct['/library/preview-translated']||[];}
-    await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
-    setRefs(translatedIndex,['/library/original/second']);
-    await until(async()=>{const items=await translatedMembers();return items.length===1&&items[0].path==='/library/original/second';});
-    setRefs(translatedIndex,undefined);
-    await until(async()=>(await translatedMembers()).length===0);
-    setRefs(translatedIndex,['/library/original/item']);
-    await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
+    // A new reference can reach the listing while both articles still have stale reverse links.
+    const owner='/library/preview-translated';
+    async function translatedMatches(target) {
+      const items=JSON.parse(await text('/zh/directory.json')).direct[owner]||[];
+      assert.deepEqual(items.map(item=>item.path),target?['/library/original/'+target]:[]);
+      for(const [key,slug] of [['item','translated-item'],['second','second']]){
+        const html=await text('/zh/p/'+slug+'/'),data=readBreadcrumbData(html);
+        assert.equal(data.error,'',slug);
+        assert.equal(Object.hasOwn(data.navigation.columns,owner+'/'),key===target,slug);
+        assert.equal(html.includes('data-directory-reference="'+owner+'"'),key===target,slug);
+      }
+      return true;
+    }
+    await until(()=>translatedMatches(null));
+    for(const target of ['item','second',null,'item']){
+      setRefs(translatedIndex,target?['/library/original/'+target]:undefined);
+      await until(()=>translatedMatches(target));
+    }
     await until(async()=>((await state()).direct['/library/second']||[]).some(item=>item.path==='/library/original/item')
       &&navigationMatches('/p/item/'));
     // Only the nested section references the second article. When it becomes the

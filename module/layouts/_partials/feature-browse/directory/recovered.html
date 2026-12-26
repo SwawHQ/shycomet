@@ -1,0 +1,16 @@
+{{- /* A globally listed page can reveal an ancestor missing from Sections.
+       Only inspect parents absent from the global list. Reading every
+       parent's fields would subscribe every branch to its inherited dates. */ -}}
+{{- $parents := slice -}}
+{{- range .Pages.GroupBy "Parent" -}}
+  {{- with .Key -}}{{- $parents = $parents | append . -}}{{- end -}}
+{{- end -}}
+{{- $extra := newScratch -}}
+{{- range complement .Pages $parents -}}
+  {{- range (slice . | append .Ancestors) -}}
+    {{- if and .IsSection (not (in .Parent.Sections .)) -}}
+      {{- $extra.Add .Parent.Path (slice .) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $extra.Values -}}

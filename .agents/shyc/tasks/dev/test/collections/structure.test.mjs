@@ -267,8 +267,11 @@ test('preview checks live declarations without whole-site audits and recovers fr
     'feature-browse/navigation/source/models','feature-browse/directory/index']
     .map(name=>path.join(source,'layouts/_partials',name+'.html'));
   for(const audit of audits)write(audit,'{{ errorf "Preview should not read the site-wide registry" }}');
-  const hidden=content('docs/hidden/_index.md'),item=content('docs/hidden/visible.md'),all=content('summary/_index.md');
+  const hidden=content('docs/hidden/_index.md'),local=content('docs/hidden/local/_index.md');
+  const item=content('docs/hidden/local/visible.md'),all=content('summary/_index.md');
   write(hidden,collection('page-collection-directory','build: {list: never}\n'));
+  // The visible article is the only globally listed node in this branch.
+  write(local,collection('page-collection-directory','build: {list: local}\n'));
   write(item,article('Visible child').replace('p/probe/','p/visible/').replace('slots: []','slots: [breadcrumb]'));
   write(all,collection('page-collection-directory-all'));
   // The article has no navigation row to resolve its icon incidentally.
@@ -310,7 +313,7 @@ test('preview checks live declarations without whole-site audits and recovers fr
     }
   } finally {
     if(server.exitCode===null){const exited=new Promise(resolve=>server.once('exit',resolve));server.kill();await exited;}
-    for(const fixture of [file,hidden,item,all,...audits])fs.rmSync(fixture);
+    for(const fixture of [file,hidden,local,item,all,...audits])fs.rmSync(fixture);
   }
 });
 

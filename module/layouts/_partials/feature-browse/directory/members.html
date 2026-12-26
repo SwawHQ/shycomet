@@ -28,12 +28,19 @@
   {{- end -}}
 {{- else -}}
   {{- if and hugo.IsServer (not $preview.columns) -}}
-    {{- $tree := partialCached "./tree.html" $page.Site $page.Language.Lang -}}
-    {{- with index $tree.groups $page.Path -}}
-      {{- $found = true -}}
+    {{- /* A local-only subtree behind a hidden ancestor is outside the index.
+           Check the same edges as the full walk, then read only this branch. */ -}}
+    {{- $found = true -}}
+    {{- range (slice $page | append $page.Ancestors) -}}
+      {{- if and .IsSection (not (in (partial "./children.html" .Parent) .)) -}}
+        {{- $found = false -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $found -}}
       {{- $recursiveComplete = true -}}
       {{- /* Keep the full index's order for ties at the RSS limit. */ -}}
-      {{- range . -}}
+      {{- range sort (partial "./sections.html" $page) "Path" -}}
         {{- $group := partialCached "./direct.html" . .Language.Lang .Path -}}
         {{- if eq .Path $page.Path -}}
           {{- $direct = $group.direct -}}

@@ -1,0 +1,4 @@
+{{- $children := .Sections -}}
+{{- $extra := partialCached "./recovered.html" .Site .Language.Lang -}}
+{{- with index $extra .Path -}}{{- $children = union $children . -}}{{- end -}}
+{{- return $children -}}
