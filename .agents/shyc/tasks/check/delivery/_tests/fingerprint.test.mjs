@@ -30,7 +30,7 @@ test('delivery checks policy fingerprints while permitting ordinary attachment f
   await write('sw-policy.json',JSON.stringify(routes));
   await write('index.html');await write('sw.js');await write('sw-version.json','"v-fixture"');
   await write('assets/'+image,'These bytes intentionally do not match the filename hash.');
-  for(const file of ['section/_map.toml','download.zip','downloads/manual.pdf','api/feed.json',
+  for(const file of ['section/settings.toml','download.zip','downloads/manual.pdf','api/feed.json',
     'photos/raw.png','downloads/README','downloads/data.bin'])await write(file);
   const result=await inspect(root);
   assert.deepEqual(result.issues,[]);assert.equal(result.summary.fingerprinted,1);

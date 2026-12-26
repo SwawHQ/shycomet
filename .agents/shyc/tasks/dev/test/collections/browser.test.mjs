@@ -6,7 +6,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {installBrowserFixture} from '../fixtures/browser-tools.mjs';
-import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {layoutCommand} from '../../../check/browser/collection/layout/options.mjs';
 import {styleCommand} from '../../../check/browser/collection/style/options.mjs';
@@ -45,8 +45,8 @@ before(()=>{
     write(path.join(content,'discover/tooling','_index'+suffix+'.md'),directoryPage('Tooling'));
     write(path.join(content,'discover/tooling/devtools','_index'+suffix+'.md'),directoryPage('Devtools'));
   }
-  write(path.join(content,'discover/tooling/_map.toml'),"refs = [\"/d/collection-fixture/one\",\"/d/collection-fixture/three\"]\n");
-  write(path.join(content,'discover/tooling/devtools/_map.toml'),"refs = [\"/d/collection-fixture/two\",\"/d/collection-fixture/four\"]\n");
+  setRefs(path.join(content,'discover/tooling/_index.md'),["/d/collection-fixture/one","/d/collection-fixture/three"]);
+  setRefs(path.join(content,'discover/tooling/devtools/_index.md'),["/d/collection-fixture/two","/d/collection-fixture/four"]);
   for(const {view,field,order,route} of sortCases) {
     const layout={name:'page-collection-directory-name-only',directory:'page-collection-directory',all:'page-collection-directory-all',products:'page-collection-products'}[view];
     write(path.join(content,route,'_index.md'),'---\ntitle: Sorting\nlayout: '+layout+'\nparams:\n  default_sort: '+field+'-'+order+'\n'+(view==='all'?'  aggregate: '+route+'\n':'')+'---\n');

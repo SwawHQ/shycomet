@@ -9,15 +9,16 @@ description: 用文章介绍产品，在产品列表中显示价格。
 ## 设置产品栏目
 
 1. 在目标栏目 `_index*.md` 中设置 `layout: page-collection-products`。
-2. 将产品文章放在栏目下，或通过 `_map.toml` 引用已有文章。
+2. 将产品文章放在栏目下，或通过 `params.refs` 引用已有文章。
 3. 在产品文章的 `params.offer` 中填写价格。
 
 ## 添加产品信息
 
-引用已有文章时，在产品栏目的 `_map.toml` 中填写正文路径，例如：
+在产品栏目 `_index.md` 的 Front Matter 中填写文章的内容路径。
 
-```toml
-refs = ["/articles/product-info/shycomet"]
+```yaml
+params:
+  refs: ["/articles/product-info/shycomet"]
 ```
 
 产品正文只声明展示信息，不写分类字段：

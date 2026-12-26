@@ -35,5 +35,5 @@ description: ""
   #     url: https://example.com/article
 
 # Keep the article in a leaf bundle: category/article/index.md.
-# Other directories reference its content path in _map.toml.
+# Other directories reference its content path in their _index.md params.refs.
 ---

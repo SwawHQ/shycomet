@@ -41,8 +41,7 @@ function fixture(t) {
   write('layouts/_shortcodes/probe.html','{{ errorf "Unexpected body render" }}');
   write('layouts/robots.txt','{{ errorf "Unexpected user robots template" }}');
   write('content/child.md',article+'aliases: [/former/]\n---\n{{< probe >}}\n');
-  write('extra/_index.md',section+'---\n');
-  write('extra/_map.toml','refs=["/child"]\n');
+  write('extra/_index.md',section+'params: {refs: ["/child"]}\n---\n');
   write('public/robots.txt','existing');
   write('public/untouched.txt','untouched');
   write('resources/existing.txt','resource');
@@ -74,8 +73,8 @@ test('structure keeps custom shortcodes and checks mounted references without to
   check();
   write('config/_default/build.toml','writeStats=true\n');
   check();
-  write('extra/_map.toml','refs=["/missing"]');
-  check(/_map\.toml cannot resolve ref/);
+  write('extra/_index.md',section+'params: {refs: ["/missing"]}\n---\n');
+  check(/params\.refs cannot resolve ref/);
   assert.deepEqual(fs.readdirSync(site,{recursive:true}).sort(),before);
   for(const [name,value] of Object.entries({'public/robots.txt':'existing','public/untouched.txt':'untouched','resources/existing.txt':'resource','hugo_stats.json':'{"original":true}'}))
     assert.equal(fs.readFileSync(path.join(site,name),'utf8'),value);
@@ -238,8 +237,8 @@ test('structure reads a configuration directory without a root configuration fil
   write('config/_default/hugo.toml',fs.readFileSync(config,'utf8'));
   fs.unlinkSync(config);
   check();
-  write('extra/_map.toml','refs=["/missing"]');
-  check(/_map\.toml cannot resolve ref/);
+  write('extra/_index.md',section+'params: {refs: ["/missing"]}\n---\n');
+  check(/params\.refs cannot resolve ref/);
 });
 
 test('the audit hook must run exactly once across all hosts',t=>{

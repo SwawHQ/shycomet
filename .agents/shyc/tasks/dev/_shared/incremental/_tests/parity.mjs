@@ -34,7 +34,7 @@ export async function checkParity({seed,workspace,parsers,tools}){
   const source=path.join(workspace,'source');
   copySite(scan(seed),source);
   const {key,original,edits}=seedBenchmark(source,32);
-  const map='content/vps-lab/featured/_map.toml';
+  const map='content/vps-lab/featured/_index.md';
   const refs=fs.readFileSync(path.join(source,map),'utf8');
   // Keep prior edits in place until the reverse sequence undoes them.
   const body=edits.body,price=edits.price+body.slice(original.length);
@@ -50,6 +50,10 @@ export async function checkParity({seed,workspace,parsers,tools}){
     // The restored map starts a generation at the later date. Dropping
     // below its initial maximum must let Hugo find the next winner.
     ['rebuild',key,price],['price',key,body],['body',key,original]];
+  await compareSteps({source,workspace,parsers,tools,steps});
+}
+
+async function compareSteps({source,workspace,parsers,tools,steps}){
   let last;
   const session=path.join(workspace,'session');
   fs.mkdirSync(session);
@@ -97,4 +101,30 @@ export async function checkParity({seed,workspace,parsers,tools}){
     assert.equal(fs.realpathSync.native(directory),directory);
     fs.rmSync(directory,{recursive:true,maxRetries:3});
   }
+}
+
+export async function checkShared({seed,workspace,parsers,tools}){
+  const source=path.join(workspace,'source');
+  copySite(scan(seed),source);
+  const branch='content/products/shared/',page=branch+'one.md',section=branch+'_index.md';
+  const write=(name,body)=>{fs.mkdirSync(path.dirname(path.join(source,name)),{recursive:true});fs.writeFileSync(path.join(source,name),body)};
+  const current='---\ntitle: Shared\ndescription: Shared products\nsites: {matrix: {languages: "**"}}\nparams:\n  slots: [breadcrumb, meta]\n  refs: ["/articles/product-info/shycomet"]\n---\n';
+  const article=year=>'---\ntitle: One\nurl: p/shared-one/\ndescription: Shared article\ndate: '+year+'-03-10\nlastmod: '+year+'-03-10\nparams: {offer: {amount: 2, currency: "$"}}\n---\n\nOne\n';
+  write(section,current);
+  write(page,article(2023));
+  write(branch+'one.zh.md',article(2022));
+  write(branch+'one.ar.md',article(2021));
+  const simple='content/products/ordinary-shared/';
+  write(simple+'_index.md',current.replace('[breadcrumb, meta]','[breadcrumb]').replace('title: Shared','title: Simple'));
+  const other=year=>article(year).replace('p/shared-one/','p/simple-one/');
+  write(simple+'one.md',other(2020));
+  write(simple+'one.zh.md',other(2019));
+  write(simple+'one.ar.md',other(2018));
+  const zh='content/products/themes/_index.zh.md',translated=fs.readFileSync(path.join(source,zh),'utf8');
+  const empty=translated.replace(/---\s*$/,'params: {refs: []}\n---\n');
+  const clear=current.replace('["/articles/product-info/shycomet"]','[]');
+  const steps=[['initial',page,article(2023)],['date',page,article(2025)],['date',page,article(2023)],
+    ['date',simple+'one.zh.md',other(2025)],['date',simple+'one.zh.md',other(2019)],
+    ['rebuild',section,clear],['rebuild',section,current],['rebuild',zh,empty],['rebuild',zh,translated]];
+  await compareSteps({source,workspace,parsers,tools,steps});
 }

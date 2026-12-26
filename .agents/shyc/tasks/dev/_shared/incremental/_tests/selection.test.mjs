@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {openBackend} from '../backend.mjs';
 import {scan} from '../inputs.mjs';
 import {checkOrdering} from './ordering.mjs';
-import {checkParity} from './parity.mjs';
+import {checkParity,checkShared} from './parity.mjs';
 import {checkSearch} from './search.mjs';
 import {checkSelections,checkSectionDates} from './selection.mjs';
 
@@ -79,3 +79,6 @@ test('section dates follow independent edits, language boundaries and rollback',
 // Eight sequential checks, each with its own 60 s deadline, including cold restarts.
 test('a preview only reindexes after restarting and respects each search language',
   {timeout:8*60000},()=>run(false,checkSearch));
+
+test('shared sections retain independent language dates, refs and explicit opt-outs',
+  {timeout:300000},()=>run(false,checkShared));

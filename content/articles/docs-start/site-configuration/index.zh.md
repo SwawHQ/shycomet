@@ -25,7 +25,7 @@ baseURL = "https://example.com/"
 | 设置 | 保留它的原因 |
 | --- | --- |
 | `minify.disableJS = true` | 避免压缩改变脚本后，浏览器因 CSP 拒绝执行 |
-| `cascade` 中的 `build.publishResources = false` | 避免自动发布未使用的页面包文件，包括 `_map.toml` |
+| `cascade` 中的 `build.publishResources = false` | 避免自动发布未使用的页面包文件 |
 | `printPathWarnings`、`panicOnWarning` | 在页面发布网址冲突时停止构建 |
 
 文章网址与栏目目录见[创建栏目](/zh/p/directories/)，索引开关见[站点发现](/zh/p/discovery/)，部署步骤见[构建和检查](/zh/p/deploying/)。
@@ -86,7 +86,7 @@ disableLanguages = ["ar"]
 | 关于、GitHub 等页面 | `content/about/`、`content/github/` 等页面的正文 |
 | 文章来源链接 | `hugo.toml` 中的 `params.content_source`；改为自己的仓库或删除该配置 |
 
-ShyComet 文档与版本说明可以保留，也可以删除。删除前，把 `content/home/index*.md` 正文中的文档链接、Powered by 中的版本说明链接改为 ShyComet 官网对应地址。删除产品说明时，同时处理引用它的 `_map.toml`。
+ShyComet 文档与版本说明可以保留，也可以删除。删除前，把 `content/home/index*.md` 正文中的文档链接、Powered by 中的版本说明链接改为 ShyComet 官网对应地址。删除产品说明时，同时处理引用它的 `params.refs`。
 
 ## 检查设置
 

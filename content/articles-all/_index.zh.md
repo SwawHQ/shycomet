@@ -7,7 +7,7 @@ layout: page-collection-directory-all
 
 params:
   # icon: {text: "A"} #替换此栏目的默认文件夹图标。
-  # aggregate 汇总此栏目下的文章和 _map.toml 引用，并去除重复项。
+  # aggregate 汇总此栏目下的文章和 params.refs 引用，并去除重复项。
   aggregate: /articles
   # 可选 Lastmod 范围：包含起点，不包含终点；子栏目示例见安装说明。
   # time_range: {start: "2000-01-01", end: "2005-02-01"}

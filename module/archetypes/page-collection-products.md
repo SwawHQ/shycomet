@@ -1,7 +1,9 @@
 ---
 title: "{{ replace .File.ContentBaseName "-" " " | title }}"
 layout: page-collection-products
+# sites: {matrix: {languages: "**"}} # Publish this section in every language.
 params:
+  # refs: ["/articles/sample/alpha"] # Omit to inherit the default language list, or set [] to clear it.
   slots: [breadcrumb]
   list_icon_file: product
   # Set params.offer on each product article (amount, currency and optional version).

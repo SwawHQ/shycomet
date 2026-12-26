@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {headerCommand} from '../../../check/browser/breadcrumb/header/options.mjs';
 import {parseArguments,helpFor} from '../../../_shared/arguments.mjs';
@@ -51,8 +51,8 @@ before(()=>{
     write(path.join(content,'discover/tooling','_index'+suffix+'.md'),directoryPage('Tooling'));
     write(path.join(content,'discover/tooling/devtools','_index'+suffix+'.md'),directoryPage('Devtools'));
   }
-  write(path.join(content,'discover/tooling/_map.toml'),"refs = [\"/d/presentation/article\"]\n");
-  write(path.join(content,'discover/tooling/devtools/_map.toml'),"refs = [\"/d/presentation/child/article\"]\n");
+  setRefs(path.join(content,'discover/tooling/_index.md'),["/d/presentation/article"]);
+  setRefs(path.join(content,'discover/tooling/devtools/_index.md'),["/d/presentation/child/article"]);
   write(config,`[[module.mounts]]\nsource = ${JSON.stringify(content.replaceAll('\\','/'))}\ntarget = "content"\n[[module.mounts]]\nsource = "content"\ntarget = "content"\n`+fixtureSiteMounts);
   const build=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+config,'--destination',output],{cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:60000});
   assert.ifError(build.error);assert.equal(build.status,0,build.stdout+build.stderr);

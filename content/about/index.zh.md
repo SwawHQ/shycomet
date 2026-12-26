@@ -16,7 +16,7 @@ params:
 ---
 
 
-ShyComet 是一个类似资源管理器的极简 Hugo 主题。普通目录组织正文，共享的 `_map.toml` 将文章加入其他栏目。
+ShyComet 是一个类似资源管理器的极简 Hugo 主题。普通目录组织正文，栏目中的 `params.refs` 将文章加入其他栏目。
 
 正如 `theme.toml` 中所定义的：
 - **名称**: shycomet

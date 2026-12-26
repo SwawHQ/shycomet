@@ -17,7 +17,7 @@ import {inspect as inspectScripts} from '../../../check/html/scripts/inspect.mjs
 import {extractStartTags,extractTagAttribute,extractCanonicalHref,decodeHtmlAttribute} from '../../../_shared/html/markup.mjs';
 import {extractBlocks,stripRawText} from '../../../_shared/html/blocks.mjs';
 import {filesUnder,localReference} from '../../../_shared/output.mjs';
-import {parseToml,parseYaml} from '../../../_shared/parsers.mjs';
+import {parseFrontMatter,parseToml,parseYaml} from '../../../_shared/parsers.mjs';
 import {readPages} from '../../../_shared/html/read.mjs';
 import {inspectInternalLinks} from '../../../_shared/html/links.mjs';
 import {discoverSite} from '../../../check/browser/site/discover.mjs';
@@ -430,9 +430,8 @@ test('settings sections use choice controls without article collection capabilit
 
 test('the translated ShyComet overview supplies products while article lists also include documentation',async()=>{
   const files=await filesUnder(path.join(root,'content'));
-  const maps=files.filter(file=>path.basename(file)==='_map.toml');
-  assert.deepEqual(maps.map(file=>path.relative(root,file).replaceAll('\\','/')),['content/products/themes/_map.toml']);
-  assert.equal(fs.readFileSync(maps[0],'utf8').trim(),'refs = ["/articles/product-info/shycomet"]');
+  const section=path.join(root,'content/products/themes/_index.md');
+  assert.deepEqual(parseFrontMatter(fs.readFileSync(section,'utf8')).params.refs,['/articles/product-info/shycomet']);
   const articleFiles=files.filter(file=>file.startsWith(path.join(root,'content/articles')+path.sep)
     &&/\.md$/.test(file)&&!/^_index(?:\.|$)/.test(path.basename(file)));
   assert.deepEqual(articleFiles.map(file=>path.relative(root,file).replaceAll('\\','/')).sort(),
@@ -478,7 +477,7 @@ test('the translated ShyComet overview supplies products while article lists als
         expected.map(href=>origin+href).sort(),directory+' RSS keeps its article membership.');
     }
     assert.equal(fs.existsSync(path.join(output,prefix,'p/example-note')),false);
-    assert.equal(fs.existsSync(path.join(output,prefix,'products/themes/_map.toml')),false);
+
   }
 });
 

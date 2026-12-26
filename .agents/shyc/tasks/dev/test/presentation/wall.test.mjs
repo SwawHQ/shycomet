@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment,fixtureSiteMounts} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {loadChromium,loadWebkit} from '../../../_shared/browser/runtime.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
@@ -41,12 +41,13 @@ before(async()=>{
   write(path.join(content,'wall-source/_index'+suffix+'.md'),'---\ntitle: Source\nlayout: page-collection-directory\n---\n');
   for(const count of [1,2])for(const layout of layouts)for(const direction of ['horizontal','vertical']) {
    const target=path.join(content,`wall-sparse-${count}-${layout}-${direction}`);write(path.join(target,'_index'+suffix+'.md'),section(layout,direction).replace('layout: page-collection-wall-all','layout: page-collection-wall').replace('  aggregate: /wall-source\n',''));
-   if(!suffix)write(path.join(target,'_map.toml'),'refs = '+JSON.stringify(Array.from({length:count},(_,n)=>'/wall-source/item-'+n))+'\n');
+   if(!suffix)setRefs(path.join(target,'_index.md'),Array.from({length:count},(_,n)=>'/wall-source/item-'+n));
   }
   for(const mode of ['overlay','overlay-hover'])write(path.join(content,'wall-'+mode+'/_index'+suffix+'.md'),section().replace('details: title','details: '+mode));
   for(const [relative,details,scroll] of [['wall-tree','title','horizontal'],['wall-tree/branch','overlay','vertical'],['wall-tree/branch/leaf','overlay-hover','horizontal'],['wall-tree/empty','title','vertical']]) {
-   write(path.join(content,relative,'_index'+suffix+'.md'),JSON.stringify({title:relative.split('/').at(-1),description:'Description for '+relative,layout:'page-collection-wall',params:{slots:['breadcrumb'],wall:{size:{width:'auto',height:200},details,scroll}}})+'\n');
-   if(!suffix)write(path.join(content,relative,'_map.toml'),'refs = '+JSON.stringify(relative.endsWith('empty')?[]:['/wall-source/item-0','/wall-source/item-2'])+'\n');
+   const params={slots:['breadcrumb'],wall:{size:{width:'auto',height:200},details,scroll}};
+   if(!suffix)params.refs=relative.endsWith('empty')?[]:['/wall-source/item-0','/wall-source/item-2'];
+   write(path.join(content,relative,'_index'+suffix+'.md'),JSON.stringify({title:relative.split('/').at(-1),description:'Description for '+relative,layout:'page-collection-wall',params})+'\n');
   }
   for(const layout of layouts)for(const direction of ['horizontal','vertical'])write(path.join(content,`wall-${layout}-${direction}/_index${suffix}.md`),section(layout,direction));
  }

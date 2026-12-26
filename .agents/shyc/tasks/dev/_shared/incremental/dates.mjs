@@ -115,10 +115,12 @@ export function projectDates(child,key,inputs,current,{parseFrontMatter}){
     // Lists compute maxima from their members. Only wake Hugo for a
     // section whose own dates are rendered. Keep sitemap keys logical
     // and relative to the language, independent of URLs and source names.
-    if(parent.initial.liveDates){
-      sections.set(parent.key,next);
-    }else if(next.lastmod!==parent.current.lastmod){
-      sitemap.set(parent.initial.path,next.lastmod===parent.initial.lastmod?null:next.lastmod);
+    if(!parent.initial.sharedFile){
+      if(parent.initial.liveDates){
+        sections.set(parent.key,next);
+      }else if(next.lastmod!==parent.current.lastmod){
+        sitemap.set(parent.initial.path,next.lastmod===parent.initial.lastmod?null:next.lastmod);
+      }
     }
     updates.set(parent,next);
     child=parent;

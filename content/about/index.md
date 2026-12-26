@@ -15,7 +15,7 @@ params:
 ---
 
 
-ShyComet is a minimalist Hugo theme with an Explorer-like layout. Ordinary directories organize articles, and shared `_map.toml` files add cross-directory references.
+ShyComet is a minimalist Hugo theme with an Explorer-like layout. Ordinary directories organize articles, and `params.refs` adds cross-directory references.
 
 As defined in our `theme.toml`:
 - **Name**: shycomet

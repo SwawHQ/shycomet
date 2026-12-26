@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
-import {referenceSiteEnvironment,fixtureSiteMounts} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,setRefs} from '../fixtures/site.mjs';
 import {inspect} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
 import {decodeHtmlAttribute} from '../../../_shared/html/markup.mjs';
@@ -78,7 +78,7 @@ before(()=>{
   }
   write(path.join(content,'d/llms-en-only/index.md'),'---\ntitle: LLMS English only\nurl: d/llms-en-only/\nlayout: page-article-norss\n---\n');
   for(const name of ['references','other','hidden','disabled'])
-    write(path.join(content,`llms-${name}/_map.toml`),'refs = '+JSON.stringify(['/d/llms-special','/d/llms-undescribed','/d/llms-en-only','/sitemap-local','/sitemap-disabled','/sitemap-noindex','/sitemap-none','/sitemap-mixed'])+'\n');
+    setRefs(path.join(content,`llms-${name}/_index.md`),['/d/llms-special','/d/llms-undescribed','/d/llms-en-only','/sitemap-local','/sitemap-disabled','/sitemap-noindex','/sitemap-none','/sitemap-mixed']);
   write(path.join(work,'layouts/page-article-norss.text.txt'),'{{ .Content }}');
   write(config,`[[module.mounts]]\nsource = "${relative(content)}"\ntarget = "content"\n`+
     '[[module.mounts]]\nsource = "content"\ntarget = "content"\n'+

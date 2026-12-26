@@ -34,7 +34,7 @@ content/articles/notes/
    └─ photo.jpg
 ```
 
-栏目使用 `_index.zh.md`，单篇文章使用独立页面包中的 `index.zh.md`。移动已有文章时，保留 `url`，并更新引用它的 `_map.toml`。
+栏目使用 `_index.zh.md`，单篇文章使用独立页面包中的 `index.zh.md`。移动已有文章时，保留 `url`，并更新引用它的 `params.refs`。
 
 ## 检查结果
 

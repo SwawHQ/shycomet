@@ -10,7 +10,7 @@ params:
   # Row icons inherit these defaults; each row's own icon takes priority.
   # list_icon_folder: folder
   list_icon_file: product
-  # Aggregate reads all articles and _map.toml references under this section, without duplicates.
+  # Aggregate reads all articles and params.refs references under this section, without duplicates.
   aggregate: /products
   slots: [breadcrumb] #breadcrumb: breadcrumb navigation; meta: article metadata, chapters and BlogPosting; []: disable all.
 ---

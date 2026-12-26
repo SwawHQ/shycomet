@@ -36,7 +36,7 @@ export const pageChecks=`
   ${checkReferences}
   {{- partial "feature-browse/collection/assert-url.html" . -}}
   {{- partial "feature-browse/navigation/assert-structure.html" . -}}
-  {{- $map := partial "feature-browse/directory/assert-map-resources.html" . -}}
+  {{- $refs := partial "feature-browse/directory/refs.html" . -}}
   {{- $page := . -}}
   {{- range $field := slice "icon" "list_icon_folder" "list_icon_file" -}}
     {{- if isset $page.Params $field -}}

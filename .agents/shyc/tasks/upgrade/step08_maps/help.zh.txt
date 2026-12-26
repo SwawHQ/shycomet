@@ -1,8 +1,8 @@
-shyc upgrade/step08_maps  #确保 _map.toml 多维分类的栏目文章引用
+shyc upgrade/step08_maps  #确保 params.refs 多维分类的栏目文章引用
 
 期望终态：
-- 每篇文章只在其文章默认归属保存一份正文；需要在其他栏目展示时，在该栏目的 _map.toml 中通过 refs 引用文章内容路径。
-- _map.toml 格式与目标 Module 的 _map.toml 原型一致。
+- 正文只保留一份。把各栏目 _map.toml 中的引用移到该栏目 _index.md 的 params.refs。
+- 译文默认沿用这份列表，单独指定时替换整组，[] 表示清空。核对后移除原 _map.toml。
 - 按各启用语言核对引用目标是否存在及列表条目是否符合预期，且文章原有发布网址保持不变。
 - 若本站无需多维分类，确认后直接进入下一步。
 

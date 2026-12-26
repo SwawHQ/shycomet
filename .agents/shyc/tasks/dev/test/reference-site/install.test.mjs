@@ -5,13 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {parseYaml} from '../../../_shared/parsers.mjs';
 import {zip} from '../../../_shared/zip.mjs';
 import {filesUnder,relativeName} from '../../../_shared/output.mjs';
 import {readBindings,resolveBinding,writeBindings} from '../../../_shared/tools/bindings.mjs';
 import {hugoEnvironment} from '../../../base/hugo/run.mjs';
 import {readRelease,inspect} from '../../../_shared/shycomet.mjs';
 import {extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
-import {fixtureSiteFiles,fixtureSitePages,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {fixtureSiteFiles,fixtureSitePages,writeDelivery,fixtureDelivery,serviceWorkerPolicy,setRefs} from '../fixtures/site.mjs';
 
 const repository=fileURLToPath(new URL('../../../../../../',import.meta.url));
 const skill=path.join(repository,'.agents/shyc'),moduleRoot=path.join(repository,'module');
@@ -20,6 +21,7 @@ const guide=['install.md','site-configuration.md','content.md']
   .map(name=>fs.readFileSync(path.join(repository,'.agents/skills/shycomet-helper/references',name),'utf8').replaceAll('\r\n','\n')).join('\n');
 const toml=[...guide.matchAll(/```toml\r?\n([\s\S]*?)```/g)].map(match=>match[1]);
 const markdown=[...guide.matchAll(/```markdown\r?\n([\s\S]*?)```/g)].map(match=>match[1]);
+const references=parseYaml(guide.split('\n### References\n')[1].match(/```yaml\n([\s\S]*?)```/)[1]);
 // Product setup reuses the documented article example with the listed layout changes.
 const productRoot=markdown[1].replaceAll('Articles','Products').replaceAll('articles','products')
   .replace('params:\n','params:\n  list_icon_file: product\n')
@@ -71,7 +73,7 @@ function consumer(name,{replacement='',multilingual=false}={}) {
     write(root,'content/products-all/_index'+suffix+'.md',translated(productAggregate));
   }
   for(const directory of ['articles/related','products/free','products/featured'])
-    write(root,'content/'+directory+'/_map.toml',toml[2]);
+    setRefs(path.join(root,'content',directory,'_index.md'),references.params.refs);
   return root;
 }
 function build(root,owner) {
@@ -94,7 +96,7 @@ function directoryDefaults(output,{prefix='',suffix=''}={}) {
   const related=fs.readFileSync(path.join(output,prefix,'articles/related/index.html'),'utf8');
   assert.ok(related.includes('/'+prefix+'p/alpha/#from=articles/related'));
   assert.ok(fs.readFileSync(path.join(output,prefix,'p/alpha/index.html'),'utf8').includes('data-directory-reference'));
-  assert.equal(fs.existsSync(path.join(output,prefix,'articles/related/_map.toml')),false);
+
   const entries=fs.readFileSync(path.join(output,prefix,'articles-all/index.html'),'utf8');
   assert.ok(entries.includes('<title>Articles - All'+suffix));
   for(const name of ['alpha','beta'])assert.ok(entries.includes('/'+prefix+'p/'+name+'/'));

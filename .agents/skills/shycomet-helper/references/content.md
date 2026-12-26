@@ -160,17 +160,18 @@ content directory paths; omit `url` and `slug`.
 ### References
 
 To list the article in another directory, create `content/articles/related/_index.md`
-with its title and description. Put one shared `_map.toml` beside it:
+with its title and description. Add the list under the existing `params` key.
 
-```toml
-refs = ["/articles/sample/alpha"]
+```yaml
+params:
+  refs: ["/articles/sample/alpha"]
 ```
 
-Targets are logical content paths. Each language uses its own target translation.
-The reference takes its title and metadata from the article and adds no second
-page. A reference directory and its ancestors use `build.list: always` or `local`.
-Resource publishing follows Hugo's `build.publishResources` setting, including
-`_map.toml`.
+Use logical content paths. Each language displays only available translations.
+A translated section inherits the default language list unless it sets its own
+`params.refs`. An empty list clears all references. To share one section file,
+set `sites: {matrix: {languages: "**"}}` at the top level of `_index.md`.
+Use `build.list: always` or `local` for the directory and its ancestors.
 
 ### Aggregates and time ranges
 
@@ -226,7 +227,7 @@ retain this browsing path through `#from`; article URLs stay unchanged.
 
 ## Product collections
 
-Products use the same directories and `_map.toml` references as articles.
+Products use the same directories and `params.refs` references as articles.
 Create a product root with `layout: page-collection-directory`. Reuse the
 article root's cascade above, but set the section layout to
 `page-collection-products`; keep page layout `page-article-rss`.
@@ -245,8 +246,7 @@ The same article can occur in several directories. For an aggregate, use
 `params.list_icon_file: product`. It lists each article once. Use
 `outputs: [HTML]` if this aggregate should not publish a feed.
 
-Add translated content files for each enabled language. Directory references use
-one `_map.toml` across languages. The Module provides no pages. Copy optional
+Add translated content files for each enabled language. The Module provides no pages. Copy optional
 settings and information pages from the reference root when needed.
 
 For language and appearance pages, see [Settings pages](site-configuration.md#language-and-appearance-pages).

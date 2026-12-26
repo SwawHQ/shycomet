@@ -38,10 +38,9 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $map := partial "./assert-map-resources.html" $page -}}
 {{- if not $found -}}
-  {{- if $map -}}
-    {{- errorf "Build failed: _map.toml on %s is outside the discoverable directory tree. Check build.list and build.render on this directory and its ancestors." $page.Path -}}
+  {{- with partial "./refs.html" $page -}}
+    {{- errorf "Build failed: params.refs on %s is outside the discoverable directory tree. Check build.list and build.render on this directory and its ancestors." $page.Path -}}
   {{- end -}}
   {{- range $page.RegularPages -}}
     {{- if partial "feature-browse/is-rendered-html.html" . -}}{{- $direct = $direct | append . -}}{{- end -}}

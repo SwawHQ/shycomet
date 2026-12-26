@@ -37,7 +37,8 @@ export async function supervise({
     row.reason=plan.reason;
     await retire();
     // classify only permits body, price and date edits in this generation.
-    // Edits to titles, descriptions, robots, URLs or _map start a new one.
+    // Section params.refs changes require rebuilding both column membership and
+    // incoming article links in every language inheriting the list.
     const start=fast=>launch({files,origin:relay.origin,fast,stableLlmsFields:fast,signal:lifetime.signal});
     try{active=await start(plan.mode==='fast')}
     catch(error){

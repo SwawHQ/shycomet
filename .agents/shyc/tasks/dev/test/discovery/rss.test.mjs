@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
-import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage,setSearchSource} from '../fixtures/site.mjs';
+import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage,setSearchSource,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
 import {extractTagAttribute as attr,extractStartTags} from '../../../_shared/html/markup.mjs';
@@ -76,7 +76,7 @@ before(()=>{
   for(const [name,fields] of Object.entries({unlisted:'build: {list: never}',draft:'draft: true',
     never:'build: {render: never}',linked:'build: {render: link}'}))
     write(path.join(source,'content/posts',name,'index.md'),'---\ntitle: '+name+'\nurl: p/'+name+'/\n'+fields+'\n---\nArticle.\n');
-  write(path.join(source,'content/category/_map.toml'),'refs = ["/posts/alpha"]\n');
+  setRefs(path.join(source,'content/category/_index.md'),["/posts/alpha"]);
   output=build('normal');limited=build('limited',limitOne);
 });
 after(()=>{if(work){assert.equal(path.dirname(fs.realpathSync(work)),fs.realpathSync(parent));fs.rmSync(work,{recursive:true,force:true});}});
@@ -115,7 +115,7 @@ test('RSS item limits apply to home, parent and nested category feeds',()=>{
 });
 
 test('limited feeds skip hidden articles and keep the order and dates of selected entries',()=>{
-  const refs=path.join(source,'content/category/_map.toml'),original=fs.readFileSync(refs);
+  const refs=path.join(source,'content/category/_index.md'),original=fs.readFileSync(refs);
   const post=name=>path.join(source,'content/posts',name+'.md');
   const articles={
     hidden:'date: 2026-05-01\nbuild: {render: link}',
@@ -126,7 +126,7 @@ test('limited feeds skip hidden articles and keep the order and dates of selecte
   try {
     for(const [name,fields] of Object.entries(articles))
       write(post(name),'---\ntitle: '+name+'\nurl: p/'+name+'/\n'+fields+'\n---\nBody.\n');
-    write(refs,'refs = ["/posts/second", "/posts/first", "/posts/older"]\n');
+    setRefs(refs,["/posts/second", "/posts/first", "/posts/older"]);
     const all=build('tie-all','[services.rss]\nlimit=0\n');
     const capped=build('tie-limited','[services.rss]\nlimit=2\n',rssSources);
     for(const feed of ['index.xml','posts/index.xml','category/index.xml']) {

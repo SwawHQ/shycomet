@@ -1,7 +1,9 @@
 {{- if and .IsPage (eq (trim (printf "%v" (.Params.url | default "")) " \r\n\t") "") -}}
   {{- errorf "Build failed: page %q (title: %q) requires a non-empty url field, for example url: p/article-name/." .File.Path .Title -}}
 {{- end -}}
-{{- $validated := partial "feature-browse/directory/assert-map-resources.html" . -}}
+{{- if or .IsSection (isset .Params "refs") -}}
+  {{- $validated := partial "feature-browse/directory/refs.html" . -}}
+{{- end -}}
 {{- $navigationOnly := and .IsHome (eq .Layout "page-root-navigation") -}}
 {{- $showHomeNavigation := true -}}
 {{- if and .IsHome (not $navigationOnly) -}}{{- $showHomeNavigation = partial "entry-baseof/home-navigation.html" . -}}{{- end -}}

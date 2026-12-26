@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy,directoryPage} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {runScenarioSuite} from '../../../check/browser/_shared/suite.mjs';
 import {loadWebkit} from '../../../_shared/browser/runtime.mjs';
@@ -59,7 +59,7 @@ before(()=>{
   const assets=path.join(work,'assets'),content=path.join(work,'content'),config=path.join(work,'fixture.toml');
   write(path.join(content,'products/themes/other/_index.md'),'---\ntitle: Other products\n---\n');
   write(path.join(content,'products/another/_index.md'),'---\ntitle: Another product source\n---\n');
-  write(path.join(content,'products/another/_map.toml'),'refs = ["/articles/product-info/shycomet"]\n');
+  setRefs(path.join(content,'products/another/_index.md'),["/articles/product-info/shycomet"]);
   // Keep the navigation target directly under /articles-all/, outside its archive.
   write(path.join(content,'articles/product-info/shycomet/index.md'),
     '---\ntitle: ShyComet\nurl: p/shycomet/\ndate: 2026-11-21\n---\nNavigation fixture.');

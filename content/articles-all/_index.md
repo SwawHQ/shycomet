@@ -7,7 +7,7 @@ layout: page-collection-directory-all
 
 params:
   # icon: {text: "A"} #Override this entry's default folder icon.
-  # Aggregate reads all articles and _map.toml references under this section, without duplicates.
+  # Aggregate reads all articles and params.refs references under this section, without duplicates.
   aggregate: /articles
   # Optional Lastmod range: include start, exclude end. See the installation guide for child sections.
   # time_range: {start: "2000-01-01", end: "2005-02-01"}

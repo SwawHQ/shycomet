@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import {usageError} from '../_shared/usage.mjs';
 import {randomUUID} from 'node:crypto';
 import os from 'node:os';
@@ -62,15 +61,6 @@ export function printCommand(executable,args,{cwd=process.cwd()}={}) {
   console.log(`[shyc] ${[executable,...args].map(value=>/[\s"]/u.test(value)?`"${value.replaceAll('"','\\"')}"`:value).join(' ')}`);
 }
 
-// Read the map mount before the site config so custom mounts win.
-// Explicit config and directory overrides keep their own source selection.
-export function previewConfigArgs(siteRoot,options,config) {
-  const defaults=path.join(import.meta.dirname,'preview.toml');
-  if(options.config||options.configDir||options.contentDir||process.env.HUGO_CONFIG||process.env.HUGO_CONFIGDIR||
-    config.assetdir!=='assets'||config.contentdir!=='content'||defaults.includes(',')||!fs.existsSync(path.join(siteRoot,'hugo.toml')))return [];
-  return ['--config',defaults+',hugo.toml'];
-}
-
 export async function dev(input,options={}) {
   const {args,port,bind}=serverArguments(input,options);
   const controller=new AbortController(),stop=()=>controller.abort();
@@ -84,7 +74,6 @@ export async function dev(input,options={}) {
     const addressSettings=addressOptions(input);
     const siteRoot=path.resolve(addressSettings.source||process.cwd());
     const config=await readHugoConfig(process.cwd(),'',addressSettings.configArgs);
-    args.push(...previewConfigArgs(siteRoot,addressSettings,config));
     const {destination}=buildArguments({destination:config.publishdir||'public'},siteRoot,config);
     if(controller.signal.aborted)return 130;
     let address;

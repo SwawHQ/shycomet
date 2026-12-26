@@ -1,0 +1,25 @@
+{{- /* A localized section replaces the shared list, even with refs: [].
+       No other page fields are inherited across languages. */ -}}
+{{- $owner := . -}}
+{{- if not (isset .Params "refs") -}}
+  {{- if or (not .IsSection) (eq .Language.Lang hugo.Sites.Default.Language.Lang) -}}{{- return -}}{{- end -}}
+  {{- range .Translations -}}
+    {{- if eq .Language.Lang hugo.Sites.Default.Language.Lang -}}{{- $owner = . -}}{{- break -}}{{- end -}}
+  {{- end -}}
+  {{- if not (isset $owner.Params "refs") -}}{{- return -}}{{- end -}}
+{{- end -}}
+{{- if or (not .IsSection) (not .File) -}}
+  {{- errorf "Build failed: %s params.refs requires an ordinary section _index.md." .Path -}}
+{{- end -}}
+{{- if not (reflect.IsSlice $owner.Params.refs) -}}
+  {{- errorf "Build failed: %s params.refs must be a list of absolute content paths." $owner.Path -}}
+  {{- return -}}
+{{- end -}}
+{{- if $owner.Params.refs -}}
+  {{- range $branch := (slice . | append .Ancestors) -}}
+    {{- if eq (index ($branch.Params.build | default dict) "list") "never" -}}
+      {{- errorf "Build failed: %s params.refs requires discoverable directories; %s has build.list: never. Set build.list: local or always on that directory." $.Path $branch.Path -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $owner.Params.refs -}}

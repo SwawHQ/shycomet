@@ -112,7 +112,7 @@ The shared PWA manifest uses the default language set by `defaultContentLanguage
 Set each language's default description in its home page. Page SEO uses the
 page's own `description`, then the home page's `description` for that language.
 `llms.txt` uses the home description for its introduction and each page's own
-description for its entry. Directory groups include `_map.toml` references.
+description for its entry. Directory groups include `params.refs` references.
 Each group lists a page once; the same page can appear in several groups.
 
 `enableRobotsTXT = true` renders the default `assets/site/robots.txt.tmpl`

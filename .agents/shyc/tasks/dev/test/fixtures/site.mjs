@@ -21,6 +21,16 @@ export function fixtureSitePages(directory,names) {
     fs.cpSync(new URL('../../../../../../content/'+name+'/',import.meta.url),path.join(directory,'content',name),{recursive:true});
 }
 
+export function setRefs(file,refs) {
+  const {format,header,body}=splitFrontMatter(fs.readFileSync(file,'utf8'));
+  if(format!=='yaml')throw new Error('Expected YAML front matter in '+file);
+  const doc=loadDependency('yaml').parseDocument(header);
+  if(doc.errors.length)throw doc.errors[0];
+  if(refs===undefined)doc.deleteIn(['params','refs']);
+  else doc.setIn(['params','refs'],refs);
+  fs.writeFileSync(file,'---\n'+doc.toString()+'---'+body);
+}
+
 export function setSearchSource(content,source,suffixes=['','.zh','.ar']) {
   for(const suffix of suffixes) {
     const file=path.join(content,'search','_index'+suffix+'.md');

@@ -16,9 +16,9 @@ export function seedBenchmark(site,count){
   const root=path.join(site,'content/vps-lab');
   fs.mkdirSync(root);
   const write=(name,text)=>fs.writeFileSync(path.join(root,name),text,{flag:'wx'});
-  function section(name,title){
+  function section(name,title,refs){
     fs.mkdirSync(path.join(root,name));
-    write(name+'/_index.md','---\ntitle: '+title+'\ndescription: Synthetic directory\n---\n');
+    write(name+'/_index.md','---\ntitle: '+title+'\ndescription: Synthetic directory\n'+(refs?'params:\n  refs: '+JSON.stringify(refs)+'\n':'')+'---\n');
   }
   fs.copyFileSync(path.join(site,'content/products/_index.md'),path.join(root,'_index.md'));
   for(let id=0;id<count;id++){
@@ -49,12 +49,11 @@ Monthly price USD ${price(id)}. Annual payment and renewal are unverified. This 
   }
   const target=Math.min(456,count-1);
   for(const [index,name] of mapped.entries()){
-    section(name,name);
     const refs=['/vps-lab/'+slug(target)];
     for(let id=1+120*index;id<count&&refs.length<30;id+=30){
       if(id!==target)refs.push('/vps-lab/'+slug(id));
     }
-    write(name+'/_map.toml','refs = '+JSON.stringify(refs)+'\n');
+    section(name,name,refs);
   }
   const key='content/vps-lab/'+slug(target)+'.md';
   const original=fs.readFileSync(path.join(site,key),'utf8');

@@ -1,4 +1,3 @@
-import {previewConfigArgs} from '../../../server/run.mjs';
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +7,7 @@ import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
-import {fixtureEnvironment,directoryPage,fixtureSiteFiles,fixtureSitePages} from '../fixtures/site.mjs';
+import {fixtureEnvironment,directoryPage,fixtureSiteFiles,fixtureSitePages,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {inspect as inspectSitemap} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
@@ -28,7 +27,6 @@ let work,source,output;
 function write(file,text) {fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);}
 function article(title,fields='') {return '---\ntitle: '+title+'\ndescription: Description for '+title+'.\ndate: 2026-01-01\n'+
   (/^url:/m.test(fields)?'':'url: p/'+title.toLowerCase().split(' ')[0]+'/\n')+fields+'\n---\nArticle body.\n';}
-function refs(values) {return 'refs = '+JSON.stringify(values)+'\n';}
 function build(directory=source,destination=output) {
   return spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--enableGitInfo=false','--destination',destination],
     {cwd:directory,env:fixtureEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true});
@@ -66,9 +64,9 @@ before(()=>{
     write(path.join(source,'content/library/original/second/index'+suffix+'.md'),article('Second '+suffix));
     write(path.join(source,'content/all/_index'+suffix+'.md'),article('All','layout: page-collection-directory-all\nparams:\n  aggregate: /library\n  slots: [breadcrumb]').replace(/^url:.*\n/m,''));
   }
-  write(path.join(source,'content/library/references/_map.toml'),refs(['/library/original/item/']));
-  write(path.join(source,'content/library/references/nested/_map.toml'),refs(['/library/original/item','/library/original/second']));
-  write(path.join(source,'content/library/second/_map.toml'),refs(['/library/original/item']));
+  setRefs(path.join(source,'content/library/references/_index.md'),['/library/original/item/']);
+  setRefs(path.join(source,'content/library/references/nested/_index.md'),['/library/original/item','/library/original/second']);
+  setRefs(path.join(source,'content/library/second/_index.md'),['/library/original/item']);
 });
 after(()=>{if(work){assert.equal(path.dirname(fs.realpathSync(work)),parent);fs.rmSync(work,{recursive:true,force:true});}});
 
@@ -509,8 +507,7 @@ test('ordinary directories share translated references, counts, metadata, source
     const sitemap=read(prefix||'/en','sitemap.xml'),llms=read(prefix,'llms.txt');
     assert.equal([...sitemap.matchAll(new RegExp('<loc>https://example\\.test'+url+'</loc>','g'))].length,1);
     assert.equal([...llms.matchAll(new RegExp('https://example\\.test'+url.replaceAll('/','\\/')+'>','g'))].length,4,'LLMS retains the physical group and each reference group.');
-    assert.doesNotMatch(sitemap+llms,/_map|\.toml/);
-    assert.equal(fs.existsSync(path.join(output,prefix,'library/references/_map.toml')),false);
+    assert.doesNotMatch(sitemap+llms,/\.toml/);
     assert.equal(fs.existsSync(path.join(output,prefix,'library/references/item/index.html')),false,'References never create duplicate article pages.');
   }
   assert.deepEqual((await inspectSitemap(output)).issues,[]);
@@ -529,37 +526,35 @@ test('a navigation column rejects duplicate row keys even when article URLs diff
 });
 
 test('reference validation rejects malformed, ambiguous, redundant and missing targets',()=>{
-  const file=path.join(source,'content/library/references/_map.toml'),original=fs.readFileSync(file,'utf8');
+  const file=path.join(source,'content/library/references/_index.md'),original=fs.readFileSync(file,'utf8');
+  const physical=path.join(source,'content/library/original/_index.md'),unchanged=fs.readFileSync(physical);
   const cases=[
-    ['refs = [',/unmarshal|parse|toml/i],
-    ['other = []\n',/refs/i],
-    ['refs = []\nother = []\n',/refs|key/i],
-    ['refs = "/library/original/item"\n',/refs/i],
-    ['refs = [1]\n',/refs|path|string/i],
-    ['refs = []\nrefs = []\n',/toml|duplicate|defined/i],
-    [refs(['library/original/item']),/absolute content path/i],
-    [refs(['https://example.test/library/original/item/']),/absolute content path/i],
-    [refs(['/library/original/item#anchor']),/absolute content path/i],
-    [refs(['/library/original/item','/library/original/item/']),/duplicate/i],
-    [refs(['/library/original']),/regular article/i],
-    [refs(['/library/missing']),/cannot resolve/i]
+    [{path:'/library/original/item'},/must be a list/i],
+    ['/library/original/item',/must be a list/i],
+    [[1],/refs|path|string/i],
+    [['library/original/item'],/absolute content path/i],
+    [['https://example.test/library/original/item/'],/absolute content path/i],
+    [['/library/original/item#anchor'],/absolute content path/i],
+    [['/library/original/item','/library/original/item/'],/duplicate/i],
+    [['/library/original'],/regular article/i],
+    [['/library/missing'],/cannot resolve/i]
   ];
   try {
     for(const [value,message] of cases) {
-      write(file,value);const result=build(source,path.join(work,'invalid'));
+      setRefs(file,value);const result=build(source,path.join(work,'invalid'));
       assert.notEqual(result.status,0,value+' unexpectedly built');
-      assert.match(result.stdout+result.stderr,/_map\.toml/);assert.match(result.stdout+result.stderr,message,value);
+      assert.match(result.stdout+result.stderr,/params\.refs/);assert.match(result.stdout+result.stderr,message,JSON.stringify(value));
     }
     write(file,original);
-    write(path.join(source,'content/library/original/_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(source,'content/library/original/_index.md'),['/library/original/item']);
     const result=build(source,path.join(work,'invalid'));
     assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/physical child/i);
-    fs.rmSync(path.join(source,'content/library/original/_map.toml'));
+    write(physical,unchanged);
     write(path.join(source,'content/library/original/collision/index.md'),article('Collision','url: p/item/'));
     const collision=build(source,path.join(work,'collision'));
     assert.notEqual(collision.status,0);assert.match(collision.stdout+collision.stderr,/duplicate entry key="\/p\/item\/" for href="\/p\/item\/" and href="\/p\/item\/"/,'Two real pages with one canonical URL must fail.');
   } finally {
-    write(file,original);fs.rmSync(path.join(source,'content/library/original/_map.toml'),{force:true});
+    write(file,original);write(physical,unchanged);
     fs.rmSync(path.join(source,'content/library/original/collision'),{recursive:true,force:true});
   }
 });
@@ -598,7 +593,7 @@ test('shared refs work without a default-language section file',()=>{
   const directory=path.join(source,'content/library/translated-only'),destination=path.join(work,'translated-only');
   try {
     write(path.join(directory,'_index.zh.md'),directoryPage('Chinese only'));
-    write(path.join(directory,'_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(directory,'_index.zh.md'),['/library/original/item']);
     passed(build(source,destination));
     const index=JSON.parse(read('zh','directory.json',destination));
     assert.deepEqual(index.direct['/library/translated-only'].map(page=>page.path),['/library/original/item']);
@@ -607,8 +602,8 @@ test('shared refs work without a default-language section file',()=>{
     assert.ok(sources(read('zh/p/translated-item','index.html',destination),destination)
       .some(item=>item.logicalPath==='/library/translated-only/'));
     assert.equal(fs.existsSync(path.join(destination,'library/translated-only/index.html')),false);
-    for(const [value,message] of [['refs = [',/valid TOML/],[refs(['/missing']),/cannot resolve/]]) {
-      write(path.join(directory,'_map.toml'),value);
+    for(const [value,message] of [['bad',/must be a list/],[['/missing'],/cannot resolve/]]) {
+      setRefs(path.join(directory,'_index.zh.md'),value);
       const result=build(source,destination);
       assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,message);
     }
@@ -618,61 +613,54 @@ test('shared refs work without a default-language section file',()=>{
 test('translated-only shared refs respect content mounts',()=>{
   const config=path.join(source,'hugo.toml'),original=fs.readFileSync(config,'utf8');
   const directory=path.join(source,'translated-content'),destination=path.join(work,'mounted-translated');
-  const shadow=path.join(source,'library/mounted/_map.toml');let createdShadow=false;
   try {
-    fs.mkdirSync(path.dirname(shadow),{recursive:true});
-    fs.writeFileSync(shadow,refs(['/library/original/second']),{flag:'wx'});createdShadow=true;
     write(path.join(directory,'_index.zh.md'),directoryPage('Mounted Chinese'));
-    write(path.join(directory,'_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(directory,'_index.zh.md'),['/library/original/item']);
     write(config,original+'\n[[module.mounts]]\nsource="translated-content"\ntarget="content/library/mounted"\n[[module.mounts]]\nsource="content"\ntarget="content"\n');
     passed(build(source,destination));
     const index=JSON.parse(read('zh','directory.json',destination));
     assert.deepEqual(index.direct['/library/mounted'].map(page=>page.path),['/library/original/item']);
-    fs.unlinkSync(path.join(directory,'_map.toml'));
+    setRefs(path.join(directory,'_index.zh.md'),undefined);
     passed(build(source,destination));
     assert.deepEqual(JSON.parse(read('zh','directory.json',destination)).direct['/library/mounted'],[]);
-  } finally {write(config,original);fs.rmSync(directory,{recursive:true,force:true});if(createdShadow)fs.unlinkSync(shadow);}
+  } finally {write(config,original);fs.rmSync(directory,{recursive:true,force:true});}
 });
 
-test('external translated-only mounts reject a shadowed reference source',()=>{
+test('translated-only references work through external content mounts',()=>{
   const config=path.join(source,'hugo.toml'),original=fs.readFileSync(config,'utf8');
   const directory=fs.mkdtempSync(path.join(work,'external-map-')),destination=path.join(work,'external-map-build');
-  const shadow=path.join(source,'library/external-map/_map.toml');let createdShadow=false;
   try {
     write(path.join(directory,'_index.zh.md'),directoryPage('External Chinese'));
-    write(path.join(directory,'_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(directory,'_index.zh.md'),['/library/original/item']);
     write(config,original+'\n[[module.mounts]]\nsource='+JSON.stringify(path.relative(source,directory).replaceAll('\\','/'))+'\ntarget="content/library/external-map"\n[[module.mounts]]\nsource="content"\ntarget="content"\n');
     passed(build(source,destination));
     assert.deepEqual(JSON.parse(read('zh','directory.json',destination)).direct['/library/external-map'].map(page=>page.path),['/library/original/item']);
-    fs.mkdirSync(path.dirname(shadow),{recursive:true});fs.writeFileSync(shadow,refs(['/library/original/second']),{flag:'wx'});createdShadow=true;
-    const result=build(source,destination);assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/is shadowed/);
-  } finally {write(config,original);if(createdShadow)fs.unlinkSync(shadow);}
+  } finally {write(config,original);fs.rmSync(directory,{recursive:true,force:true});}
 });
 
 test('shared refs omit missing translations and permit explicit empty reference lists',()=>{
-  const file=path.join(source,'content/library/references/_map.toml'),original=fs.readFileSync(file,'utf8');
+  const file=path.join(source,'content/library/references/_index.md'),original=fs.readFileSync(file,'utf8');
   write(path.join(source,'content/library/original/en-only/index.md'),article('English only'));
   try {
-    write(file,refs(['/library/original/en-only']));passed(build(source,path.join(work,'translations')));
+    setRefs(file,['/library/original/en-only']);passed(build(source,path.join(work,'translations')));
     for(const [,prefix] of locales) {
       const contract=JSON.parse(read(prefix,'directory.json',path.join(work,'translations')));
       assert.equal((contract.direct['/library/references']||[]).length,prefix?0:1,'Do not link another language as an invented translation.');
     }
-    write(file,'refs = []\n');passed(build(source,path.join(work,'empty')));
+    setRefs(file,[]);passed(build(source,path.join(work,'empty')));
     assert.deepEqual(JSON.parse(read('','directory.json',path.join(work,'empty'))).direct['/library/references']||[],[]);
   } finally {write(file,original);fs.rmSync(path.join(source,'content/library/original/en-only'),{recursive:true,force:true});}
 });
 
-test('local sections retain refs and map resources require a visible ordinary directory owner',async()=>{
+test('local sections retain refs and require a visible ordinary directory owner',async()=>{
   const local=path.join(source,'content/library/local');
   try {
     for(const [suffix] of locales)write(path.join(local,'_index'+suffix+'.md'),directoryPage('Local','build: {list: local, publishResources: false}'));
-    write(path.join(local,'_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(local,'_index.md'),['/library/original/item']);
     passed(build(source,path.join(work,'local')));
     for(const [,prefix] of locales) {
       const index=JSON.parse(read(prefix,'directory.json',path.join(work,'local')));
       assert.deepEqual(index.direct['/library/local'].map(item=>item.path),['/library/original/item']);
-      assert.equal(fs.existsSync(path.join(work,'local',prefix,'library/local/_map.toml')),false);
       const html=read(prefix+'/p/'+(prefix==='/zh'?'translated-item':'item')+'/','index.html',path.join(work,'local'));
       assert.ok(sources(html,path.join(work,'local')).some(item=>item.logicalPath==='/library/local/'),'A local directory remains an available article source.');
       assert.ok(html.includes('data-directory-reference="/library/local"')||html.includes('data-directory-reference=/library/local'),'A local directory remains in article metadata.');
@@ -684,32 +672,13 @@ test('local sections retain refs and map resources require a visible ordinary di
       await gotoAndWait(page,server.getBaseUrl()+'/p/item/#from=library/local');
       assert.equal(await page.locator('[data-breadcrumb-collection-href="/library/local/"] [aria-current="page"]').count(),1,'A local source restores its referenced article during navigation.');
     } finally {await browser?.close();await server.stop();}
-    const faults=[
-      ['content/library/orphan/_map.toml',refs(['/library/original/item']),/_index\.md in the same directory/i],
-      ['content/library/original/item/_map.toml',refs(['/library/original/second']),/_index\.md in the same directory/i],
-      ['content/library/never/_index.md',directoryPage('Never','build: {list: never}'),null]
-    ];
-    for(const [name,value,message] of faults) {
-      const file=path.join(source,name);write(file,value);
-      if(!message){write(path.join(path.dirname(file),'_map.toml'),refs(['/library/original/item']));}
-      try {
-        const result=build(source,path.join(work,'owner-fault'));
-        assert.notEqual(result.status,0,name+' must fail');
-        assert.match(result.stdout+result.stderr,message||/build\.list.*never.*local/i);
-      } finally {
-        fs.rmSync(file,{force:true});
-        if(!message)fs.rmSync(path.dirname(file),{recursive:true,force:true});
-      }
-    }
-    for(const [name,fields] of [['legacy',''],['never-legacy','build: {list: never}']]) {
-      const directory=path.join(source,'content/library',name);
-      write(path.join(directory,'_index.md'),directoryPage('Legacy '+name,fields));
-      write(path.join(directory,'_map.yaml'),'refs:\n  - /library/original/item\n');
-      try {
-        const result=build(source,path.join(work,'legacy-fault'));
-        assert.notEqual(result.status,0,'Unsupported relation-file extensions must fail.');
-        assert.match(result.stdout+result.stderr,/_map\.toml/,'The error must name the supported relation file.');
-      } finally {fs.rmSync(directory,{recursive:true,force:true});}
+    for(const [name,body] of [['never/_index.md',directoryPage('Never','build: {list: never}')],['wrong.md',article('Wrong')]]){
+      const file=path.join(source,'content/library',name);
+      try{
+        write(file,body);setRefs(file,['/library/original/item']);
+        const result=build(source,path.join(work,'invalid-owner'));
+        assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/params\.refs/);
+      }finally{fs.unlinkSync(file);}
     }
   } finally {fs.rmSync(local,{recursive:true,force:true});}
 });
@@ -748,7 +717,7 @@ test('non-rendered reference directories do not become article metadata or navig
       const directory=path.join(source,'content/library/owner-'+name);
       const safeFields=fields.replace('render: never','render: never, publishResources: false').replace('render: link','render: link, publishResources: false');
       for(const [suffix] of locales)write(path.join(directory,'_index'+suffix+'.md'),directoryPage('Owner '+name,safeFields));
-      write(path.join(directory,'_map.toml'),refs(['/library/original/item']));
+      setRefs(path.join(directory,'_index.md'),['/library/original/item']);
     }
     const destination=path.join(work,'owners');passed(build(source,destination));
     for(const [,prefix] of locales) {
@@ -767,8 +736,8 @@ test('non-rendered reference directories do not become article metadata or navig
 
 test('explicit article URLs survive moves to a new root and reject conflicting URLs',()=>{
   const originalDirectory=path.join(source,'content/library/original/item'),movedDirectory=path.join(source,'content/articles/moved/item');
-  const maps=['references','references/nested','second'].map(name=>path.join(source,'content/library',name,'_map.toml'));
-  const originals=maps.map(file=>fs.readFileSync(file,'utf8'));
+  const sections=['references','references/nested','second'].map(name=>path.join(source,'content/library',name,'_index.md'));
+  const originals=sections.map(file=>fs.readFileSync(file,'utf8'));
   try {
     const before=path.join(work,'flat-before');passed(build(source,before));
     for(const [,prefix] of locales)assert.ok(read(prefix+'/p/'+(prefix==='/zh'?'translated-item':'item')+'/','index.html',before).includes('Shared'));
@@ -778,7 +747,7 @@ test('explicit article URLs survive moves to a new root and reject conflicting U
     }
     assert.ok(originalDirectory.startsWith(source+path.sep)&&movedDirectory.startsWith(source+path.sep));
     fs.renameSync(originalDirectory,movedDirectory);
-    for(const [index,file] of maps.entries())write(file,originals[index].replaceAll('/library/original/item','/articles/moved/item'));
+    for(const [index,file] of sections.entries())write(file,originals[index].replaceAll('/library/original/item','/articles/moved/item'));
     const after=path.join(work,'flat-after');passed(build(source,after));
     for(const [,prefix] of locales) {
       const url=prefix+'/p/'+(prefix==='/zh'?'translated-item':'item')+'/';
@@ -793,7 +762,7 @@ test('explicit article URLs survive moves to a new root and reject conflicting U
     passed(build(source,path.join(work,'flat-disambiguated')));
   } finally {
     if(fs.existsSync(movedDirectory))fs.renameSync(movedDirectory,originalDirectory);
-    for(const [index,file] of maps.entries())write(file,originals[index]);
+    for(const [index,file] of sections.entries())write(file,originals[index]);
     fs.rmSync(path.join(source,'content/articles'),{recursive:true,force:true});
     fs.rmSync(path.join(source,'content/library/other-intro'),{recursive:true,force:true});
   }
@@ -871,11 +840,11 @@ test('dotted and Unicode references retain encoded source URLs on a site subpath
     write(path.join(source,'content/library/node.js/index.md'),article('Dotted node','url: p/dotted-node/'));
     write(path.join(source,'content/library/中文/index.md'),article('Unicode article','url: p/unicode-article/'));
     write(path.join(source,'content/library/中文+目录/_index.md'),directoryPage('Unicode directory'));
-    write(path.join(source,'content/library/中文+目录/_map.toml'),refs(['/library/中文']));
+    setRefs(path.join(source,'content/library/中文+目录/_index.md'),['/library/中文']);
     write(path.join(source,'content/library/普通+目录/_index.md'),'---\ntitle: Plain Unicode directory\nlayout: page-article-norss\nparams:\n  slots: [breadcrumb]\n---\n');
     write(path.join(source,'content/library/普通+目录/child/index.md'),article('Unicode fallback','url: p/unicode-fallback/'));
     write(path.join(directory,'_index.md'),directoryPage('Special'));
-    write(path.join(directory,'_map.toml'),refs(['/library/node.js','/library/中文']));
+    setRefs(path.join(directory,'_index.md'),['/library/node.js','/library/中文']);
     const destination=path.join(work,'special-paths');passed(build(source,destination));
     const html=extractBlocks(stripRawText(read('/library/ab/','index.html',destination)),'main')[0].inner;
     const links=[...html.matchAll(/<a\b[^>]*>/g)].map(match=>decodeHtmlAttribute(extractTagAttribute(match[0],'href'))).filter(href=>href.includes('#from='));
@@ -891,7 +860,7 @@ test('dotted and Unicode references retain encoded source URLs on a site subpath
       const payload=readNavigationResource(fs.readFileSync(path.join(destination,relative),'utf8'));
       assert.equal(payload.logicalPath,logicalPath,'Decoded URL paths name the actual fragment file.');
     }
-    write(path.join(directory,'_map.toml'),refs(['/library/node.js/index.md']));
+    setRefs(path.join(directory,'_index.md'),['/library/node.js/index.md']);
     const invalid=build(source,path.join(work,'file-reference'));
     assert.notEqual(invalid.status,0);assert.match(invalid.stdout+invalid.stderr,/logical content path|cannot resolve/i);
   } finally {
@@ -904,33 +873,30 @@ test('reference directories follow resource publishing and identify unlisted anc
   const directory=path.join(source,'content/library/resource-policy'),hidden=path.join(source,'content/library/hidden-parent'),
     otherHidden=path.join(source,'content/library/other-hidden-parent'),resourceOnly=path.join(source,'content/library/resource-only');
   try {
-    write(path.join(directory,'_map.toml'),refs(['/library/original/item']));
     write(path.join(directory,'attachment.txt'),'Ordinary bundle resource.');
     for(const fields of ['build: {list: local}','build: {list: local, publishResources: true}']) {
       write(path.join(directory,'_index.md'),directoryPage('Resource policy',fields));
+      setRefs(path.join(directory,'_index.md'),['/library/original/item']);
       const published=path.join(work,'resource-policy');passed(build(source,published));
-      assert.equal(read('library/resource-policy','_map.toml',published),refs(['/library/original/item']));
       assert.equal(read('library/resource-policy','attachment.txt',published),'Ordinary bundle resource.');
       const members=JSON.parse(read('','directory.json',published));
       assert.deepEqual(members.direct['/library/resource-policy'].map(page=>page.path),['/library/original/item']);
     }
     write(path.join(directory,'_index.md'),directoryPage('Resource policy','build: {list: local, publishResources: false}'));
+    setRefs(path.join(directory,'_index.md'),['/library/original/item']);
     passed(build(source,path.join(work,'safe-resources')));
-    assert.equal(fs.existsSync(path.join(work,'safe-resources/library/resource-policy/_map.toml')),false);
     assert.equal(fs.existsSync(path.join(work,'safe-resources/library/resource-policy/attachment.txt')),false);
     for(const name of ['index.md','_index.md']) {
       write(path.join(resourceOnly,name),article('Resource only','url: native-resources/\nbuild: {list: never, render: never, publishResources: true}'));
-      write(path.join(resourceOnly,'_map.toml'),refs(['/library/original/item']));
       write(path.join(resourceOnly,'attachment.txt'),'Unlisted bundle resource.');
       const published=path.join(work,'resource-only');passed(build(source,published));
-      assert.equal(read('native-resources','_map.toml',published),refs(['/library/original/item']));
       assert.equal(read('native-resources','attachment.txt',published),'Unlisted bundle resource.');
       assert.equal(fs.existsSync(path.join(published,'native-resources/index.html')),false);
       fs.rmSync(resourceOnly,{recursive:true,force:true});
     }
     write(path.join(hidden,'_index.md'),directoryPage('Hidden parent','build: {list: never, publishResources: false}'));
     write(path.join(hidden,'local/_index.md'),directoryPage('Local child','build: {list: local, publishResources: false}'));
-    write(path.join(hidden,'local/_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(hidden,'local/_index.md'),['/library/original/item']);
     for(const populated of [false,true]) {
       if(populated)write(path.join(hidden,'local/physical.md'),article('Physical child'));
       const result=build(source,path.join(work,'hidden-parent'));
@@ -944,7 +910,7 @@ test('reference directories follow resource publishing and identify unlisted anc
     assert.notEqual(unrendered.status,0);assert.match(unrendered.stdout+unrendered.stderr,/Public navigation:[\s\S]*requires an HTML page/);
     write(path.join(otherHidden,'_index.md'),directoryPage('Other unrendered parent','build: {list: local, render: never, publishResources: false}'));
     write(path.join(otherHidden,'local/_index.md'),directoryPage('Other local child','build: {list: local, publishResources: false}'));
-    write(path.join(otherHidden,'local/_map.toml'),refs(['/library/original/item']));
+    setRefs(path.join(otherHidden,'local/_index.md'),['/library/original/item']);
     const both=build(source,path.join(work,'two-unrendered-parents'));
     assert.notEqual(both.status,0);assert.match(both.stdout+both.stderr,/Public navigation:[\s\S]*requires an HTML page/);
   } finally {
@@ -952,41 +918,51 @@ test('reference directories follow resource publishing and identify unlisted anc
   }
 });
 
-test('preview mounts only section maps as assets and respects site mounts',()=>{
-  const site=path.join(work,'map-mount');
-  const config=path.join(site,'hugo.toml');
-  write(config,'baseURL="https://example.test/"\n');
-  write(path.join(site,'assets/site.txt'),'asset');
-  write(path.join(site,'content/library/_index.zh.md'),directoryPage('Library'));
-  write(path.join(site,'content/library/_map.toml'),refs([]));
-  write(path.join(site,'content/library/other.toml'),'private=true');
-  write(path.join(site,'layouts/home.html'),'{{ range resources.Match "**" }}{{ .Name }}|{{ end }}');
-  const defaults=previewConfigArgs(site,{},{assetdir:'assets',contentdir:'content'});
-  function assets(){
-    passed(spawnSync(toolExecutable('hugo'),[...defaults,'--noBuildLock','--enableGitInfo=false'],
-      {cwd:site,env:fixtureEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true}));
-    return read('/','index.html',path.join(site,'public')).trim().split('|').filter(Boolean).sort();
+test('matrix sections share references until a translated list replaces or clears them',()=>{
+  const directory=path.join(source,'content/library/matrix'),destination=path.join(work,'matrix');
+  const file=path.join(directory,'_index.md'),local=path.join(directory,'_index.zh.md');
+  const config=path.join(source,'hugo.toml'),original=fs.readFileSync(config,'utf8');
+  function check(expected,disabled=false) {
+    passed(build(source,destination));
+    for(const [,prefix] of locales) {
+      if(disabled&&prefix==='/zh')continue;
+      const rows=JSON.parse(read(prefix,'directory.json',destination)).direct['/library/matrix'];
+      const selected=prefix==='/zh'?expected:'item';
+      assert.deepEqual(rows.map(p=>p.path),selected?['/library/original/'+selected]:[],prefix);
+      const html=read(prefix+'/library/matrix','index.html',destination);
+      const url=prefix+'/p/'+(prefix==='/zh'?'translated-item':'item')+'/';
+      assert.equal(html.includes(url+'#from=library/matrix'),selected==='item',prefix);
+      assert.equal(read(prefix+'/library/matrix','index.xml',destination).includes(url),selected==='item',prefix);
+      assert.equal(sources(read(url.slice(1),'index.html',destination),destination)
+        .some(item=>item.logicalPath==='/library/matrix/'),selected==='item',prefix);
+    }
   }
-  assert.deepEqual(assets(),['/shycomet-maps/library/_map.toml','/site.txt']);
-  write(path.join(site,'custom/custom.txt'),'custom');
-  fs.appendFileSync(config,'[[module.mounts]]\nsource="custom"\ntarget="assets"\n');
-  assert.deepEqual(assets(),['/custom.txt']);
+  try {
+    write(file,directoryPage('Shared','sites: {matrix: {languages: "**"}}'));
+    setRefs(file,['/library/original/item']);
+    check('item');
+    write(local,directoryPage('Localized'));
+    check('item');
+    setRefs(local,['/library/original/second']);
+    check('second');
+    setRefs(local,[]);
+    check(null);
+    write(config,'disableLanguages=["zh"]\n'+original);
+    check(null,true);
+  } finally {write(config,original);fs.rmSync(directory,{recursive:true,force:true});}
 });
 
 test('preview updates mapped dates, references and target URLs and reloads renamed section trees',async()=>{
   const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-  const base='http://127.0.0.1:'+port,file=path.join(source,'content/library/second/_map.toml');
+  const base='http://127.0.0.1:'+port,file=path.join(source,'content/library/second/_index.md');
   const original=fs.readFileSync(file,'utf8'),target=path.join(source,'content/library/original/item/index.md'),originalTarget=fs.readFileSync(target,'utf8');
-  const translated=path.join(source,'content/library/preview-translated'),translatedMap=path.join(translated,'_map.toml');
+  const translated=path.join(source,'content/library/preview-translated'),translatedIndex=path.join(translated,'_index.zh.md');
   write(path.join(translated,'_index.zh.md'),directoryPage('Chinese preview'));
-  write(translatedMap,refs(['/library/original/item']));
+  setRefs(translatedIndex,['/library/original/item']);
   let logs='';
-  // A same-named asset must not supply the map used in preview.
-  write(path.join(source,'assets/shycomet-maps/library/preview-translated/_map.toml'),refs(['/library/original/second']));
-  const defaults=previewConfigArgs(source,{},{assetdir:'assets',contentdir:'content'});
   function start() {
-    const server=spawn(toolExecutable('hugo'),['server',...defaults,'--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
+    const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
       {cwd:source,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
     server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});return server;
   }
@@ -1019,15 +995,15 @@ test('preview updates mapped dates, references and target URLs and reloads renam
   try {
     async function translatedMembers() {return JSON.parse(await text('/zh/directory.json')).direct['/library/preview-translated']||[];}
     await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
-    write(translatedMap,refs(['/library/original/second']));
+    setRefs(translatedIndex,['/library/original/second']);
     await until(async()=>{const items=await translatedMembers();return items.length===1&&items[0].path==='/library/original/second';});
-    fs.unlinkSync(translatedMap);
+    setRefs(translatedIndex,undefined);
     await until(async()=>(await translatedMembers()).length===0);
-    write(translatedMap,refs(['/library/original/item']));
+    setRefs(translatedIndex,['/library/original/item']);
     await until(async()=>(await translatedMembers()).some(item=>item.path==='/library/original/item'));
     await until(async()=>((await state()).direct['/library/second']||[]).some(item=>item.path==='/library/original/item')
       &&navigationMatches('/p/item/'));
-    // Only the nested map receives the second article. When it becomes the
+    // Only the nested section references the second article. When it becomes the
     // latest, the parent list and the same column URL must both update.
     const other=path.join(source,'content/library/original/second/index.md');
     const originalOther=fs.readFileSync(other,'utf8');
@@ -1051,7 +1027,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
     await until(()=>checkDates('20260301','second','references'));
     write(other,originalOther);
     await until(()=>checkDates('20260101','references','second'));
-    write(file,refs(['/library/original/second']));
+    setRefs(file,['/library/original/second']);
     // The directory model can finish before deferred discovery output.
     await until(async()=>{
       const items=(await state()).direct['/library/second']||[];
@@ -1063,18 +1039,26 @@ test('preview updates mapped dates, references and target URLs and reloads renam
     const main=extractBlocks(stripRawText(await text('/library/second/')),'main')[0].inner;
     assert.ok(main.includes('/p/second/#from=library/second'));
     assert.ok(!main.includes('/p/item/'));
+    for(const lang of ['zh','ar']){
+      const translatedGroup=JSON.parse(await text('/'+lang+'/directory.json')).direct['/library/second'];
+      assert.deepEqual(translatedGroup.map(p=>p.path),['/library/original/second']);
+      const listing=await text('/'+lang+'/library/second/');
+      assert.ok(listing.includes('/'+lang+'/p/second/#from=library/second'));
+      const translatedSource=readBreadcrumbData(await text('/'+lang+'/p/second/'));
+      assert.ok(Object.hasOwn(translatedSource.navigation.columns,'/library/second/'));
+    }
     const feed=await text('/library/second/index.xml');
     assert.ok(feed.includes('/p/second/'));assert.ok(!feed.includes('/p/item/'));
     assert.ok(referenceGroup(llms).includes('](<'+base+'/p/second/>)'));
     assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/item/>)'));
     assert.doesNotMatch(await text('/p/item/'),/data-directory-reference=(?:"\/library\/second"|\/library\/second(?:\s|>))/);
-    fs.unlinkSync(file);await until(async()=>{
+    setRefs(file,[]);await until(async()=>{
       const items=(await state()).direct['/library/second']||[];
       llms=await text('/llms.txt');
       return items.length===0&&llms.startsWith('# ')&&llms.includes('](<'+base+'/p/second/>)')
         &&!referenceGroup(llms).includes('](<'+base+'/p/second/>)')&&navigationMatches(null);
     });
-    assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/second/>)'),'Removing a map removes only that group occurrence.');
+    assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/second/>)'),'Clearing the list removes only that group occurrence.');
     assert.ok(llms.includes('](<'+base+'/p/second/>)'),'The physical group retains the page.');
     write(file,original);await until(async()=>{
       const items=(await state()).direct['/library/second']||[];
@@ -1082,7 +1066,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
       return items.some(item=>item.path==='/library/original/item')&&llms.startsWith('# ')
         &&referenceGroup(llms).includes('](<'+base+'/p/item/>)')&&navigationMatches('/p/item/');
     });
-    assert.ok(referenceGroup(llms).includes('](<'+base+'/p/item/>)'),'Restoring a map restores its group occurrence.');
+    assert.ok(referenceGroup(llms).includes('](<'+base+'/p/item/>)'),'Restoring the list restores its group occurrence.');
     write(target,originalTarget.replace('url: p/item/','url: p/renamed-item/'));
     let discovery;
     await until(async()=>{

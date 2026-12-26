@@ -6,7 +6,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {installBrowserFixture} from '../fixtures/browser-tools.mjs';
-import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {sortCommand} from '../../../check/browser/breadcrumb/sort/options.mjs';
 import {isolationCommand} from '../../../check/browser/breadcrumb/isolation/options.mjs';
@@ -40,14 +40,14 @@ before(()=>{
   for(const name of ['中文','引用'])write(path.join(content,'d',name,'_index.md'),directoryPage(name));
   for(const name of ['one','two'])write(path.join(content,'d/中文',name+'.md'),
     `---\ntitle: Unicode ${name}\nurl: /p/unicode-${name}/\ndate: 2026-01-01\n---\nUnicode source article.`);
-  write(path.join(content,'d/引用/_map.toml'),'refs = ["/d/中文/one", "/d/中文/two"]\n');
+  setRefs(path.join(content,'d/引用/_index.md'),["/d/中文/one", "/d/中文/two"]);
   for(const suffix of ['','.zh','.ar']) {
     write(path.join(content,'discover','_index'+suffix+'.md'),directoryPage('Sources'));
     write(path.join(content,'discover/tooling','_index'+suffix+'.md'),directoryPage('Tooling'));
     write(path.join(content,'discover/tooling/devtools','_index'+suffix+'.md'),directoryPage('Devtools'));
   }
-  write(path.join(content,'discover/tooling/_map.toml'),"refs = [\"/d/breadcrumb-fixture/one\",\"/d/breadcrumb-fixture/three\",\"/d/breadcrumb-fixture/five\"]\n");
-  write(path.join(content,'discover/tooling/devtools/_map.toml'),"refs = [\"/d/breadcrumb-fixture/two\",\"/d/breadcrumb-fixture/four\",\"/d/breadcrumb-fixture/six\"]\n");
+  setRefs(path.join(content,'discover/tooling/_index.md'),["/d/breadcrumb-fixture/one","/d/breadcrumb-fixture/three","/d/breadcrumb-fixture/five"]);
+  setRefs(path.join(content,'discover/tooling/devtools/_index.md'),["/d/breadcrumb-fixture/two","/d/breadcrumb-fixture/four","/d/breadcrumb-fixture/six"]);
   write(config,`[[module.mounts]]\nsource = ${JSON.stringify(content.replaceAll('\\','/'))}\ntarget = "content"\n[[module.mounts]]\nsource = "content"\ntarget = "content"\n`+fixtureSiteMounts);
   const build=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+config,'--destination',output],{cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:60000});
   assert.ifError(build.error);assert.equal(build.status,0,build.stdout+build.stderr);

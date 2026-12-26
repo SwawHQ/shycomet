@@ -8,7 +8,7 @@ import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
-import {fixtureEnvironment,fixtureSiteMounts,fixtureSiteFiles,fixtureSitePages,directoryPage} from '../fixtures/site.mjs';
+import {fixtureEnvironment,fixtureSiteMounts,fixtureSiteFiles,fixtureSitePages,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {collectionPayload} from './navigation.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
@@ -116,7 +116,7 @@ before(()=>{
     write(path.join(source,'content/window/_index'+suffix+'.md'),collection('Window','aggregate: /d\n  '+range('2000-01-01','2002-01-01')));
     write(path.join(source,'content/leaf/_index'+suffix+'.md'),collection('Leaf','aggregate: /d\n  '+range('2000-01-01','2002-01-01')));
   }
-  write(path.join(source,'content/d/refs/_map.toml'),'refs = ["/d/start"]\n');
+  setRefs(path.join(source,'content/d/refs/_index.md'),["/d/start"]);
   passed(build());
 });
 after(()=>{if(work){assert.equal(path.dirname(fs.realpathSync(work)),parent);fs.rmSync(work,{recursive:true,force:true});}});
@@ -366,7 +366,7 @@ test('ordinary ancestors include a nested time tree in counts and feeds without 
       write(path.join(directory,'hub/ref/_index'+suffix+'.md'),directoryPage('Repeated reference'));
       write(path.join(probe,'_index'+suffix+'.md'),collection('Physical source','aggregate: /top'));
     }
-    write(path.join(directory,'hub/ref/_map.toml'),'refs = ["/d/start"]\n');
+    setRefs(path.join(directory,'hub/ref/_index.md'),["/d/start"]);
     fs.cpSync(path.join(source,'content/archive'),path.join(directory,'hub/archive'),{recursive:true});
     passed(build(destination));
     for(const [,prefix] of locales){

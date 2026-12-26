@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {openCommand} from '../../../check/browser/canvas/open/options.mjs';
 import {firstPaintCommand} from '../../../check/browser/canvas/first-paint/options.mjs';
@@ -47,7 +47,7 @@ before(()=>{
   }
   for(const name of ['fixture-alpha','fixture-beta']) {
     write(path.join(content,'products',name,'_index.md'),`---\ntitle: ${name}\nlayout: page-collection-products\nparams:\n  slots: [ breadcrumb ]\n---\n`);
-    write(path.join(content,'products',name,'_map.toml'),"refs = [\"/d/canvas-first\",\"/d/canvas-next\"]\n");
+    setRefs(path.join(content,'products',name,'_index.md'),["/d/canvas-first","/d/canvas-next"]);
   }
   for(const suffix of ['','.zh','.ar']) {
     write(path.join(content,'discover','_index'+suffix+'.md'),directoryPage('Sources'));
@@ -57,8 +57,8 @@ before(()=>{
     write(path.join(content,'discover/tooling','_index'+suffix+'.md'),directoryPage('Tooling'));
     write(path.join(content,'discover/tooling/devtools','_index'+suffix+'.md'),directoryPage('Devtools'));
   }
-  write(path.join(content,'discover/tooling/_map.toml'),"refs = [\"/discover/reference-note\"]\n");
-  write(path.join(content,'discover/tooling/devtools/_map.toml'),"refs = [\"/d/canvas-first\",\"/d/canvas-next\"]\n");
+  setRefs(path.join(content,'discover/tooling/_index.md'),["/discover/reference-note"]);
+  setRefs(path.join(content,'discover/tooling/devtools/_index.md'),["/d/canvas-first","/d/canvas-next"]);
   write(config,`[taxonomies]\n[[module.mounts]]\nsource = ${JSON.stringify(content.replaceAll('\\','/'))}\ntarget = "content"\n[[module.mounts]]\nsource = "content"\ntarget = "content"\n`+fixtureSiteMounts);
   const built=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--config','hugo.toml,'+config,'--destination',output],{cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:60000});
   assert.ifError(built.error);assert.equal(built.status,0,built.stdout+built.stderr);

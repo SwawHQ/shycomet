@@ -26,7 +26,7 @@ export async function checkOrdering({seed,workspace,tools}){
     '---','title: Recent','layout: page-collection-directory-all','params:','  aggregate: /garden',
     '  time_range: {start: "2023-05-15", end: "2023-06-01"}','---',''
   ].join('\n'));
-  set('content/picked/_map.toml','refs = ["/garden/trees/oak","/garden/trees/ash"]\n');
+  set('content/picked/_index.md','---\ntitle: picked\nlayout: page-collection-directory\nparams: {refs: ["/garden/trees/oak", "/garden/trees/ash"]}\n---\n');
   const article=(slug,title,date='2023-04-01')=>[
     '---','layout: page-article-rss','title: '+title,'url: p/'+slug+'/',
     'date: '+date,'lastmod: 2023-05-10','---','',slug+' summary',''

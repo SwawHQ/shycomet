@@ -35,8 +35,8 @@ test('benchmark projects the edited article once into each additional column',as
   assert.equal(key,'content/vps-lab/zone-0/merchant-1/vm-31.md');
   assert.throws(()=>seedBenchmark(dir,32),{code:'EEXIST'});
   for(const name of owners.slice(1)){
-    const map=fs.readFileSync(path.join(dir,'content/vps-lab',name,'_map.toml'),'utf8');
-    const refs=JSON.parse(map.slice('refs = '.length));
+    const section=fs.readFileSync(path.join(dir,'content/vps-lab',name,'_index.md'),'utf8');
+    const refs=JSON.parse(section.match(/^  refs: (.+)$/m)[1]);
     assert.equal(refs.filter(ref=>ref===key.slice(7,-3)).length,1);
   }
   const get=async url=>{

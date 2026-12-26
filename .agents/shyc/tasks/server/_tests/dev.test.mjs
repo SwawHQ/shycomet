@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import {serverArguments,listening,serving,previewConfigArgs} from '../run.mjs';
+import {serverArguments,listening,serving} from '../run.mjs';
 
 test('dev preserves Hugo arguments and resolves the final bind and port',()=>{
   for(const flags of [['--port','8123'],['--port=8123'],['-p','8123'],['-p8123'],['-p=8123'],['-Dp8123']]) {
@@ -37,13 +37,4 @@ test('readiness waits for HTTP, not just a reserved TCP listener',async()=>{
   await new Promise(resolve=>web.listen(0,'127.0.0.1',resolve));
   try {assert.equal(await serving(web.address().port,'127.0.0.1'),true);}
   finally {await new Promise(resolve=>web.close(resolve));}
-});
-
-test('preview map defaults precede hugo.toml and respect custom input directories',()=>{
-  const config={assetdir:'assets',contentdir:'content'};
-  assert.match(previewConfigArgs(process.cwd(),{},config).at(-1),/preview\.toml,hugo\.toml$/);
-  for(const flag of ['config','configDir','contentDir']){
-    assert.deepEqual(previewConfigArgs(process.cwd(),{[flag]:'custom'},config),[]);
-  }
-  assert.deepEqual(previewConfigArgs(process.cwd(),{},{...config,assetdir:'custom'}),[]);
 });

@@ -16,7 +16,7 @@ import {extractBlocks} from '../../../_shared/html/blocks.mjs';
 import {readBreadcrumbData} from '../../../_shared/html/breadcrumb.mjs';
 import {decodeHtmlAttribute,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 
-import {referenceSiteEnvironment,fixtureSiteMounts,directoryPage,fixtureContentDirectory} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,directoryPage,fixtureContentDirectory,setRefs} from '../fixtures/site.mjs';
 import {collectionPayload} from './navigation.mjs';
 
 const root = process.cwd();
@@ -114,7 +114,7 @@ try {
         'contract-name-reference':['priced','missing','zero','no-offer']
     };
     for(const [directory,articles] of Object.entries(memberships))
-        write(path.join(overlay,directory,'_map.toml'),'refs = '+JSON.stringify(articles.map(name=>'/d/contract-'+name))+'\n');
+        setRefs(path.join(overlay,directory,'_index.md'),articles.map(name=>'/d/contract-'+name));
     const hugo = toolExecutable('hugo');
     function build(view, name = view) {
         for (const lang of langs) {

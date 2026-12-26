@@ -1,8 +1,8 @@
-shyc upgrade/step08_maps  #Ensure _map.toml multi-section article references
+shyc upgrade/step08_maps  #Ensure params.refs multi-section article references
 
 Target state:
-- Keep one copy of each article in its primary section; list it in additional sections via refs in each target section's _map.toml.
-- Match the _map.toml format from the target Module archetype.
+- Keep each article in its primary section. Move its content path from _map.toml into params.refs of each referring section’s _index.md.
+- Translated sections inherit the default list. Override it with a local list or [] and remove the old _map.toml files.
 - Verify reference targets and list output in every enabled language while keeping original article URLs unchanged.
 - If the site does not need multi-section listings, continue to the next step.
 

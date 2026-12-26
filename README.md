@@ -12,7 +12,7 @@ A single article can appear in multiple categories while keeping one canonical U
 ## Key Features
 
 ### 1. Multi-Dimensional Structure & Views
-- **Multi-dimensional categories**: Organize content with nested sections and `_map.toml` references so one canonical article appears across multiple categories while preserving navigation lineage and per-column sorting.
+- **Multi-dimensional categories**: Organize content with nested sections and `params.refs` references so one canonical article appears across multiple categories while preserving navigation lineage and per-column sorting.
 - **Multiple views**: Built-in Finder-style Miller column navigation, article lists, product lists, time-range aggregate lists, and image walls (grid, masonry, and equal-height layouts with horizontal or vertical scrolling).
 - **Multilingual & customizable**: Built-in multilingual and RTL support, light/dark modes, swappable color palettes, and a wind scene shortcode for page content.
 

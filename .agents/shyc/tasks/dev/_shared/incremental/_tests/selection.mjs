@@ -34,10 +34,9 @@ export async function checkSelections({seed,workspace,tools,parsers,report=()=>{
   write('content/garden/_index.md',group.replace('Plants','Garden\nweight: 31\nparams: {share_image: /garden-cover.png, list_icon_file: product}'));
   write('content/rival/_index.md',group.replace('Plants','Rival\nweight: 31\ndate: 2024-12-01'));
   write('content/garden/plants/_index.md',group.replace('Plants','Plants\nparams: {slots: [breadcrumb, meta]}'));
-  write('content/market/_index.md',group.replace('Plants','Market\nparams: {list_icon_file: {image: preview-badge.svg}}'));
+  write('content/market/_index.md',group.replace('Plants','Market\nparams: {list_icon_file: {image: preview-badge.svg}, refs: ["/garden/plants/oak", "/garden/plants/ash"]}'));
   // A cached URL without a published image would render a broken list icon.
   write('content/market/preview-badge.svg','<svg xmlns="http://www.w3.org/2000/svg"><title>preview-badge</title></svg>');
-  write('content/market/_map.toml','refs = ["/garden/plants/oak","/garden/plants/ash"]\n');
   if(customLlms)write('layouts/_partials/system-metadata/agent-access/llms.txt',
     '{{ with .GetPage "/garden/plants/oak" }}Custom price {{ .Params.offer.amount }}{{ end }}');
   // A changed price can remove the winning item from just one feed.
@@ -83,7 +82,7 @@ export async function checkSelections({seed,workspace,tools,parsers,report=()=>{
     for(const name of ['lists','lists/mapped','lists/custom']){
       write('content/'+name+'/_index.md',group.replace('Plants',name));
     }
-    write('content/lists/mapped/_map.toml','refs = ["/garden/plants/oak"]\n');
+    write('content/lists/mapped/_index.md',group.replace('Plants','Mapped\nparams: {refs: ["/garden/plants/oak"]}'));
     write('content/lists/custom/elm.md',article('elm',2018,'Elm'));
     write('content/lists/archive/_index.md',[
       '---','title: Archive','layout: page-collection-directory-all','params:','  aggregate: /garden','---',''
@@ -227,18 +226,14 @@ export async function checkSectionDates({seed,workspace,tools,parsers}){
   for(const ext of ['md','zh.md']){
     for(const dir of ['grove','grove/north','grove/south','shelf/sets',
       'shelf/sets/middle','shelf/sets/right']){
-      write(dir+'/_index.'+ext,'---\ntitle: '+dir+'\nlayout: page-collection-directory\n---\n');
+      const refs=ext==='md'&&dir==='shelf/sets/middle'?['/grove/south/ash']:ext==='md'&&dir==='shelf/sets/right'?['/grove/north/oak']:[];
+      write(dir+'/_index.'+ext,'---\ntitle: '+dir+'\nlayout: page-collection-directory\n'+(refs.length?'params: {refs: '+JSON.stringify(refs)+'}\n':'')+'---\n');
     }
-    write('shelf/sets/left/_index.'+ext,'---\ntitle: shelf/sets/left\nlayout: page-collection-directory\nparams: {slots: [breadcrumb, meta]}\n---\n');
+    write('shelf/sets/left/_index.'+ext,'---\ntitle: shelf/sets/left\nlayout: page-collection-directory\nparams: {slots: [breadcrumb, meta], refs: ["/grove/north/oak"]}\n---\n');
     write('shelf/_index.'+ext,'---\ntitle: Shelf\nweight: 91\nlayout: page-collection-directory\n---\n');
   }
-  write('shelf/sets/middle/_map.toml','refs = ["/grove/south/ash"]\n');
-  // Both branches receive Oak. Their common ancestor counts it only once.
-  for(const branch of ['left','right']){
-    write('shelf/sets/'+branch+'/_map.toml','refs = ["/grove/north/oak"]\n');
-  }
-  write('picked/_index.md','---\ntitle: Picked\nweight: 88\nlayout: page-collection-directory\n---\n');
-  write('picked/_map.toml','refs = ["/grove/south/ash"]\n');
+  const picked='---\ntitle: Picked\nweight: 88\nlayout: page-collection-directory\nparams: {refs: ["/grove/south/ash"]}\n---\n';
+  write('picked/_index.md',picked);
   // A wall renders its child section's Date in the card itself.
   write('board/_index.md','---\ntitle: Board\nweight: 73\nlayout: page-collection-wall\n---\n');
   write('board/wood/_index.md','---\ntitle: Wood\nlayout: page-collection-directory\n---\n');
@@ -380,7 +375,7 @@ export async function checkSectionDates({seed,workspace,tools,parsers}){
     const hidden=await replace(south,willow.replace('title: Willow','title: Willow\nparams: {robots: noindex}'));
     assert(!hidden.includes('/posts/ash/'));
     assert.equal(await replace(south,ash),original[0][0]);
-    const mapped=await replace('picked/_map.toml','refs = ["/grove/south/example"]\n');
+    const mapped=await replace('picked/_index.md',picked.replace('/grove/south/ash','/grove/south/example'));
     assert.equal(mapped.split('/posts/ash/').length-1,2);
     assert.equal(mapped.split('/posts/example/').length-1,2);
   }finally{await app.close()}

@@ -47,11 +47,22 @@ export function pinnedText(input,row) {
 }
 
 function pinDates(root,inputs,dates) {
+  // A matrix section can have different inherited dates in each language.
+  // Leave its one source file untouched so Hugo aggregates each tree.
+  const owners=new Map();
+  for(const row of dates){
+    const previous=owners.get(row.file);
+    if(previous){
+      previous.sharedFile=true;
+      row.sharedFile=true;
+    }else owners.set(row.file,row);
+  }
   let pinned=0;
   for(const row of dates) {
     const key='content/'+row.file.replaceAll('\\','/');
     const input=inputs.get(key);
     if(!input||!/(^|\/)_index(?:\.[^/]+)?\.md$/.test(key))throw new Error('Unrecognized section: '+key);
+    if(row.sharedFile)continue;
     const body=pinnedText(input,row);
     if(body){fs.writeFileSync(physical(root,key),body);pinned++}
   }
