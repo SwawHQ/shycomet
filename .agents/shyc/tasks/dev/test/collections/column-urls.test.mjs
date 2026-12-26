@@ -208,7 +208,7 @@ test('unlisted collections cannot bypass their own address check when path slots
   for(const {result,detail} of checks)rejected(result,detail,statuses);
 });
 
-test('preview edits invalidate cached URL checks and recover after removing the override',{timeout:60000},async()=>{
+test('preview checks edited column URLs and recovers after removing the override',{timeout:60000},async()=>{
   const probe=net.createServer();
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));

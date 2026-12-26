@@ -1,0 +1,13 @@
+{{- $page := . -}}
+{{- range $field := slice "icon" "list_icon_folder" "list_icon_file" -}}
+  {{- if not (isset $page.Params $field) -}}{{- continue -}}{{- end -}}
+  {{- $name := $page.RelPermalink -}}
+  {{- if not $name -}}
+    {{- $name = $page.Path -}}
+    {{- with $page.File -}}{{- $name = .Path -}}{{- end -}}
+  {{- end -}}
+  {{- if and $page.IsPage (ne $field "icon") -}}
+    {{- errorf "Build failed: %s declares %s, which is only supported on list pages; articles may declare icon." $name $field -}}
+  {{- end -}}
+  {{- $validated := partial "system-ui/icon/page-value.html" (dict "value" (index $page.Params $field) "page" $page "context" (printf "%s %s" $name $field)) -}}
+{{- end -}}

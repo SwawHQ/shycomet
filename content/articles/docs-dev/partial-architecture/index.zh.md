@@ -49,7 +49,8 @@ description: 说明主题目录、模块所有权、依赖方向和维护入口�
 
 遍历全站时，谨慎使用页面路径作为 `partialCached` 的缓存键。逐页写入大量不同的键，可能挤出已缓存的全站检查结果和导航模型，导致重复计算。
 
-- `layouts/baseof.html` 按语言缓存全站栏目网址检查。`entry-baseof/audit-column-urls.html` 对页面及其祖先去重后，用 `partial` 逐页检查网址和导航结构。
+- `shyc dev` 随页面渲染检查图标、栏目网址和导航结构。每页调用全站检查时，即使命中 `partialCached`，Hugo 也会让调用页继承全站依赖。
+- `shyc dev/build` 和 `shyc check/content/structure` 保留全站检查，覆盖未输出 HTML 的内容。`entry-baseof/audit-column-urls.html` 对页面及其祖先去重后，用 `partial` 逐页检查网址和导航结构。
 - `system-ui/icon/page-value.html` 用 `partial` 解析图片图标。即使所有页面都引用同一张图片，按页面网址缓存也会为每页生成一个键。
 
 检查缓存效果时，在模板内临时计数。调整前后用同一批内容运行 `shyc dev/build`，对比模板的实际执行次数和构建耗时。

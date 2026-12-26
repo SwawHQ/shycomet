@@ -210,12 +210,27 @@ test('icon audit includes hidden articles in a language with only RSS and no 404
   }
 });
 
-test('preview rejects changing an article into a collection and recovers after restoring it',{timeout:60000},async()=>{
+test('full builds check icons on HTML articles omitted from site-wide lists',()=>{
+  for(const list of ['local','never']){
+    const text=article('Unlisted').replace('params:', 'build: {list: '+list+'}\nparams:').replace('slots: []','icon: missing-private-icon');
+    changed(content('probe/index.md'),text,result=>{
+      assert.ifError(result.error);
+      assert.notEqual(result.status,0);
+      assert.match(result.stdout+result.stderr,/undefined icon "missing-private-icon"/);
+    });
+  }
+});
+
+test('preview checks live declarations without whole-site audits and recovers from errors',{timeout:60000},async()=>{
   const probe=net.createServer();
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const file=content('probe/index.md'),base='http://127.0.0.1:'+port;
-  write(file,article('Article'));
+  const audits=['audit-content-icons','audit-column-urls'].map(name=>path.join(source,'layouts/_partials/entry-baseof',name+'.html'));
+  for(const audit of audits)write(audit,'{{ errorf "Preview should not traverse the site to validate this page" }}');
+  // The article has no navigation row to resolve its icon incidentally.
+  const unlisted=title=>article(title).replace('params:', 'build: {list: never}\nparams:');
+  write(file,unlisted('Article'));
   const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload',
     '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
     {cwd:source,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -236,13 +251,19 @@ test('preview rejects changing an article into a collection and recovers after r
     return response.status===200&&(await response.text()).includes('<title>'+title+' - Home</title>');
   }
   try {
-    await until(()=>current('Article'));const offset=logs.length;
-    write(file,collection('page-collection-directory-all'));
-    await until(()=>/Collection page[^\r\n]*_index\.md/.test(logs.slice(offset)));
-    write(file,article('Recovered'));await until(()=>current('Recovered'));
+    await until(()=>current('Article'));
+    for(const [text,problem,title] of [
+      [unlisted('Typo').replace('slots: []','slots: [], icon: missing-icon'),/undefined icon "missing-icon"/,'Icon restored'],
+      [unlisted('Wrong field').replace('slots: []','slots: [], list_icon_file: file'),/list_icon_file.*only supported on list pages/,'Field removed'],
+      [collection('page-collection-directory-all','url: p/probe/\n'),/Collection page[^\r\n]*_index\.md/,'Recovered']
+    ]){
+      const offset=logs.length;
+      write(file,text);await until(()=>problem.test(logs.slice(offset)));
+      write(file,unlisted(title));await until(()=>current(title));
+    }
   } finally {
     if(server.exitCode===null){const exited=new Promise(resolve=>server.once('exit',resolve));server.kill();await exited;}
-    fs.rmSync(file);
+    for(const fixture of [file,...audits])fs.rmSync(fixture);
   }
 });
 

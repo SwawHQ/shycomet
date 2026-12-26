@@ -2,9 +2,10 @@
 {{- $slotFlags := partial "system-ui/page-slots.html" (dict "ctx" .) -}}
 {{- $hasBreadcrumbCapability := eq (index $slotFlags "breadcrumb") true -}}
 {{- $collectionConfig := partial "feature-browse/collection/config.html" (dict "page" .) -}}
-{{- /* Unlisted pages are absent from the global audit but still render here. */ -}}
-{{- partialCached "feature-browse/collection/assert-url.html" . .Site.Language.Lang .Path -}}
-{{- partialCached "./assert-structure.html" . .Site.Language.Lang .Path -}}
+{{- /* Check this page once per render, including unlisted pages. Caching
+       these checks by path would fill the shared cache without reuse. */ -}}
+{{- partial "feature-browse/collection/assert-url.html" . -}}
+{{- partial "./assert-structure.html" . -}}
 {{- $hasSortableCollection := $collectionConfig.sortable -}}
 {{- /* Root selection consumes the same valid sources even when breadcrumb columns are hidden. */ -}}
 {{- $navigationSources := partial "./source/context.html" (dict "ctx" .) -}}

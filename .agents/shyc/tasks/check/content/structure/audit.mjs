@@ -37,15 +37,7 @@ export const pageChecks=`
   {{- partial "feature-browse/collection/assert-url.html" . -}}
   {{- partial "feature-browse/navigation/assert-structure.html" . -}}
   {{- $refs := partial "feature-browse/directory/refs.html" . -}}
-  {{- $page := . -}}
-  {{- range $field := slice "icon" "list_icon_folder" "list_icon_file" -}}
-    {{- if isset $page.Params $field -}}
-      {{- if and $page.IsPage (ne $field "icon") -}}
-        {{- errorf "Build failed: %s declares %s, which is only supported on list pages; articles may declare icon." $page.RelPermalink $field -}}
-      {{- end -}}
-      {{- $icon := partial "system-ui/icon/page-value.html" (dict "page" $page "value" (index $page.Params $field) "context" (printf "%s %s" $page.RelPermalink $field)) -}}
-    {{- end -}}
-  {{- end -}}
+  {{- partial "entry-baseof/assert-page-icons.html" . -}}
 {{- end -}}.`;
 
 // A disabled or shadowed template can leave Hugo's exit status at zero.
