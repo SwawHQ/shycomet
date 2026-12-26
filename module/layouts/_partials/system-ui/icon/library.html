@@ -1,7 +1,23 @@
-{{- $library := dict -}}
-{{- with resources.Get "site/icons.toml" -}}
-  {{- $library = . | transform.Unmarshal | default dict -}}
+{{- /* Render and measure each definition once, including unused site overrides. */ -}}
+{{- $library := newScratch -}}
+{{- with resources.Get "site/inline-icons.toml" -}}
+  {{- $config := . | transform.Unmarshal -}}
+  {{- $limit := $config.max_icon_bytes -}}
+  {{- if or (not (in (slice "int" "int64") (printf "%T" $limit))) (le $limit 0) -}}
+    {{- errorf "Build failed: max_icon_bytes in assets/site/inline-icons.toml must be a positive integer." -}}
+  {{- else -}}
+    {{- range $name, $icon := $config.icons -}}
+      {{- if not (findRE "^[a-z0-9_-]+$" $name) -}}
+        {{- errorf "Build failed: invalid inline SVG name %q in assets/site/inline-icons.toml." $name -}}
+      {{- end -}}
+      {{- $symbol := partial "./symbol.html" (dict "name" $name "icon" $icon) -}}
+      {{- if gt (len $symbol) $limit -}}
+        {{- errorf "Build failed: inline SVG %q is %d bytes, exceeding max_icon_bytes (%d). Use an image icon or increase the limit in assets/site/inline-icons.toml." $name (len $symbol) $limit -}}
+      {{- end -}}
+      {{- $library.Set $name $symbol -}}
+    {{- end -}}
+  {{- end -}}
 {{- else -}}
-  {{- errorf "Build failed: missing assets/site/icons.toml." -}}
+  {{- errorf "Build failed: missing assets/site/inline-icons.toml." -}}
 {{- end -}}
-{{- return $library -}}
+{{- return $library.Values -}}

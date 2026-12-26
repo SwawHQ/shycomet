@@ -586,7 +586,8 @@ try {
                 + '<div class="list-item list-header list-header--breadcrumb" data-list-header><span class="item-field item-field--name" data-item-field="name">'
                 + (sortable ? '<a class="breadcrumb-column-sort" data-breadcrumb-sort-toggle="true" href="'
                     + esc(href) + '"><span class="breadcrumb-sort-label">Date</span><span class="list-sort-indicator" data-sort-indicator aria-hidden="true">↑</span></a>' : '')
-                + '</span></div>' + rows.map(rowHTML).join('') + '</div>';
+                + '<svg class="icon-sprite-root"><symbol id="icon-file" viewBox="0 0 24 24"><path d="M1 1h2"/></symbol></svg></span></div>'
+                + rows.map(rowHTML).join('') + '</div>';
             const fragments = {
                 discover: columnHTML('/discover/', 'Discover', '/zh/discover/', [
                     { kind: 'section', href: '/zh/discover/windows/', text: 'Windows', title: 'Windows development' },
@@ -702,6 +703,15 @@ try {
                 fragments.windows.replace('/zh/discover/windows/', '/discover/windows/'),
                 fragments.windows.replace('/zh/discover/windows/', '/zh/notes/'),
                 fragments.windows.replace('<use href="#icon-file">', '<use href="https://outside.test/icon.svg#file">'),
+                fragments.windows.replace('href="#icon-file"', 'href="#icon-home"'),
+                fragments.windows.replace('<path ', '<path onload="alert(1)" '),
+                fragments.windows.replace('<path ', '<path style="fill:red" '),
+                fragments.windows.replace('<path ', '<path fill="url(https://outside.test/p)" '),
+                fragments.windows.replace('<path ', '<path stroke="url(#paint)" '),
+                fragments.windows.replace('</symbol>', '</symbol><symbol id="icon-file"></symbol>'),
+                fragments.windows.replace('</symbol>', '<foreignObject></foreignObject></symbol>'),
+                fragments.windows.replace('</symbol>', '<use href="#icon-file"></use></symbol>'),
+                fragments.windows.replace('<bdi>Alpha', '<svg><path d="M1 2"/></svg><bdi>Alpha'),
                 fragments.windows.replace('<span class="icon icon--text" aria-hidden="true">β</span>',
                     '<img src="https://outside.test/icon.png" alt="">'),
                 fragments.windows.replace('<span class="icon icon--text" aria-hidden="true">β</span>', '<iframe src="/frame/"></iframe>'),

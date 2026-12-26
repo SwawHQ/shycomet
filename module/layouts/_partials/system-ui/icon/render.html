@@ -7,10 +7,7 @@
 {{- end -}}
 {{- else -}}
 {{- $name := $value -}}
-{{- $iconData := index (partialCached "system-ui/icon/library.html" site "site-icons") $name -}}
-{{- if not $iconData -}}
-  {{- errorf "Build failed: undefined icon %q." $name -}}
-{{- end -}}
+{{- if not $name -}}{{- errorf "Build failed: undefined icon %q." $name -}}{{- end -}}
 {{- if and page (not .skipIconRegistration) -}}
   {{- page.Store.SetInMap "used_icons" $name true -}}
 {{- end -}}

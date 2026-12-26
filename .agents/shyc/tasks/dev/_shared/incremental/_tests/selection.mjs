@@ -182,8 +182,7 @@ export async function checkSelections({seed,workspace,tools,parsers,report=()=>{
       assert.equal(members['/garden'].hasAggregateDescendant,false);
       assert.equal(members['/lists'].hasAggregateDescendant,true);
       assert.deepEqual(members['/market'].refs,['/garden/plants/oak','/garden/plants/ash']);
-      assert(columns['/garden/plants/'].iconNames.product);
-      assert(columns['/garden/'].iconNames.folder);
+      assert(!Object.hasOwn(columns['/garden/plants/'],'iconNames'));
       for(const href of ['/garden/plants/','/market/','/lists/mapped/','/lists/archive/']){
         assert(sources['/p/oak/'].includes(columns[href].source.logicalPath),href);
       }

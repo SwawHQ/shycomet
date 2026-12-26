@@ -13,4 +13,11 @@
   {{- else -}}
     <bdi>{{ $source.label }}</bdi>
   {{- end -}}
+  {{- /* Keep the sprite inside the name field. Header children are grid fields,
+         and rows may move when sorted. */ -}}
+  {{- $icons := newScratch -}}
+  {{- range .rows -}}
+    {{- if and .icon (not (reflect.IsMap .icon)) -}}{{- $icons.Set .icon true -}}{{- end -}}
+  {{- end -}}
+  {{- partial "system-ui/icon/symbols.html" $icons.Values -}}
 </span>

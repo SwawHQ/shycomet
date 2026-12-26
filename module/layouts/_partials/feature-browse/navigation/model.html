@@ -1,4 +1,4 @@
-{{- /* Keep this model uncached so ancestor dependencies and icons register on each page render. */ -}}
+{{- /* Keep this model uncached so ancestor dependencies register on each page render. */ -}}
 {{- $slotFlags := partial "system-ui/page-slots.html" (dict "ctx" .) -}}
 {{- $hasBreadcrumbCapability := eq (index $slotFlags "breadcrumb") true -}}
 {{- $collectionConfig := partial "feature-browse/collection/config.html" (dict "page" .) -}}
@@ -25,9 +25,6 @@
 {{- $breadcrumbRuntime := dict -}}
 {{- if or $hasBreadcrumbColumns $hasSortableCollection -}}
   {{- $breadcrumbRuntime = resources.Get "js/browse/breadcrumb-entry.js" | js.Build (dict "minify" (not hugo.IsServer)) | fingerprint -}}
-{{- end -}}
-{{- if $hasBreadcrumbColumns -}}
-  {{- partial "./source/register-icons.html" (dict "page" . "sources" $browserNavigationSources "default_columns" $breadcrumbColumns) -}}
 {{- end -}}
 {{- return (dict
   "has_breadcrumb" $hasBreadcrumbCapability

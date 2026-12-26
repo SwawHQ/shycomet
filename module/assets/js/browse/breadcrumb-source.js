@@ -2,6 +2,7 @@ import { normalizeFromPath } from './navigation-state.js';
 import { readNavigation, readActiveNavigationRoute } from './navigation-source.js';
 import { SORT_VARIANTS } from './sort-policy.js';
 import { breadcrumbRequests, breadcrumbResource, requestBreadcrumbText } from './breadcrumb-request.js';
+import { scopeColumnIcons } from './breadcrumb-icons.js';
 
 const loadedColumns = new Map();
 const loadingColumns = new Map();
@@ -25,8 +26,12 @@ function readColumnFragment(text, logicalPath) {
         || [...template.content.childNodes].some(node => node.nodeType !== 1 && node.textContent.trim())
         || !list.matches('div.item-list.item-list--breadcrumb-column')
         || normalizeFromPath(list.dataset.breadcrumbColumnPath) !== logicalPath) invalid();
+    const column = readNavigation()?.columns[logicalPath];
+    if (!column) invalid();
+    const sprite = scopeColumnIcons(list, column.hash, invalid);
     // Keep downloaded markup passive before any cloned nodes enter the page.
     for (const node of [list, ...list.querySelectorAll('*')]) {
+        if (sprite?.contains(node)) continue;
         if (!['div', 'span', 'a', 'bdi', 'svg', 'use', 'img'].includes(node.localName)) invalid();
         for (const attribute of node.attributes) {
             if (!/^(?:class|href|title|role|aria-[\w-]+|data-[\w-]+|width|height|focusable|alt|decoding|src)$/.test(attribute.name)) invalid();
@@ -40,7 +45,7 @@ function readColumnFragment(text, logicalPath) {
     const label = list.getAttribute('aria-label')?.trim();
     const href = list.dataset.collectionHref;
     // Logical paths repeat across languages. Bind each column to the page's own site root.
-    const expected = readNavigation()?.columns[logicalPath]?.href;
+    const expected = column.href;
     const sortVariant = list.dataset.sortVariant || '';
     const defaultSort = list.dataset.defaultSort || '';
     if (!header?.matches('div[data-list-header]') || !label || list.getAttribute('role') !== 'group'

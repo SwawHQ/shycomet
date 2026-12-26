@@ -139,7 +139,7 @@ test('single-field links, buttons and search inputs carry both row and control a
   } finally {fs.rmSync(probe);fs.rmSync(layout);}
 });
 
-test('shared navigation fragments register icons only on consuming pages',()=>{
+test('a navigation fragment packs its icons without registering them on the page',()=>{
   const item=content('docs/item.md'),original=fs.readFileSync(item,'utf8');
   const probe=content('icon-registration/index.md'),layout=path.join(source,'layouts/page-icon-registration.html');
   write(item,original.replace('layout: page-article-norss','layout: page-article-norss\nparams: {icon: appearance-light}'));
@@ -153,20 +153,37 @@ test('shared navigation fragments register icons only on consuming pages',()=>{
     '{{ if not (and (index $icons "info") (index $icons "theme")) }}{{ errorf "Ordinary list icons must register on their page." }}{{ end }}\n'+
     '{{ if index $icons "appearance-light" }}{{ errorf "Shared fragments must not register icons on the building page." }}{{ end }}\n'+
     '<a id="source-fragment" href="{{ (urls.Parse $model.currentColumn.payloadResource.Permalink).EscapedPath }}">Source</a>\n'+
-    '{{ partial "feature-browse/navigation/source/register-icons.html" (dict "page" . "sources" (slice $model)) }}\n'+
     '{{ partial "system-ui/icon/sprite.html" . }}\n</body></html>');
   try {
     passed(build());
     const html=fs.readFileSync(path.join(output,'icon-registration/index.html'),'utf8');
     const symbols=extractStartTags(html,'symbol').map(tag=>extractTagAttribute(tag,'id')).sort();
-    assert.deepEqual(symbols,['icon-appearance-light','icon-info','icon-theme']);
+    assert.deepEqual(symbols,['icon-info','icon-theme']);
     const link=extractStartTags(html,'a').find(tag=>extractTagAttribute(tag,'id')==='source-fragment');
     const payload=extractTagAttribute(link,'href').replace(/^\/base\//,'');
     const fragment=fs.readFileSync(path.join(output,payload),'utf8');
     assert.ok(readNavigationResource(fragment).rows.some(row=>row.icon==='appearance-light'));
+    assert.deepEqual(extractStartTags(JSON.parse(fragment),'symbol').map(tag=>extractTagAttribute(tag,'id')),['icon-appearance-light']);
   } finally {
     write(item,original);fs.rmSync(probe);fs.rmSync(layout);
   }
+});
+
+test('inline icon limits count UTF-8 bytes of a complete symbol even for unused icons',()=>{
+  const file=path.join(source,'assets/site/inline-icons.toml');
+  const defaults=fs.readFileSync(path.join(source,'themes/shycomet/assets/site/inline-icons.toml'),'utf8');
+  const body='<!--图形--><path d="M1 1h2"/>';
+  const pad=1024-Buffer.byteLength('<symbol id="icon-sample" viewBox="0 0 24 24">'+body+'</symbol>');
+  const custom=defaults+'\n[icons.sample]\nbody = \''+body+' '.repeat(pad)+'\'\n';
+  changed(file,custom,passed);
+  const fails=(input,reason)=>changed(file,input,result=>{
+    assert.ifError(result.error);
+    assert.notEqual(result.status,0);
+    assert.match(result.stdout+result.stderr,reason);
+  });
+  fails(custom.replace('图形','图形x'),/sample.*1025 bytes.*max_icon_bytes.*1024/);
+  changed(file,custom.replace('图形','图形x').replace('max_icon_bytes = 1024','max_icon_bytes = 1025'),passed);
+  for(const value of ['0','-1','1.5','"1024"'])fails(defaults.replace('max_icon_bytes = 1024','max_icon_bytes = '+value),/max_icon_bytes.*positive integer/);
 });
 
 test('icon audit includes hidden articles in a language with only RSS and no 404 page',()=>{

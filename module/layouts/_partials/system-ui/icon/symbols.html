@@ -1,0 +1,8 @@
+{{- if gt (len .) 0 -}}
+{{- $library := partialCached "system-ui/icon/library.html" site "site-icons" -}}
+<svg class="icon-sprite-root" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+  {{- range $name, $_ := . -}}
+    {{- with index $library $name -}}{{ . }}{{- end -}}
+  {{- end -}}
+</svg>
+{{- end -}}

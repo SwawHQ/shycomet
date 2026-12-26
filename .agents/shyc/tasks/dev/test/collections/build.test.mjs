@@ -445,7 +445,7 @@ try {
         assert.equal(await staticPage.locator('[data-breadcrumb-column] [data-list-entry]').count(), 0, 'Breadcrumb rows are not repeated in article HTML.');
         assert.ok(await staticPage.locator('[data-root-navigation] a').count(), 'Root navigation stays available without JavaScript.');
         assert.equal(await staticPage.locator('use[href="#icon-appearance-light"]').count(), 0);
-        assert.equal(await staticPage.locator('symbol#icon-appearance-light').count(), 1, 'source-only SVG is packed without relying on path HTML rows');
+        assert.equal(await staticPage.locator('symbol#icon-appearance-light').count(), 0, 'source-only SVG belongs to its column');
         await staticPage.goto(`${baseUrl}/d/contract-override/child/`);
         assert.equal((await defaultItems()).find(item => item.href.includes('/d/contract-override/child/')).icon, 'rss', 'Default metadata preserves inherited icons.');
         await staticPage.goto(`${baseUrl}/p/contract-text/`);
@@ -463,7 +463,13 @@ try {
 
         const iconsContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 960 } });
         const iconsPage = await iconsContext.newPage();
-        const selectedIcon = () => iconsPage.locator('[data-breadcrumb-column] a.is-current[href*="/p/contract-missing/"] use').getAttribute('href');
+        const selectedIcon = () => iconsPage.locator('[data-breadcrumb-column] a.is-current[href*="/p/contract-missing/"] use').evaluate(use => {
+            const id = use.getAttribute('href').slice(1);
+            const symbols = document.querySelectorAll('symbol#' + CSS.escape(id));
+            if (symbols.length !== 1 || !use.closest('[data-breadcrumb-column]').contains(symbols[0]) || !use.getBBox().width)
+                throw new Error('A column must draw its own unique symbol');
+            return '#' + id.replace(/^column-[a-f0-9]{64}-/, '');
+        });
         await gotoAndWait(iconsPage, `${baseUrl}/products/free/#sorts=_,name-desc`);
         await iconsPage.locator('.slot-main a[href*="/p/contract-missing/"]').click();
         await waitForBrowse(iconsPage);

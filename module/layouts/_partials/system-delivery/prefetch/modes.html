@@ -11,7 +11,7 @@
 {{- $library := partialCached "system-ui/icon/library.html" site "site-icons" -}}
 {{- range $icon, $scopes := $icons -}}
   {{- if or (eq (len (findRE "^[a-z][a-z0-9_-]*$" $icon)) 0) (not (index $library $icon)) -}}
-    {{- errorf "Build failed: %s.icons.%s must name an SVG defined in assets/site/icons.toml." $context $icon -}}
+    {{- errorf "Build failed: %s.icons.%s must name an SVG defined in assets/site/inline-icons.toml." $context $icon -}}
   {{- end -}}
   {{- if not (reflect.IsMap $scopes) -}}
     {{- errorf "Build failed: %s.icons.%s must be a scope table." $context $icon -}}

@@ -5,7 +5,7 @@
   {{- $resolved := lower (trim $value " \r\n\t") -}}
   {{- $library := partialCached "system-ui/icon/library.html" site "site-icons" -}}
   {{- if and $resolved (not (index $library $resolved)) -}}
-    {{- errorf "Build failed: %s declares undefined icon %q; define it in assets/site/icons.toml." $context $resolved -}}
+    {{- errorf "Build failed: %s declares undefined icon %q; define it in assets/site/inline-icons.toml." $context $resolved -}}
   {{- end -}}
   {{- return $resolved -}}
 {{- end -}}

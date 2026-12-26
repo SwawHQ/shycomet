@@ -7,9 +7,4 @@
   {{- $resource := resources.FromString (printf "navigation/%s.tmpl" (sha256 $content)) "{{ . }}" -}}
   {{- $payloadResource = resources.ExecuteAsTemplate $target ($content | jsonify (dict "noHTMLEscape" true)) $resource -}}
 {{- end -}}
-{{- /* Resolve the SVG names once for this column. Consumers register them on their own pages. */ -}}
-{{- $icons := newScratch -}}
-{{- range .rows -}}
-  {{- if and .icon (not (reflect.IsMap .icon)) -}}{{- $icons.Set .icon true -}}{{- end -}}
-{{- end -}}
-{{- return (dict "source" .source "payloadResource" $payloadResource "config" .config "rows" .rows "iconNames" $icons.Values) -}}
+{{- return (dict "source" .source "payloadResource" $payloadResource "config" .config "rows" .rows) -}}

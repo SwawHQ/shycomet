@@ -63,7 +63,7 @@ node temp_workspace/demo/<topic>/preview.mjs  #启动预览并输出实际地址
 
 ## 复用站点组件
 
-- 控件使用 `.item-control`，图标使用 `.item-icon` 容器和 `.icon`。图标来自 `assets/site/icons.toml`，由 `system-ui/icon/render.html` 渲染并注册到 sprite。脚本新增 `<use>` 时，确认对应 symbol 已随构建输出。
+- 控件使用 `.item-control`，图标使用 `.item-icon` 容器和 `.icon`。图标来自 `assets/site/inline-icons.toml`。页面和面包屑列分别打包所用的图标。脚本新增 `<use>` 时，确认对应 symbol 已随构建输出。
 - 颜色沿用 theme 变量和 `currentColor`，仅在比较配色时覆盖。正文使用 `.prose`；列和滚动复用 `.page-column`、`.page-content` 及现有宽度变量。
 - 场景没有正文时，不增加空列、正文开关或占位。
 

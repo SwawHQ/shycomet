@@ -28,13 +28,35 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
     ||(sortVariant?(!sortFields[sortVariant]?.includes(defaultSort.split('-')[0])
       ||!/^[a-z]+-(?:asc|desc)$/.test(defaultSort)):defaultSort!==''))
     throw new Error('Invalid navigation fragment metadata');
+  const header=extractBlocks(root.inner,'div')[0];
+  if(!header||root.inner.slice(0,header.index).trim()||!/\sdata-list-header(?:\s|=|>)/i.test(header.open))
+    throw new Error('Navigation fragment needs its header first');
+  const sprites=extractBlocks(text,'svg',tag=>hasClassToken(tag,'icon-sprite-root'));
+  const [sprite]=sprites,ids=new Set();
+  if(sprites.length>1||(sprite&&!header.inner.includes(sprite.html)))throw new Error('Invalid column sprite');
   for(const match of text.matchAll(/<([a-z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi)) {
     const nodeName=match[1].toLowerCase();
-    if(!['div','span','a','bdi','svg','use','img'].includes(nodeName))
+    const drawing=sprite&&match.index>=sprite.end&&match.index<sprite.index+sprite.html.length;
+    if(!(drawing?['symbol','g','path','rect','circle','ellipse','line','polygon','polyline']:['div','span','a','bdi','svg','use','img']).includes(nodeName))
       throw new Error('Unexpected navigation fragment element: '+match[1]);
+    if(nodeName==='symbol'){
+      const id=extractTagAttribute(match[0],'id');
+      if(!/^icon-[a-z0-9_-]+$/.test(id)||ids.has(id))throw new Error('Invalid or duplicate column symbol');
+      ids.add(id);
+    }
+    if(nodeName==='use'&&!ids.has(extractTagAttribute(match[0],'href').slice(1)))throw new Error('Missing column symbol');
     const attributes=match[0].replace(/^<[\w:-]+/,'').replace(/\/?\s*>$/,'');
     for(const attribute of attributes.matchAll(/([^\s"'<>\/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?/g)) {
       const name=attribute[1].toLowerCase();
+      if(drawing){
+        if(nodeName==='symbol'&&(name==='id'||name==='viewbox'))continue;
+        if(name==='fill'||name==='stroke'){
+          if(!/^(?:[a-z]+|#[a-f\d]{3,8}|var\(--icon-[\w-]+\))$/i.test(extractTagAttribute(match[0],name)))
+            throw new Error('Invalid column SVG paint');
+        }else if(!/^(?:d|points|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|width|height|opacity|fill-rule|fill-opacity|stroke-(?:width|linecap|linejoin|miterlimit|dasharray|dashoffset|opacity)|transform)$/.test(name))
+          throw new Error('Unexpected column drawing attribute: '+name);
+        continue;
+      }
       if(!/^(?:class|title|href|src|alt|width|height|decoding|focusable|role|aria-[\w-]+|data-[\w-]+)$/.test(name))
         throw new Error('Unexpected navigation fragment attribute: '+name);
     }
@@ -46,9 +68,6 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
         throw new Error('Invalid or cross-origin navigation fragment link');
     }
   }
-  const header=extractBlocks(root.inner,'div')[0];
-  if(!header||root.inner.slice(0,header.index).trim()||!/\sdata-list-header(?:\s|=|>)/i.test(header.open))
-    throw new Error('Navigation fragment needs its header first');
   const href=extractTagAttribute(root.open,'data-collection-href'),label=extractTagAttribute(root.open,'aria-label').trim();
   if(!label||extractTagAttribute(root.open,'role')!=='group'||!localLink(href,siteURL))
     throw new Error('Invalid navigation fragment label or collection URL');

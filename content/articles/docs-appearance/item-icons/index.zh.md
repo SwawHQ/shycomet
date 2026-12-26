@@ -10,7 +10,11 @@ description: 为条目设置图标，并设置栏目的默认图标。
 
 ## 设置图标
 
-SVG 名称来自Module 的 `assets/site/icons.toml`，例如 `icon: folder`。要增改图标，将整份图标库复制到站点同路径后编辑。字符使用 `icon: {text: "©"}`，图片使用 `icon: {image: "0.webp"}`。内容支持三个字段：`icon` 指定自己被列出时的图标，`list_icon_folder`／`list_icon_file` 分别指定本列表中的目录或分类／文章的默认图标。例如产品栏目的 `content/products/_index.zh.md` 可以声明：
+内联 SVG 使用图标名，例如 `icon: folder`。字符使用 `icon: {text: "©"}`，图片使用 `icon: {image: "0.webp"}`。
+
+要增改内联图标，将 Module 的 `assets/site/inline-icons.toml` 完整复制到站点同路径，编辑对应的 `[icons.folder]` 等条目。页面和面包屑列各自内嵌用到的图标。文件开头的 `max_icon_bytes` 默认限制每个完整的 `<symbol>` 在压缩前不超过 1024 字节。较大或需要渐变、滤镜的图标建议使用独立图片。
+
+例如，在产品栏目的 `content/products/_index.zh.md` 中设置自身图标和列表默认图标。
 
 ```yaml
 layout: page-collection-directory

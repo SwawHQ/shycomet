@@ -4,7 +4,7 @@
 # immediate：页面就绪后批量预取；原生规则的具体触发时机由浏览器决定。
 default = "conservative"
 
-# 按条目当前显示的 SVG 名称匹配 icons.toml；此处 folder 可换为其他已定义的名称。
+# 按条目当前显示的 SVG 名称匹配 inline-icons.toml；此处 folder 可换为其他已定义的名称。
 # 正文中的装饰图标不参与匹配；file 等未单独配置的图标使用 default。
 # all：该图标的所有条目；root：根导航（第 0 列）；tail：最后的条目列。正文、章节和元信息不编号。
 # "root+N"：从根导航向右 N 列；"tail-N"：从尾列向左 N 列；越界不匹配。
