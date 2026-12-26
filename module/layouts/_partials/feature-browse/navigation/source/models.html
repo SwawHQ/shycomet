@@ -1,3 +1,5 @@
+{{- /* The dev/fast discovery pass snapshots all sources. Normal rendering
+       uses context.html so a page never inherits the dependencies of every row. */ -}}
 {{- $ctx := .ctx | default . -}}
 {{- $entries := slice -}}
 {{- $published := newScratch -}}

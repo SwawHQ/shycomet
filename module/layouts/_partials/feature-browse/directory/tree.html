@@ -1,0 +1,27 @@
+{{- /* Sections includes local entries. A listed page can also reveal a branch
+       rooted at a list: never ancestor. Group by parent before reading any
+       properties so article edits don't become dependencies of this index. */ -}}
+{{- $sections := partial "./sections.html" .Home -}}
+{{- $known := newScratch -}}
+{{- range $sections -}}{{- $known.Set .Path true -}}{{- end -}}
+{{- range .Pages.GroupBy "Parent" -}}
+  {{- $parent := .Key -}}
+  {{- if or (not $parent) (not $parent.IsSection) ($known.Get $parent.Path) -}}{{- continue -}}{{- end -}}
+  {{- range ($parent.Ancestors.Reverse | append $parent) -}}
+    {{- if or (not .IsSection) ($known.Get .Path) -}}{{- continue -}}{{- end -}}
+    {{- range (partial "./sections.html" .) | append . -}}
+      {{- if not ($known.Get .Path) -}}
+        {{- $known.Set .Path true -}}
+        {{- $sections = $sections | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $sections = sort $sections "Path" -}}
+{{- $groups := newScratch -}}
+{{- range $section := $sections -}}
+  {{- range (slice $section | append $section.Ancestors) -}}
+    {{- if .IsSection -}}{{- $groups.Add .Path (slice $section) -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "sections" $sections "groups" $groups.Values) -}}

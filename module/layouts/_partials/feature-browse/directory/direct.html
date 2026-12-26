@@ -1,0 +1,51 @@
+{{- /* Resolve targets only for the column that consumes them. The reverse
+       lookup reads declarations without depending on article contents. */ -}}
+{{- $section := . -}}
+{{- $site := .Site -}}
+{{- $members := slice -}}
+{{- range $section.RegularPages -}}
+  {{- if partial "feature-browse/is-rendered-html.html" . -}}
+    {{- $members = $members | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- $all := eq (len $members) (len $section.RegularPages) -}}
+{{- $refs := slice -}}
+{{- with partial "./refs.html" $section -}}
+  {{- $source := printf "%s params.refs" $section.Path -}}
+  {{- range $path := . -}}
+    {{- $usable := false -}}
+    {{- $invalid := false -}}
+    {{- range hugo.Sites -}}
+      {{- with .GetPage $path -}}
+        {{- if ne .Path $path -}}
+          {{- errorf "Build failed: %s ref %q must use the logical content path %q, without a language suffix or file extension." $source $path .Path -}}
+          {{- $invalid = true -}}
+        {{- end -}}
+        {{- if ne .Kind "page" -}}
+          {{- errorf "Build failed: %s ref %q must target a regular article, not %s." $source $path .Kind -}}
+          {{- $invalid = true -}}
+        {{- else -}}
+          {{- if partial "feature-browse/is-rendered-html.html" . -}}
+            {{- $usable = true -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $invalid -}}{{- continue -}}{{- end -}}
+    {{- if not $usable -}}
+      {{- errorf "Build failed: %s cannot resolve ref %q to a rendered article in any language." $source $path -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- with $site.GetPage $path -}}
+      {{- $target := . -}}
+      {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
+      {{- if eq .Parent $section -}}
+        {{- errorf "Build failed: %s ref %q duplicates a physical child article." $source $path -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- $members = $members | append $target -}}
+      {{- $refs = $refs | append $target.Path -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "direct" $members "all" $all "refs" $refs) -}}

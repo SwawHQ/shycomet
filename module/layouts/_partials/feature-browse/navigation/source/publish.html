@@ -1,4 +1,4 @@
-{{- $target := printf "columns/by-path-%s.json" (sha256 (printf "%s|%s" .page.Language.Lang .source.logicalPath)) -}}
+{{- $target := partial "./target.html" (dict "lang" .page.Language.Lang "path" .source.logicalPath) -}}
 {{- $payloadResource := dict "Permalink" (relURL $target) -}}
 {{- if not (.page.Site.Store.Get "shycomet.preview.discovery") -}}
   {{- $html := partial "./fragment.html" . -}}

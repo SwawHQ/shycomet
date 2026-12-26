@@ -1,0 +1,20 @@
+{{- /* Index only declarations on sections. Resolving a referenced article
+       here would make every caller depend on edits to that article. Walking
+       Sections still registers dependencies on inherited section dates. */ -}}
+{{- $incoming := newScratch -}}
+{{- $aggregates := newScratch -}}
+{{- $tree := partialCached "./tree.html" . .Language.Lang -}}
+{{- range $owner := ($tree.sections | append .Home) -}}
+  {{- with partial "./refs.html" $owner -}}
+    {{- range . -}}{{- $incoming.Add . (slice $owner) -}}{{- end -}}
+  {{- end -}}
+  {{- if and $owner.Params.aggregate (partial "feature-browse/is-rendered-html.html" $owner) -}}
+    {{- $config := partial "feature-browse/collection/config.html" (dict "page" $owner) -}}
+    {{- if not $config.sortable -}}{{- continue -}}{{- end -}}
+    {{- with $owner.Site.GetPage $owner.Params.aggregate -}}
+      {{- $range := partialCached "feature-browse/collection/time-range.html" $owner $owner.Language.Lang $owner.Path -}}
+      {{- $aggregates.Add .Path (slice (dict "page" $owner "range" $range)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "groups" $tree.groups "incoming" $incoming.Values "aggregates" $aggregates.Values) -}}

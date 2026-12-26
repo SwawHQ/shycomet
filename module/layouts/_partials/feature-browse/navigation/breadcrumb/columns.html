@@ -8,7 +8,12 @@
   {{- with $owner := $node.owner -}}
     {{- $column := index $columnsByHref $owner.RelPermalink | default dict -}}
     {{- if not $column -}}
-      {{- $column = partialCached "feature-browse/navigation/source/fallback-model.html" $owner $owner.Language.Lang $owner.Path -}}
+      {{- $column = partialCached "feature-browse/navigation/source/link.html" $owner $owner.Language.Lang $owner.Path -}}
+      {{- /* An unlisted child can be the only consumer of an empty column.
+             Request the resource itself so Hugo publishes it in this case. */ -}}
+      {{- if and $node.unlisted $column.source.sortVariant -}}
+        {{- $column = (partialCached "feature-browse/navigation/source/page-model.html" (dict "page" $owner "skipEntries" true) $owner.Language.Lang $owner.Path).currentColumn -}}
+      {{- end -}}
     {{- end -}}
     {{- $columns = $columns | append $column -}}
   {{- end -}}

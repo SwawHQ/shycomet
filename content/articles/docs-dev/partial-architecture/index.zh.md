@@ -59,7 +59,8 @@ description: 说明主题目录、模块所有权、依赖方向和维护入口�
 
 | 重要约定 | 源码入口（相对 `layouts/_partials/`） |
 | --- | --- |
-| 列表、计数、RSS 与反向引用共用成员索引 | `feature-browse/directory/index.html` |
+| 列表、计数和 RSS 共用栏目成员，普通预览只汇总当前分支 | `feature-browse/directory/direct.html`、`members.html` |
+| 栏目声明提供反向引用，全量构建另行核对引用目标 | `feature-browse/directory/links.html`、`index.html` |
 | 引用不创建页面，不改变 Parent 与正文网址 | `feature-browse/directory/` |
 | 结构路径与浏览来源分别维护 | `feature-browse/navigation/` |
 | 资源定位与发布分开，衍生图不必额外发布源图 | `system-assets/resolve-page.html`、`publish-page.html` |

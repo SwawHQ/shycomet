@@ -8,7 +8,7 @@
 {{- partial "./assert-structure.html" . -}}
 {{- $hasSortableCollection := $collectionConfig.sortable -}}
 {{- /* Root selection consumes the same valid sources even when breadcrumb columns are hidden. */ -}}
-{{- $navigationSources := partial "./source/context.html" (dict "ctx" .) -}}
+{{- $navigationSources := partial "./source/context.html" (dict "ctx" . "config" $collectionConfig) -}}
 {{- $pageCollectionSource := index $navigationSources "page_collection_source" -}}
 {{- $browserNavigationSources := index $navigationSources "browser_sources" -}}
 {{- $breadcrumbColumnsByHref := index $navigationSources "columns_by_href" -}}
@@ -34,8 +34,7 @@
   "has_breadcrumb_columns" $hasBreadcrumbColumns
   "data" $browserNavigationData
   "page_source" $pageCollectionSource
-  "has_sources" (gt (len $browserNavigationSources) 0)
-  "columns_by_href" $breadcrumbColumnsByHref
+  "has_sources" (or $hasSortableCollection (gt (len $browserNavigationSources) 0))
   "breadcrumb_model" $breadcrumbModel
   "runtime" $breadcrumbRuntime
 ) -}}

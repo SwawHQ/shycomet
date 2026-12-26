@@ -1,7 +1,7 @@
 {{- $row := .row -}}
 {{- $source := .source -}}
 {{- $config := .config -}}
-{{- $directory := .directory -}}
+{{- $incoming := .incoming -}}
 {{- $index := .index -}}
 {{- $folder := eq $row.kind "section" -}}
 {{- $item := $row.node -}}
@@ -68,7 +68,7 @@
     {{- else -}}
     <p class="wall-categories">
     {{- $parents := slice $item.Parent -}}
-    {{- range index $directory.incoming $item.Path -}}{{- $parents = $parents | append . -}}{{- end -}}
+    {{- range index $incoming $item.Path -}}{{- $parents = $parents | append . -}}{{- end -}}
     {{- range uniq $parents -}}<span>{{ .LinkTitle | default .Title }}</span>{{- end -}}
     </p>
     {{- if not $item.Date.IsZero }}<time datetime="{{ $item.Date.Format "2006-01-02" }}">{{ $item.Date.Format "2006-01-02" }}</time>{{ end -}}

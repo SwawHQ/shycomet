@@ -16,5 +16,6 @@
     {{- end -}}
     {{- return $owners.Values -}}
   {{- end -}}
+  {{- return (partialCached "./index.html" $site $site.Language.Lang).incoming -}}
 {{- end -}}
-{{- return (partialCached "./index.html" $site $site.Language.Lang).incoming -}}
+{{- return (partialCached "./links.html" $site $site.Language.Lang).incoming -}}

@@ -34,6 +34,7 @@
   {{- $owner := false -}}
   {{- with $page.Parent -}}{{- if eq .Kind "section" -}}{{- $owner = . -}}{{- end -}}{{- end -}}
   {{- $items = $items | append $item -}}
-  {{- $nodes = $nodes | append (dict "item" $item "owner" $owner) -}}
+  {{- $unlisted := eq (index ($page.Params.build | default dict) "list") "never" -}}
+  {{- $nodes = $nodes | append (dict "item" $item "owner" $owner "unlisted" $unlisted) -}}
 {{- end -}}
 {{- return (dict "nodes" $nodes "schema_items" $items) -}}

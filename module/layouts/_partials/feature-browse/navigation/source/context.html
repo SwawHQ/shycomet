@@ -12,26 +12,20 @@
   {{- range index $data.sources $ctx.RelPermalink -}}
     {{- $sources = $sources | append (index $data.chain .) -}}
   {{- end -}}
-  {{- /* Only the owner publishes live rows. Other pages keep the stable URL. */ -}}
-  {{- if index $columnsByHref $ctx.RelPermalink -}}
-    {{- $pageColumn = (partial "./page-model.html" (dict "page" $ctx "skipEntries" true)).currentColumn -}}
-    {{- /* Snapshot references are URLs only. Publish live rows here even without a warm hint. */ -}}
-    {{- if $pageColumn.rows -}}{{- $_ := $pageColumn.payloadResource.Permalink -}}{{- end -}}
-    {{- $ctx.Store.Set "preview.current" $pageColumn -}}
-  {{- end -}}
-{{- else -}}
-  {{- $registry := partialCached "./models.html" (dict "ctx" $ctx) $ctx.Language.Lang -}}
-  {{- $columnsByHref = $registry.columns_by_href -}}
-  {{- $pageColumn = index $columnsByHref $ctx.RelPermalink | default dict -}}
-  {{- $sources = index $registry.sources_by_href $ctx.RelPermalink | default slice -}}
+{{- else if $ctx.IsPage -}}
+  {{- $sources = partial "./for-article.html" $ctx -}}
 {{- end -}}
-{{- $pageCollectionSource := $pageColumn.source | default dict -}}
-{{- if not $pageColumn -}}
-  {{- $config := partial "feature-browse/collection/config.html" (dict "page" $ctx) -}}
-  {{- $pageCollectionSource = partial "feature-browse/collection/source.html" (dict "page" $ctx "config" $config) -}}
+{{- if .config.sortable -}}
+  {{- /* Only the owner renders rows. Its main list reuses them even when
+         the browser has no reason to preload the column. */ -}}
+  {{- $pageColumn = (partial "./page-model.html" (dict "page" $ctx "skipEntries" true)).currentColumn -}}
+  {{- if or $pageColumn.rows (and $ctx.Params.aggregate $ctx.Pages) -}}
+    {{- $_ := $pageColumn.payloadResource.Permalink -}}
+  {{- end -}}
+  {{- $ctx.Store.Set "navigation.current" $pageColumn -}}
 {{- end -}}
 {{- return (dict
-  "page_collection_source" $pageCollectionSource
+  "page_collection_source" ($pageColumn.source | default dict)
   "columns_by_href" $columnsByHref
   "browser_sources" $sources
 ) -}}

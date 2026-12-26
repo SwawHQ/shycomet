@@ -9,7 +9,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fixtureEnvironment,fixtureSiteFiles,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
-import {readNavigationResource} from '../../../_shared/html/breadcrumb.mjs';
+import {readBreadcrumbData,readNavigationResource} from '../../../_shared/html/breadcrumb.mjs';
 import {extractCanonicalHref,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
 
@@ -221,13 +221,56 @@ test('full builds check icons on HTML articles omitted from site-wide lists',()=
   }
 });
 
+test('visible descendants restore unlisted branches without exposing local-only articles to unrelated aggregates',()=>{
+  const hidden=collection('page-collection-directory','build: {list: never}\n');
+  const all=collection('page-collection-directory-all');
+  const fixtures=[
+    ['private/_index.md',hidden],['private/all/_index.md',all],['public/_index.md',all],
+    ['docs/hidden/_index.md',hidden],['docs/hidden/local.md',article('Local').replace('params:', 'build: {list: local}\nparams:').replace('p/probe/','p/local/')]
+  ];
+  const read=route=>fs.readFileSync(path.join(output,route,'index.html'),'utf8');
+  for(const [key,text] of fixtures)write(content(key),text);
+  try {
+    passed(build());
+    assert.match(read('private/all'),/p\/source\/#from=private\/all/);
+    const links=readBreadcrumbData(read('p/source')).columnURLs;
+    assert.ok(links['/private/all/'],'The article accepts the route that links to it.');
+    assert.doesNotMatch(read('public'),/p\/local\//);
+    assert.ok(!readBreadcrumbData(read('p/local')).columnURLs['/public/']);
+  } finally {
+    for(const [key] of fixtures)fs.rmSync(content(key));
+  }
+});
+
+test('an unlisted child still receives its empty parent column',()=>{
+  const parent=content('quiet/_index.md');
+  write(parent,collection('page-collection-directory'));
+  try {
+    const text=article('Private').replace('params: {slots: []}','build: {list: never}\nparams: {slots: [breadcrumb]}');
+    changed(content('quiet/only.md'),text,result=>{
+      passed(result);
+      const html=fs.readFileSync(path.join(output,'p/probe/index.html'),'utf8');
+      const data=readBreadcrumbData(html);
+      assert.equal(data.navigation.default,'/quiet/');
+      const file=data.columnURLs['/quiet/'].replace(/^\/base\//,'');
+      assert.deepEqual(readNavigationResource(fs.readFileSync(path.join(output,file),'utf8')).rows,[]);
+    });
+  } finally {fs.rmSync(parent);}
+});
+
 test('preview checks live declarations without whole-site audits and recovers from errors',{timeout:60000},async()=>{
   const probe=net.createServer();
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const file=content('probe/index.md'),base='http://127.0.0.1:'+port;
-  const audits=['audit-content-icons','audit-column-urls'].map(name=>path.join(source,'layouts/_partials/entry-baseof',name+'.html'));
-  for(const audit of audits)write(audit,'{{ errorf "Preview should not traverse the site to validate this page" }}');
+  const audits=['entry-baseof/audit-content-icons','entry-baseof/audit-column-urls',
+    'feature-browse/navigation/source/models','feature-browse/directory/index']
+    .map(name=>path.join(source,'layouts/_partials',name+'.html'));
+  for(const audit of audits)write(audit,'{{ errorf "Preview should not read the site-wide registry" }}');
+  const hidden=content('docs/hidden/_index.md'),item=content('docs/hidden/visible.md'),all=content('summary/_index.md');
+  write(hidden,collection('page-collection-directory','build: {list: never}\n'));
+  write(item,article('Visible child').replace('p/probe/','p/visible/').replace('slots: []','slots: [breadcrumb]'));
+  write(all,collection('page-collection-directory-all'));
   // The article has no navigation row to resolve its icon incidentally.
   const unlisted=title=>article(title).replace('params:', 'build: {list: never}\nparams:');
   write(file,unlisted('Article'));
@@ -252,6 +295,10 @@ test('preview checks live declarations without whole-site audits and recovers fr
   }
   try {
     await until(()=>current('Article'));
+    const summary=await (await fetch(base+'/summary/')).text();
+    assert.match(summary,/p\/visible\/#from=summary/,'A listed article below an unlisted section stays in the aggregate.');
+    const data=readBreadcrumbData(await (await fetch(base+'/p/visible/')).text());
+    assert.ok(data.columnURLs['/summary/'],'The aggregate can be selected as a source.');
     for(const [text,problem,title] of [
       [unlisted('Typo').replace('slots: []','slots: [], icon: missing-icon'),/undefined icon "missing-icon"/,'Icon restored'],
       [unlisted('Wrong field').replace('slots: []','slots: [], list_icon_file: file'),/list_icon_file.*only supported on list pages/,'Field removed'],
@@ -263,7 +310,7 @@ test('preview checks live declarations without whole-site audits and recovers fr
     }
   } finally {
     if(server.exitCode===null){const exited=new Promise(resolve=>server.once('exit',resolve));server.kill();await exited;}
-    for(const fixture of [file,...audits])fs.rmSync(fixture);
+    for(const fixture of [file,hidden,item,all,...audits])fs.rmSync(fixture);
   }
 });
 

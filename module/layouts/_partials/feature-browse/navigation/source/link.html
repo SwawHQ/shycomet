@@ -1,0 +1,11 @@
+{{- /* A sortable column is published by its own page. Consumers only
+       need its stable address. Read-only ancestors have no list renderer. */ -}}
+{{- $config := partial "feature-browse/collection/config.html" (dict "page" .) -}}
+{{- if not $config.sortable -}}
+  {{- return partialCached "./fallback-model.html" . .Language.Lang .Path -}}
+{{- end -}}
+{{- $source := partial "feature-browse/collection/source.html" (dict "page" . "config" $config) -}}
+{{- $target := partial "./target.html" (dict "lang" .Language.Lang "path" $source.logicalPath) -}}
+{{- /* relURL decodes literal percent signs in a deployment prefix. */ -}}
+{{- $url := printf "%s/%s" (strings.TrimSuffix "/" .Site.BaseURL) $target -}}
+{{- return (dict "source" $source "payloadResource" (dict "Permalink" $url)) -}}

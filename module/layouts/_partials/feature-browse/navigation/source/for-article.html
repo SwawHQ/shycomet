@@ -1,0 +1,40 @@
+{{- $page := . -}}
+{{- $links := partialCached "feature-browse/directory/links.html" .Site .Language.Lang -}}
+{{- $owners := index $links.incoming .Path | default slice -}}
+{{- if and .Parent (isset $links.groups .Parent.Path) (ne (index (.Params.build | default dict) "list") "never") -}}
+  {{- $owners = $owners | append .Parent -}}
+{{- end -}}
+{{- $selected := slice -}}
+{{- $covered := newScratch -}}
+{{- range $owner := $owners -}}
+  {{- if and (not $owner.Params.aggregate) (partial "feature-browse/is-rendered-html.html" $owner) -}}
+    {{- $config := partial "feature-browse/collection/config.html" (dict "page" $owner) -}}
+    {{- if $config.sortable -}}{{- $selected = $selected | append $owner -}}{{- end -}}
+  {{- end -}}
+  {{- /* A physical or referenced member also belongs to each aggregate
+         of that branch. A time tree assigns it to just one direct list. */ -}}
+  {{- range (slice $owner | append $owner.Ancestors) -}}
+    {{- range $view := index $links.aggregates .Path -}}
+      {{- with $view.range -}}
+        {{- if or ($page.Lastmod.Before .start) (not ($page.Lastmod.Before .end)) -}}{{- continue -}}{{- end -}}
+        {{- /* collection/members validates that nested ranges partition the
+               same source. A child takes its rows out of the parent list. */ -}}
+        {{- with $view.page.Parent -}}
+          {{- if eq .Layout "page-collection-directory-all" -}}{{- $covered.Set .Path true -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $selected = $selected | append $view.page -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $sources := slice -}}
+{{- range $view := sort (uniq $selected) "RelPermalink" -}}
+  {{- if $covered.Get $view.Path -}}{{- continue -}}{{- end -}}
+  {{- $column := partialCached "./link.html" $view $view.Language.Lang $view.Path -}}
+  {{- $columns := slice -}}
+  {{- range where $view.Ancestors.Reverse "Kind" "section" -}}
+    {{- $columns = $columns | append (partialCached "./link.html" . .Language.Lang .Path) -}}
+  {{- end -}}
+  {{- $sources = $sources | append (dict "logicalPath" $column.source.logicalPath "columns" $columns "currentColumn" $column) -}}
+{{- end -}}
+{{- return $sources -}}

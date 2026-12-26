@@ -1,114 +1,43 @@
 {{- $site := . -}}
-{{- $sections := partial "./sections.html" $site.Home -}}
-{{- $known := newScratch -}}
-{{- range $sections -}}{{- $known.Set .Path true -}}{{- end -}}
+{{- $tree := partialCached "./tree.html" $site $site.Language.Lang -}}
+{{- $sections := $tree.sections -}}
 {{- range $site.Pages -}}
-  {{- /* Known parents already have a complete chain back to the home page. */ -}}
-  {{- $parent := .Parent -}}
-  {{- if not (and $parent ($known.Get $parent.Path)) -}}
-    {{- range .Ancestors.Reverse -}}
-      {{- if and (eq .Kind "section") (not ($known.Get .Path)) -}}
-        {{- $found := slice . -}}
-        {{- range partial "./sections.html" . -}}{{- $found = $found | append . -}}{{- end -}}
-        {{- range $found -}}
-          {{- if not ($known.Get .Path) -}}{{- $known.Set .Path true -}}{{- $sections = $sections | append . -}}{{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if and (isset .Params "refs") (not ($known.Get .Path)) -}}
+  {{- if and (isset .Params "refs") (not (isset $tree.groups .Path)) -}}
     {{- $checked := partial "./refs.html" . -}}
   {{- end -}}
 {{- end -}}
-{{- $sections = sort $sections "Path" -}}
 {{- $index := newScratch -}}
 {{- range slice "direct" "recursive" "incoming" -}}{{- $index.Set . dict -}}{{- end -}}
 {{- /* Direct members are posted to all physical ancestors, including mapped
        articles. Only an aggregate below a section can add a different tree. */ -}}
 {{- $hasAggregate := newScratch -}}
-{{- $groups := newScratch -}}
 {{- $preview := $site.Store.Get "shycomet.preview.discovery" -}}
 {{- $membership := newScratch -}}
 {{- range $section := $sections -}}
-  {{- $members := slice -}}
-  {{- range $section.RegularPages -}}
-    {{- if partial "feature-browse/is-rendered-html.html" . -}}
-      {{- $members = $members | append . -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $all := and $preview (eq (len $members) (len $section.RegularPages)) -}}
-  {{- $refs := slice -}}
-  {{- with partial "./refs.html" $section -}}
-    {{- $source := printf "%s params.refs" $section.Path -}}
-    {{- $seen := newScratch -}}
-    {{- range $ref := . -}}
-      {{- if ne (printf "%T" $ref) "string" -}}
-        {{- errorf "Build failed: %s must contain only absolute content path strings." $source -}}
-        {{- continue -}}
-      {{- end -}}
-      {{- $path := strings.TrimSuffix "/" $ref -}}
-      {{- if or (not (hasPrefix $path "/")) (eq $path "") (ne (path.Clean $path) $path) (findRE `[\\?#:\s]` $path) -}}
-        {{- errorf "Build failed: %s ref %q must be an absolute content path without a query, fragment or parent segments." $source $ref -}}
-        {{- continue -}}
-      {{- end -}}
-      {{- if $seen.Get $path -}}
-        {{- errorf "Build failed: %s has duplicate ref %q." $source $ref -}}
-        {{- continue -}}
-      {{- end -}}
-      {{- $seen.Set $path true -}}
-      {{- $usable := false -}}
-      {{- $invalid := false -}}
-      {{- range hugo.Sites -}}
-        {{- with .GetPage $path -}}
-          {{- if ne .Path $path -}}
-            {{- errorf "Build failed: %s ref %q must use the logical content path %q, without a language suffix or file extension." $source $ref .Path -}}
-            {{- $invalid = true -}}
-          {{- end -}}
-          {{- if ne .Kind "page" -}}
-            {{- errorf "Build failed: %s ref %q must target a regular article, not %s." $source $ref .Kind -}}
-            {{- $invalid = true -}}
-          {{- else -}}
-            {{- if partial "feature-browse/is-rendered-html.html" . -}}
-              {{- $usable = true -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if $invalid -}}{{- continue -}}{{- end -}}
-      {{- if not $usable -}}
-        {{- errorf "Build failed: %s cannot resolve ref %q to a rendered article in any language." $source $ref -}}
-        {{- continue -}}
-      {{- end -}}
-      {{- with $site.GetPage $path -}}
-        {{- $target := . -}}
-        {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
-        {{- if eq .Parent $section -}}
-          {{- errorf "Build failed: %s ref %q duplicates a physical child article." $source $ref -}}
-          {{- continue -}}
-        {{- end -}}
-        {{- $members = $members | append $target -}}
-        {{- if $preview -}}{{- $refs = $refs | append $target.Path -}}{{- end -}}
-        {{- $incoming := index ($index.Get "incoming") $target.Path | default slice -}}
-        {{- $index.SetInMap "incoming" $target.Path ($incoming | append $section) -}}
-      {{- end -}}
-    {{- end -}}
+  {{- $group := partial "./direct.html" $section -}}
+  {{- $members := $group.direct -}}
+  {{- range $group.refs -}}
+    {{- $incoming := index ($index.Get "incoming") . | default slice -}}
+    {{- $index.SetInMap "incoming" . ($incoming | append $section) -}}
   {{- end -}}
   {{- $index.SetInMap "direct" $section.Path $members -}}
-  {{- if $preview -}}{{- $membership.Set $section.Path (dict "all" $all "refs" $refs) -}}{{- end -}}
-  {{- $ancestors := slice $section -}}
-  {{- range $section.Ancestors -}}{{- if eq .Kind "section" -}}{{- $ancestors = $ancestors | append . -}}{{- end -}}{{- end -}}
-  {{- range $ancestors -}}
-    {{- if and $section.Params.aggregate (ne .Path $section.Path) -}}{{- $hasAggregate.Set .Path true -}}{{- end -}}
-    {{- if and $preview $members -}}{{- $groups.Add .Path (slice $section.Path) -}}{{- end -}}
-    {{- $recursive := index ($index.Get "recursive") .Path | default slice -}}
-    {{- $recursive = $recursive | append $members -}}
-    {{- $index.SetInMap "recursive" .Path $recursive -}}
-  {{- end -}}
+  {{- if $preview -}}{{- $membership.Set $section.Path (dict "all" $group.all "refs" $group.refs) -}}{{- end -}}
 {{- end -}}
-{{- range $path, $members := $index.Get "recursive" -}}
+{{- $direct := $index.Get "direct" -}}
+{{- range $path, $sections := $tree.groups -}}
+  {{- $members := slice -}}
+  {{- $groups := slice -}}
+  {{- range $sections -}}
+    {{- if and .Params.aggregate (ne .Path $path) -}}{{- $hasAggregate.Set $path true -}}{{- end -}}
+    {{- $rows := index $direct .Path -}}
+    {{- if $rows -}}
+      {{- $members = $members | append $rows -}}
+      {{- if $preview -}}{{- $groups = $groups | append .Path -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
   {{- $index.SetInMap "recursive" $path (uniq $members) -}}
   {{- if $preview -}}
-    {{- $membership.SetInMap $path "groups" ($groups.Get $path | default slice) -}}
+    {{- $membership.SetInMap $path "groups" $groups -}}
     {{- $membership.SetInMap $path "hasAggregateDescendant" ($hasAggregate.Get $path | default false) -}}
   {{- end -}}
 {{- end -}}

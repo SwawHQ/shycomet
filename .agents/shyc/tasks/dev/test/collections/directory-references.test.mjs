@@ -284,8 +284,10 @@ test('non-sortable ancestors publish shared path rows without inline sibling lis
     assert.equal(column.payload.sortVariant,'');assert.equal(column.payload.rows.length,2);
     assert.equal(column.payload.rows.find(row=>row.href==='/p/plain-second/').icon,'tag');
     assert.ok(!data.columns['/all/'].rows.some(row=>row.icon==='tag'));
-    assert.ok(extractStartTags(html,'symbol').some(tag=>extractTagAttribute(tag,'id')==='icon-tag'),
-      'An article must register the SVG used by its sibling in a non-sortable ancestor.');
+    const hasTag=markup=>extractStartTags(markup,'symbol').some(tag=>extractTagAttribute(tag,'id')==='icon-tag');
+    const fragment=read(data.columnURLs['/library/plain/'],'',destination);
+    assert.ok(hasTag(JSON.parse(fragment)),'The fallback column contains the SVG used by its own rows.');
+    assert.ok(!hasTag(html),'The article does not embed its sibling’s SVG.');
     assert.equal(extractTagAttribute(extractStartTags(html,'html')[0],'data-has-breadcrumb-columns'),'true');
     assert.ok(!extractStartTags(html,'nav').some(tag=>extractTagAttribute(tag,'data-breadcrumb-column')));
     const manifest=data.navigation;

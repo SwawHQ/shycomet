@@ -22,4 +22,24 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return $owner.Params.refs -}}
+{{- $paths := slice -}}
+{{- $source := printf "%s params.refs" .Path -}}
+{{- $seen := newScratch -}}
+{{- range $ref := $owner.Params.refs -}}
+  {{- if ne (printf "%T" $ref) "string" -}}
+    {{- errorf "Build failed: %s must contain only absolute content path strings." $source -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $path := strings.TrimSuffix "/" $ref -}}
+  {{- if or (not (hasPrefix $path "/")) (eq $path "") (ne (path.Clean $path) $path) (findRE `[\\?#:\s]` $path) -}}
+    {{- errorf "Build failed: %s ref %q must be an absolute content path without a query, fragment or parent segments." $source $ref -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if $seen.Get $path -}}
+    {{- errorf "Build failed: %s has duplicate ref %q." $source $ref -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $seen.Set $path true -}}
+  {{- $paths = $paths | append $path -}}
+{{- end -}}
+{{- return $paths -}}

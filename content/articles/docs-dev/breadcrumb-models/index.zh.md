@@ -24,6 +24,8 @@ description: 说明内容归属、构建模型与共享导航片段的边界。
 
 根导航、主列表与正文保留在页面 HTML 中。每个导航列按语言和栏目路径确定固定地址，JSON 文件中保存 HTML 片段。页面只携带所需列索引。共享片段提供内容和默认排序，不保存用户状态。
 
+普通预览和全量构建中，可排序栏目生成自己的导航片段，主列表复用同一组条目。文章根据所属栏目、`params.refs` 和汇总范围确定可用来源，沿各自的祖先路径计算片段地址。反向索引只读栏目声明，避免某篇文章的正文修改触发其他文章重新渲染。
+
 主列表保留实际数量和日期。面包屑按子栏目的数量或日期排序时，片段记录排序名次，同值按名称决定先后。产品列按日期混排栏目和产品时，两者共用一组名次。只要各项排序结果和显示内容保持不变，下级数量或日期的变化就不会改变上层片段的内容。
 
 以下路径相对 `module/`。
@@ -31,7 +33,9 @@ description: 说明内容归属、构建模型与共享导航片段的边界。
 | 修改内容 | 入口 |
 | --- | --- |
 | 真实路径与结构面包屑 | `layouts/_partials/feature-browse/navigation/breadcrumb/model.html` |
-| 列模型与共享片段 | `layouts/_partials/feature-browse/navigation/source/models.html`、`fragment.html` |
+| 栏目声明与反向引用 | `layouts/_partials/feature-browse/directory/links.html` |
+| 文章来源与列地址 | `layouts/_partials/feature-browse/navigation/source/for-article.html`、`link.html` |
+| 列模型与共享片段 | `layouts/_partials/feature-browse/navigation/source/page-model.html`、`fragment.html` |
 | 面包屑排序名次 | `layouts/_partials/feature-browse/navigation/source/sort-ranks.html` |
 | 片段发布与页面索引 | `layouts/_partials/feature-browse/navigation/source/publish.html`、`pack.html` |
 | 索引读取与来源选择 | `assets/js/browse/navigation-source.js` |

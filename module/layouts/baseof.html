@@ -36,6 +36,7 @@
        content. Check the current page here and its ancestors in navigation/model.
        Full builds and check/content/structure also audit non-HTML content. */ -}}
 {{- if not hugo.IsServer -}}
+  {{- $directory := partialCached "feature-browse/directory/index.html" .Site .Language.Lang -}}
   {{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
   {{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
 {{- end -}}
@@ -69,9 +70,8 @@
     <link rel="canonical" href="{{ .Permalink }}">
     {{- if $navigation.sortable -}}
       {{- partial "feature-browse/collection/prefetch.html" (dict
-        "page" . "columns_by_href" $navigation.columns_by_href
+        "page" .
         "has_breadcrumb_columns" $navigation.has_breadcrumb_columns "runtime" $navigation.runtime
-        "navigation" $navigation.data
       ) -}}
     {{- end -}}
     {{- with .Params.robots }}
