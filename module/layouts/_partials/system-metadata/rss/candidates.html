@@ -10,9 +10,9 @@
 {{- else -}}
   {{- $pages = .Pages -}}
 {{- end -}}
-{{- if (partialCached "entry-baseof/preview-data.html" . "session").languages -}}
-  {{- /* The where filters alone can miss preview dependencies. Read each candidate's
-         date so even an article outside the limit can enter the next feed. */ -}}
+{{- if hugo.IsServer -}}
+  {{- /* Filtering and sorting don't track every page. An article below the
+         limit can enter the feed without changing the section's latest date. */ -}}
   {{- range $pages -}}{{- $date := .Date -}}{{- end -}}
 {{- end -}}
 {{- $pages = where (where $pages "Layout" "page-article-rss") "IsPage" true -}}

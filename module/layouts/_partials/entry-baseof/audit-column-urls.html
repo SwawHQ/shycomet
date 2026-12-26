@@ -12,10 +12,16 @@
 {{- end -}}
 {{- /* baseof caches this audit by language. Per-page cache keys here can evict the audit itself. */ -}}
 {{- $verified := newScratch -}}
-{{- range $page := uniq ($pages | append $extra) -}}
+{{- /* Hugo 0.173 stops on errorf. Finish checking ancestor URLs and collect
+       the affected pages before reporting navigation errors. */ -}}
+{{- $problems := slice -}}
+{{- range $page := uniq ($extra | append $pages) -}}
   {{- partial "feature-browse/collection/assert-url.html" $page -}}
-  {{- partial "feature-browse/navigation/assert-structure.html" (dict "page" $page "verified" $verified) -}}
+  {{- with partial "feature-browse/navigation/assert-structure.html" (dict "page" $page "verified" $verified) -}}
+    {{- $problems = $problems | append . -}}
+  {{- end -}}
 {{- end -}}
+{{- if $problems -}}{{- errorf "%s" (delimit $problems "\n") -}}{{- end -}}
 {{- if .Store.Get "shycomet.preview.discovery" -}}
   {{- .Store.Set "shycomet.preview.verified" $verified -}}
 {{- end -}}

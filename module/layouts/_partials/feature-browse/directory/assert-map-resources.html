@@ -7,20 +7,29 @@
   {{- /* Use the index's physical directory, not a logical path shadowed by project files. */ -}}
   {{- $root := printf "%s/" (path.Clean hugo.WorkingDir) -}}
   {{- $expected := path.Join (path.Dir .File.Filename) "_map.toml" -}}
-  {{- /* shortcut: reject shadowed external mounts until Hugo exposes direct mounted-file reads. */ -}}
+  {{- /* os.Stat no longer exposes the physical path. os.ReadDir lists only
+         the project, which takes precedence over the content mount. */ -}}
   {{- if not (hasPrefix $expected $root) -}}
     {{- $logical := path.Join .File.Dir "_map.toml" -}}
     {{- with os.Stat $logical -}}
-      {{- if eq (path.Clean .Meta.Filename) $expected -}}
-        {{- $maps = $maps | append (dict "Name" "_map.toml" "Content" (os.ReadFile $logical)) -}}
-      {{- else -}}
-        {{- errorf "Build failed: %s is shadowed by %s; cannot resolve the mounted reference file safely." $logical .Meta.Filename -}}
+      {{- range os.ReadDir (path.Dir $logical) -}}
+        {{- if eq (lower .Name) "_map.toml" -}}
+          {{- errorf "Build failed: %s is shadowed by a project file; cannot resolve the mounted reference file safely." $logical -}}
+        {{- end -}}
       {{- end -}}
+      {{- $maps = $maps | append (dict "Name" "_map.toml" "Content" (os.ReadFile $logical)) -}}
     {{- end -}}
   {{- else -}}
     {{- $file := strings.TrimPrefix $root $expected -}}
     {{- range os.ReadDir (path.Dir $file) -}}
       {{- if and (not .IsDir) (eq .Name "_map.toml") -}}
+        {{- /* Hugo tracks the dependency on .Name, not resources.Get alone.
+             Read the map from content even if a same-named asset exists. */ -}}
+        {{- if and hugo.IsServer (hasPrefix $file "content/") -}}
+          {{- with resources.Get (path.Join "shycomet-maps" (strings.TrimPrefix "content/" $file)) -}}
+            {{- $watch := .Name -}}
+          {{- end -}}
+        {{- end -}}
         {{- $maps = $maps | append (dict "Name" "_map.toml" "Content" (os.ReadFile $file)) -}}
       {{- end -}}
     {{- end -}}

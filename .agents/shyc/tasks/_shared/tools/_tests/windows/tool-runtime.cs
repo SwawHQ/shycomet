@@ -40,7 +40,7 @@ public static class ShyCometFixtureRuntime {
             Console.WriteLine(File.Exists(versionFile) ? File.ReadAllText(versionFile) : name == "git" ? "git version 2.56.0.windows.2" : name == "gh" ? "gh version 2.98.0 (2026-08-20)\nhttps://github.com/cli/cli/releases/tag/v2.98.0" : name == "node" ? "v24.20.0" : "1.4.2"); return 0;
         }
         if (args.Length == 1 && args[0] == "version") {
-            Console.WriteLine(File.Exists(versionFile) ? File.ReadAllText(versionFile) : name == "go" ? "go version go1.27.1 windows/amd64" : "hugo v0.172.3-d01456ef2b windows/amd64"); return 0;
+            Console.WriteLine(File.Exists(versionFile) ? File.ReadAllText(versionFile) : name == "go" ? "go version go1.27.1 windows/amd64" : "hugo v0.173.1-8549464 windows/amd64"); return 0;
         }
         if (name == "go" && args.Length == 2 && args[0] == "env" && args[1] == "GOROOT") {
             Console.WriteLine(Path.GetDirectoryName(directory)); return 0;

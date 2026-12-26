@@ -85,7 +85,7 @@ test('missing covers prefer SVG, fall back to ICO, and fail without both',()=>{
   write(config,original.replace('source = "assets"\ntarget = "assets"','source = '+JSON.stringify(assets.replaceAll('\\','/'))+'\ntarget = "assets"'));
   fs.rmSync(path.join(assets,'site/favicon.link.svg'));passed(build());
   assert.match(home(),/class=.?wall-placeholder-icon[^>]*favicon[^>]*\.ico/);
-  fs.rmSync(path.join(assets,'site/favicon.ico'));const result=build();assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/Wall: provide assets\/site\/favicon/);
+  fs.rmSync(path.join(assets,'site/favicon.ico'));const result=build();assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/(?:Wall:|missing favicon resource;) provide assets\/site\/favicon/);
  } finally {write(config,original);passed(build());}
 });
 test('wall validates options and can switch the home back to navigation',()=>{

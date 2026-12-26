@@ -20,27 +20,28 @@
     {{- if not $known -}}
       {{- $nodes = where $page.Ancestors.Reverse "Kind" "section" | append $page -}}
     {{- end -}}
-    {{- $valid := true -}}
+    {{- $problems := slice -}}
     {{- range $node := $nodes -}}
       {{- if eq $node.Kind "section" -}}
         {{- if not $node.File -}}
-          {{- $valid = false -}}
-          {{- errorf "Public navigation: %s requires _index.md for section %q." $name $node.Path -}}
+          {{- $problems = $problems | append (printf "Public navigation: %s requires _index.md for section %q." $name $node.Path) -}}
         {{- end -}}
         {{- if not (partial "feature-browse/is-rendered-html.html" $node) -}}
-          {{- $valid = false -}}
-          {{- errorf "Public navigation: %s requires an HTML page for section %q; hidden intermediate sections are not supported." $name $node.Path -}}
+          {{- $problems = $problems | append (printf "Public navigation: %s requires an HTML page for section %q; hidden intermediate sections are not supported." $name $node.Path) -}}
         {{- end -}}
       {{- end -}}
       {{- $parentPath := "/" -}}
       {{- with $node.Parent -}}{{- $parentPath = .Path -}}{{- end -}}
       {{- if ne (path.Dir $node.Path) $parentPath -}}
-        {{- $valid = false -}}
-        {{- errorf "Public navigation: %s skips a section between %q and %q; add _index.md to each directory." $name $parentPath $node.Path -}}
+        {{- $problems = $problems | append (printf "Public navigation: %s skips a section between %q and %q; add _index.md to each directory." $name $parentPath $node.Path) -}}
       {{- end -}}
-      {{- if and $verified $valid (eq $node.Kind "section") -}}
+      {{- if and $verified (not $problems) (eq $node.Kind "section") -}}
         {{- $verified.Set $node.Path true -}}
       {{- end -}}
+    {{- end -}}
+    {{- if $problems -}}
+      {{- if $verified -}}{{- return $problems -}}{{- end -}}
+      {{- errorf "%s" (delimit $problems "\n") -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

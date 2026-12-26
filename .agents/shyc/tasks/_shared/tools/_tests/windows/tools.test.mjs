@@ -119,7 +119,7 @@ test('Hugo accepts unified archives and checks the version and target platform',
     expect(await versionMatches(root,hugo.tool)).toBe(true);
     expect(await inspect('hugo',executable)).toMatchObject({version:hugo.tool.version});
   }
-  for(const text of ['v0.172.2 windows/amd64', 'v0.172.3 linux/amd64', 'v0.172.3+invalid windows/amd64']){
+  for(const text of ['v0.172.3 windows/amd64', `v${hugo.tool.version} linux/amd64`, `v${hugo.tool.version}+invalid windows/amd64`]){
     fs.writeFileSync(versionFile,'hugo '+text);
     expect(await versionMatches(root,hugo.tool)).toBe(false);
     expect(await inspect('hugo',executable)).toBeNull();

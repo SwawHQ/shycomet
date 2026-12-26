@@ -889,7 +889,7 @@ test('invalid and retired policy fields fail the build instead of silently chang
     ['old-platform','[edgeone]\nhugoVersion = "0.156.0"',/unknown field/],
     ['old-route','[[routes]]\npath = "/*"\nscope = "asset"',/unknown field/],
     ['old-headers','[[routes]]\npath = "/*"\nheaders.Cache-Control = "no-cache"',/unknown field/],
-    ['platform-field','[platform.edgeone.makers]\nheaders = "invalid"',/unsupported platform/],
+    ['platform-field','[platform.edgeone.makers]\nenabled = true\nheaders = "invalid"',/unsupported platform/],
     ['vendor-only','[platform.edgeone]\nnodeVersion = "22.11.0"',/unsupported platform/],
     ['wrong-product','[platform.edgeone.pages]\nnodeVersion = "22.11.0"',/unsupported platform/],
     ['missing-enabled','[platform.cloudflare.pages]\n',/enabled must be a boolean/],

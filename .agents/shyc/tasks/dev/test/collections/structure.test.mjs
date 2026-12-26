@@ -74,12 +74,12 @@ test('each collection layout rejects an ordinary index page',()=>{
 });
 
 test('ordinary Markdown, inherited layouts and unlisted or unrendered pages cannot bypass the section rule',()=>{
-  changed(content('probe.md'),collection('page-collection-directory-name-only'),rejected);
-  changed(content('probe/index.md'),collection('page-collection-directory-all','build: {list: never}\n'),rejected);
-  changed(content('probe/index.md'),collection('page-collection-directory-all','build: {render: never}\n'),rejected);
+  changed(content('probe.md'),collection('page-collection-directory-name-only','url: p/probe/\n'),rejected);
+  changed(content('probe/index.md'),collection('page-collection-directory-all','url: p/probe/\nbuild: {list: never}\n'),rejected);
+  changed(content('probe/index.md'),collection('page-collection-directory-all','url: p/probe/\nbuild: {render: never}\n'),rejected);
   const home=content('_index.md'),original=fs.readFileSync(home,'utf8');
   write(home,original.replace('---\n','---\ncascade:\n  - target: {kind: page, path: /probe}\n    layout: page-collection-directory-name-only\n'));
-  try {changed(content('probe/index.md'),'---\ntitle: Inherited\nparams: {slots: []}\n---\n',rejected);}
+  try {changed(content('probe/index.md'),'---\ntitle: Inherited\nurl: p/probe/\nparams: {slots: []}\n---\n',rejected);}
   finally {write(home,original);}
 });
 

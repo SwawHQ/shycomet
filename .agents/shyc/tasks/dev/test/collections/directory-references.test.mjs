@@ -1,3 +1,4 @@
+import {previewConfigArgs} from '../../../server/run.mjs';
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
-import {fixtureEnvironment,fixtureSiteMounts,directoryPage,fixtureSiteFiles,fixtureSitePages} from '../fixtures/site.mjs';
+import {fixtureEnvironment,directoryPage,fixtureSiteFiles,fixtureSitePages} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {inspect as inspectSitemap} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
@@ -49,7 +50,7 @@ before(()=>{
     '[minify]\ndisableJS=true\n[params.appearance]\npalette="site/theme.css"\n[languages.en]\nlabel="English"\nweight=1\n[languages.zh]\nlabel="中文"\nweight=2\n[languages.ar]\nlabel="العربية"\ndirection="rtl"\nweight=3\n'+
     '[taxonomies]\n[[cascade]]\n[cascade.build]\npublishResources=false\n[outputs]\nhome=["HTML","RSS","LLMS","DIRECTORY"]\nsection=["HTML","RSS"]\npage=["HTML"]\n'+
     '[outputFormats.LLMS]\nmediaType="text/plain"\nbaseName="llms"\nisPlainText=true\nnotAlternative=true\n'+
-    '[outputFormats.DIRECTORY]\nmediaType="application/json"\nbaseName="directory"\nisPlainText=true\nnotAlternative=true\n'+fixtureSiteMounts);
+    '[outputFormats.DIRECTORY]\nmediaType="application/json"\nbaseName="directory"\nisPlainText=true\nnotAlternative=true\n');
   write(path.join(source,'layouts/home.directory.json'),
     '{{- $index := partialCached "feature-browse/directory/index.html" .Site .Site.Language.Lang -}}'+
     '{{- $out := dict -}}{{- range $kind := slice "direct" "recursive" "incoming" -}}{{- $groups := dict -}}'+
@@ -556,7 +557,7 @@ test('reference validation rejects malformed, ambiguous, redundant and missing t
     fs.rmSync(path.join(source,'content/library/original/_map.toml'));
     write(path.join(source,'content/library/original/collision/index.md'),article('Collision','url: p/item/'));
     const collision=build(source,path.join(work,'collision'));
-    assert.notEqual(collision.status,0);assert.match(collision.stdout+collision.stderr,/Duplicate target paths/i,'Two real pages with one canonical URL must fail.');
+    assert.notEqual(collision.status,0);assert.match(collision.stdout+collision.stderr,/duplicate entry key="\/p\/item\/" for href="\/p\/item\/" and href="\/p\/item\/"/,'Two real pages with one canonical URL must fail.');
   } finally {
     write(file,original);fs.rmSync(path.join(source,'content/library/original/_map.toml'),{force:true});
     fs.rmSync(path.join(source,'content/library/original/collision'),{recursive:true,force:true});
@@ -787,7 +788,7 @@ test('explicit article URLs survive moves to a new root and reject conflicting U
     }
     write(path.join(source,'content/library/other-intro/index.md'),article('Introduction','url: p/item/'));
     const collision=build(source,path.join(work,'flat-collision'));
-    assert.notEqual(collision.status,0);assert.match(collision.stdout+collision.stderr,/Duplicate target paths/i);
+    assert.notEqual(collision.status,0);assert.match(collision.stdout+collision.stderr,/duplicate entry key="\/p\/item\/" for href="\/p\/item\/" and href="\/p\/item\/"/);
     write(path.join(source,'content/library/other-intro/index.md'),article('Introduction','url: p/item-2/'));
     passed(build(source,path.join(work,'flat-disambiguated')));
   } finally {
@@ -951,6 +952,27 @@ test('reference directories follow resource publishing and identify unlisted anc
   }
 });
 
+test('preview mounts only section maps as assets and respects site mounts',()=>{
+  const site=path.join(work,'map-mount');
+  const config=path.join(site,'hugo.toml');
+  write(config,'baseURL="https://example.test/"\n');
+  write(path.join(site,'assets/site.txt'),'asset');
+  write(path.join(site,'content/library/_index.zh.md'),directoryPage('Library'));
+  write(path.join(site,'content/library/_map.toml'),refs([]));
+  write(path.join(site,'content/library/other.toml'),'private=true');
+  write(path.join(site,'layouts/home.html'),'{{ range resources.Match "**" }}{{ .Name }}|{{ end }}');
+  const defaults=previewConfigArgs(site,{},{assetdir:'assets',contentdir:'content'});
+  function assets(){
+    passed(spawnSync(toolExecutable('hugo'),[...defaults,'--noBuildLock','--enableGitInfo=false'],
+      {cwd:site,env:fixtureEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true}));
+    return read('/','index.html',path.join(site,'public')).trim().split('|').filter(Boolean).sort();
+  }
+  assert.deepEqual(assets(),['/shycomet-maps/library/_map.toml','/site.txt']);
+  write(path.join(site,'custom/custom.txt'),'custom');
+  fs.appendFileSync(config,'[[module.mounts]]\nsource="custom"\ntarget="assets"\n');
+  assert.deepEqual(assets(),['/custom.txt']);
+});
+
 test('preview updates mapped dates, references and target URLs and reloads renamed section trees',async()=>{
   const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
@@ -960,8 +982,11 @@ test('preview updates mapped dates, references and target URLs and reloads renam
   write(path.join(translated,'_index.zh.md'),directoryPage('Chinese preview'));
   write(translatedMap,refs(['/library/original/item']));
   let logs='';
+  // A same-named asset must not supply the map used in preview.
+  write(path.join(source,'assets/shycomet-maps/library/preview-translated/_map.toml'),refs(['/library/original/second']));
+  const defaults=previewConfigArgs(source,{},{assetdir:'assets',contentdir:'content'});
   function start() {
-    const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
+    const server=spawn(toolExecutable('hugo'),['server',...defaults,'--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
       {cwd:source,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
     server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});return server;
   }

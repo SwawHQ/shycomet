@@ -1,0 +1,10 @@
+# Shared maps can be absent from .Resources on translated-only sections.
+# Watch those files as template inputs without publishing them.
+[[module.mounts]]
+source = "content"
+target = "assets/shycomet-maps"
+files = ["**/_map.toml"]
+
+[[module.mounts]]
+source = "assets"
+target = "assets"
