@@ -53,7 +53,8 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     const context=await browser.newContext({serviceWorkers:'block'}),page=await context.newPage(),base=server.getBaseUrl();
     const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
     await page.goto(base+'/sub/zh/p/glossary/');
-    const originalWidth=(await page.locator('.page-content').boundingBox()).width;
+    // The two scroll containers reserve different gutters. Compare the reading area.
+    const originalWidth=(await page.locator('#main').boundingBox()).width;
     assert.equal(requests.some(url=>/pagefind|\/search\//.test(url)),false);
     const normal=await context.request.get(base+'/sub/zh/p/glossary/');
     assert(!normal.headers()['content-security-policy'].includes('wasm-unsafe-eval'));
@@ -73,7 +74,7 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     });
     assert.deepEqual(borders,['1px','1px'],'A search field in the first navigation slot keeps its own border.');
     const historyLength=await page.evaluate(()=>history.length);
-    assert.equal((await page.locator('.page-content').boundingBox()).width,originalWidth);
+    assert.equal((await page.locator('#main').boundingBox()).width,originalWidth);
     await input.fill('配置');await page.locator('.search-result').first().waitFor();
     assert.equal(new URL(page.url()).search,'');
     assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('q'),'配置');

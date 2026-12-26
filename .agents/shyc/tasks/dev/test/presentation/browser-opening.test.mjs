@@ -182,14 +182,14 @@ test(name+' animates only the clipped collapse offset without extending the canv
       await page.emulateMedia({reducedMotion});
       const base=server.getBaseUrl()+prefix;
       await page.goto(base+'/p/reference-note/#from=discover/tooling');await waitForBrowse(page);
-      const entry=page.locator('[data-breadcrumb-column-path="/discover/"] [aria-current="page"]');
+      const entry=page.locator('[data-breadcrumb-column-path="/discover/tooling/"] [aria-current="page"]');
       const before=await entry.evaluate((link,rtl)=>{
         const box=link.getBoundingClientRect();
         scrollBy({left:rtl?box.right-document.documentElement.clientWidth-70:box.left+70,behavior:'instant'});
         return scrollX;
       },rtl);
       const box=await entry.boundingBox();
-      await Promise.all([page.waitForURL(base+'/discover/'),page.mouse.click(rtl?box.x+10:box.x+box.width-10,box.y+box.height/2)]);
+      await Promise.all([page.waitForURL(base+'/discover/tooling/'),page.mouse.click(rtl?box.x+10:box.x+box.width-10,box.y+box.height/2)]);
       const result=await page.evaluate(async()=>{
         await window.collapseFinished;
         return {start:window.collapseStart,x:scrollX,width:document.documentElement.scrollWidth,

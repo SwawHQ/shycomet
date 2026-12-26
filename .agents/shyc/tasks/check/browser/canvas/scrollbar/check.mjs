@@ -54,7 +54,7 @@ export async function check({page,baseUrl,options}) {
     for(const state of [resized,active,settled]) {
       assert.equal(state.width,resized.width,'Scrollbar activity must preserve the reading width.');
       assert.equal(state.scrollbar,resized.scrollbar,'Scrollbar activity must preserve the gutter.');
-      assert.ok(Math.abs(state.gap-state.expectedGap)<=1,'Scrollbar activity must preserve the aside gap.');
+      assert.ok(Math.abs(state.gap-resized.expectedGap)<=1,'Scrollbar activity must preserve the aside gap.');
       assert.equal(state.overflowX,0,'Reading content must not overflow horizontally.');
     }
     assert.equal(settled.y,active.y,'Idle must preserve the reading position.');

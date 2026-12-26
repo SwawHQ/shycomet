@@ -126,7 +126,7 @@ for(const loadBrowser of [loadChromium,loadWebkit])test(loadBrowser.name+' selec
       try {
         const page=await context.newPage(),requests=[];page.on('request',request=>{if(request.resourceType()==='image')requests.push(new URL(request.url()).pathname);});
         if(narrow)await page.route('**/*.css',async route=>{
-          const response=await route.fetch();await route.fulfill({response,body:await response.text()+'\n.prose{--prose-max-inline:300px}'});
+          const response=await route.fetch();await route.fulfill({response,body:await response.text()+'\n.prose .md-responsive-image{max-inline-size:300px}'});
         });
         if(narrow)await page.route('**/images/',async route=>{
           const response=await route.fetch(),html=await response.text();assert.ok(html.includes(sizes));
