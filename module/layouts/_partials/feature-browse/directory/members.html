@@ -39,9 +39,10 @@
     {{- end -}}
     {{- if $found -}}
       {{- $recursiveComplete = true -}}
-      {{- /* Keep the full index's order for ties at the RSS limit. */ -}}
+      {{- /* Keep the full index's order for ties at the RSS limit.
+             Caching every descendant here would evict shared partials. */ -}}
       {{- range sort (partial "./sections.html" $page) "Path" -}}
-        {{- $group := partialCached "./direct.html" . .Language.Lang .Path -}}
+        {{- $group := partial "./direct.html" . -}}
         {{- if eq .Path $page.Path -}}
           {{- $direct = $group.direct -}}
         {{- else if .Params.aggregate -}}

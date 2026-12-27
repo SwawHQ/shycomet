@@ -208,15 +208,19 @@ test('unlisted collections cannot bypass their own address check when path slots
   for(const {result,detail} of checks)rejected(result,detail,statuses);
 });
 
-test('preview checks edited column URLs and recovers after removing the override',{timeout:60000},async()=>{
+async function startPreview(t,directory) {
   const probe=net.createServer();
   await listenOnLoopback(probe);
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-  const base='http://127.0.0.1:'+port,file=content('docs/child/_index.md'),original=fs.readFileSync(file,'utf8');
-  write(path.join(source,'hugo.toml'),configuration);
+  const base='http://127.0.0.1:'+port;
   const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload',
-    '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
-    {cwd:source,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
+    '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(directory,'public')],
+    {cwd:directory,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
+  t.after(async()=>{
+    if(server.pid&&server.exitCode===null) {
+      const exited=new Promise(resolve=>server.once('exit',resolve));server.kill();await exited;
+    }
+  });
   let logs='',launchError;
   server.on('error',error=>{launchError=error;});
   server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});
@@ -228,8 +232,39 @@ test('preview checks edited column URLs and recovers after removing the override
       try {if(await check())return;}catch(error){last=error;}
       await delay(100);
     }
-    assert.fail('Column URL preview did not update: '+(last||'')+'\n'+logs);
+    assert.fail('Preview did not update: '+(last||'')+'\n'+logs);
   }
+  return {base,until,get logs(){return logs;}};
+}
+
+test('previewing a large subtree keeps shared partials cached',async t=>{
+  // Render only the probe so no unrelated templates compete for cache entries.
+  const dir=path.join(work,'subtree'),layouts=path.join(dir,'layouts');
+  fs.cpSync(path.join(source,'themes/shycomet/layouts/_partials'),path.join(layouts,'_partials'),{recursive:true});
+  write(path.join(dir,'hugo.toml'),'disableKinds=["rss","taxonomy","term","sitemap","404"]\n');
+  write(path.join(dir,'content/docs/_index.md'),'---\ntitle: Docs\nbuild: {render: link}\n---\n');
+  write(path.join(dir,'content/docs/_content.gotmpl'),`{{ $build := dict "render" "link" "list" "always" }}
+    {{ range seq 1001 }}
+      {{ $.AddPage (dict "path" (printf "c%d" .) "kind" "section" "title" "Child" "build" $build) }}
+    {{ end }}`);
+  write(path.join(layouts,'_partials/cache-marker.html'),'{{ return . }}');
+  write(path.join(layouts,'home.html'),`{{ $docs := site.GetPage "/docs" }}
+    {{ $before := partialCached "cache-marker.html" "before" "shared" }}
+    {{ $members := partial "feature-browse/directory/members.html" $docs }}
+    {{ len $docs.Sections }}:{{ $members.recursiveComplete }}:{{ partialCached "cache-marker.html" "after" "shared" }}`);
+  const {base,until}=await startPreview(t,dir);
+  let html;
+  await until(async()=>{
+    const response=await fetch(base,{signal:AbortSignal.timeout(1500)});
+    html=await response.text();return response.ok;
+  });
+  assert.equal(html.trim(),'1001:true:before');
+});
+
+test('preview checks edited column URLs and recovers after removing the override',{timeout:60000},async t=>{
+  const file=content('docs/child/_index.md'),original=fs.readFileSync(file,'utf8');
+  write(path.join(source,'hugo.toml'),configuration);
+  const preview=await startPreview(t,source),{base,until}=preview;
   async function current(title) {
     const response=await fetch(base+'/docs/child/',{signal:AbortSignal.timeout(1500),headers:{Connection:'close'}});
     return response.status===200&&(await response.text()).includes('<title>'+title+' - Home</title>');
@@ -237,17 +272,14 @@ test('preview checks edited column URLs and recovers after removing the override
   try {
     await until(()=>current('Column'));
     for(const field of ['url','slug']) {
-      const offset=logs.length;
+      const offset=preview.logs.length;
       write(file,original.replace('---\n','---\n'+field+': /changed-column/\n'));
-      await until(()=>new RegExp('Column URL:[^\\r\\n]*\\b'+field+'\\b').test(logs.slice(offset)));
+      await until(()=>new RegExp('Column URL:[^\\r\\n]*\\b'+field+'\\b').test(preview.logs.slice(offset)));
       const title='Recovered '+field;
       write(file,original.replace('title: Column','title: '+title));
       await until(()=>current(title));
     }
   } finally {
-    if(server.exitCode===null) {
-      const exited=new Promise(resolve=>server.once('exit',resolve));server.kill();await exited;
-    }
     write(file,original);
   }
 });
