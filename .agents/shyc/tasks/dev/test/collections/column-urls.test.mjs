@@ -237,28 +237,29 @@ async function startPreview(t,directory) {
   return {base,until,get logs(){return logs;}};
 }
 
-test('previewing a large subtree keeps shared partials cached',async t=>{
-  // Render only the probe so no unrelated templates compete for cache entries.
+test('previewing a large subtree reuses child rows without evicting shared partials',async t=>{
+  // Only the home probe reads the directory. Each visible child needs a row.
   const dir=path.join(work,'subtree'),layouts=path.join(dir,'layouts');
   fs.cpSync(path.join(source,'themes/shycomet/layouts/_partials'),path.join(layouts,'_partials'),{recursive:true});
   write(path.join(dir,'hugo.toml'),'disableKinds=["rss","taxonomy","term","sitemap","404"]\n');
   write(path.join(dir,'content/docs/_index.md'),'---\ntitle: Docs\nbuild: {render: link}\n---\n');
-  write(path.join(dir,'content/docs/_content.gotmpl'),`{{ $build := dict "render" "link" "list" "always" }}
+  write(path.join(layouts,'section.html'),'{{ .Title }}');
+  write(path.join(dir,'content/docs/_content.gotmpl'),`{{ $build := dict "render" "always" "list" "always" }}
     {{ range seq 1001 }}
       {{ $.AddPage (dict "path" (printf "c%d" .) "kind" "section" "title" "Child" "build" $build) }}
     {{ end }}`);
   write(path.join(layouts,'_partials/cache-marker.html'),'{{ return . }}');
   write(path.join(layouts,'home.html'),`{{ $docs := site.GetPage "/docs" }}
     {{ $before := partialCached "cache-marker.html" "before" "shared" }}
-    {{ $members := partial "feature-browse/directory/members.html" $docs }}
-    {{ len $docs.Sections }}:{{ $members.recursiveComplete }}:{{ partialCached "cache-marker.html" "after" "shared" }}`);
+    {{ $rows := partial "feature-browse/collection/rows/section-inputs.html" $docs }}
+    {{ len $rows.children }}:{{ partialCached "cache-marker.html" "after" "shared" }}`);
   const {base,until}=await startPreview(t,dir);
   let html;
   await until(async()=>{
     const response=await fetch(base,{signal:AbortSignal.timeout(1500)});
     html=await response.text();return response.ok;
   });
-  assert.equal(html.trim(),'1001:true:before');
+  assert.equal(html.trim(),'1001:before');
 });
 
 test('preview checks edited column URLs and recovers after removing the override',{timeout:60000},async t=>{

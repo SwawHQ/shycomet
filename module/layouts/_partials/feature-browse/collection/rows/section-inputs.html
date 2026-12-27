@@ -3,8 +3,12 @@
 {{- $direct := $directory.direct -}}
 {{- $children := slice -}}
 {{- range $section := partial "./sections.html" (dict "page" $page "directory" $directory) -}}
-  {{- $membership := partialCached "feature-browse/collection/members.html" $section $section.Language.Lang $section.Path -}}
-  {{- $members := $membership.recursive -}}
+  {{- $members := slice -}}
+  {{- if and $directory.byChild (isset $directory.byChild $section.Path) -}}
+    {{- $members = uniq (index $directory.byChild $section.Path) -}}
+  {{- else -}}
+    {{- $members = (partialCached "feature-browse/collection/members.html" $section $section.Language.Lang $section.Path).recursive -}}
+  {{- end -}}
   {{- $count := len $members -}}
   {{- $dateValue := $section.Lastmod -}}
   {{- /* Read each member so a new maximum invalidates the parent list in

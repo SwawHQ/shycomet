@@ -4,6 +4,7 @@
 {{- end -}}
 {{- $direct := slice -}}
 {{- $recursive := slice -}}
+{{- $byChild := dict -}}
 {{- $found := false -}}
 {{- $recursiveComplete := false -}}
 {{- $unique := false -}}
@@ -39,6 +40,7 @@
     {{- end -}}
     {{- if $found -}}
       {{- $recursiveComplete = true -}}
+      {{- $branches := newScratch -}}
       {{- /* Keep the full index's order for ties at the RSS limit.
              Caching every descendant here would evict shared partials. */ -}}
       {{- range sort (partial "./sections.html" $page) "Path" -}}
@@ -47,9 +49,20 @@
           {{- $direct = $group.direct -}}
         {{- else if .Params.aggregate -}}
           {{- $recursiveComplete = false -}}
+        {{- else if $recursiveComplete -}}
+          {{- /* Group by the declaring section's branch, even for articles
+                 referenced from elsewhere. Keep duplicates across siblings. */ -}}
+          {{- $child := . -}}
+          {{- range .Ancestors -}}
+            {{- if eq .Path $page.Path -}}{{- break -}}{{- end -}}
+            {{- $child = . -}}
+          {{- end -}}
+          {{- $branches.Add $child.Path $group.direct -}}
         {{- end -}}
         {{- $recursive = $recursive | append $group.direct -}}
       {{- end -}}
+      {{- /* Nested aggregates can add members from outside this subtree. */ -}}
+      {{- if $recursiveComplete -}}{{- $byChild = $branches.Values -}}{{- end -}}
     {{- end -}}
   {{- else -}}
     {{- $index := partialCached "./index.html" $page.Site $page.Language.Lang -}}
@@ -76,4 +89,4 @@
   {{- end -}}
 {{- end -}}
 {{- if not $unique -}}{{- $recursive = uniq $recursive -}}{{- end -}}
-{{- return (dict "recursiveComplete" $recursiveComplete "direct" $direct "recursive" $recursive) -}}
+{{- return (dict "recursiveComplete" $recursiveComplete "direct" $direct "recursive" $recursive "byChild" $byChild) -}}
