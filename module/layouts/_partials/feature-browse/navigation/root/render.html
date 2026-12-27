@@ -1,19 +1,8 @@
 {{- $ctx := . -}}
 {{- $defaultHref := "" -}}
 {{- with partial "./item.html" . -}}{{- $defaultHref = .target -}}{{- end -}}
-{{- $items := slice -}}
-{{- $url := "" -}}
-{{- with (.Site.Store.Get "shycomet.preview.view" | default dict).home -}}
-  {{- $url = .RelPermalink -}}
-  {{- $items = $ctx.Site.Store.Get "preview.root.items" | default slice -}}
-  {{- if not $items -}}
-    {{- $items = partialCached "./model.html" $ctx.Site.Home $ctx.Language.Lang -}}
-    {{- $ctx.Site.Store.Set "preview.root.items" $items -}}
-  {{- end -}}
-{{- else -}}
-  {{- $items = partialCached "./model.html" .Site.Home .Language.Lang -}}
-  {{- $url = .Site.Home.RelPermalink -}}
-{{- end -}}
+{{- $items := partialCached "./model.html" .Site.Home .Language.Lang -}}
+{{- $url := .Site.Home.RelPermalink -}}
 {{- $input := "" -}}
 {{- if eq .Layout "page-search" -}}
   {{- $input = partial "system-ui/list/item.html" (dict "control" "search" "title" .Title) -}}

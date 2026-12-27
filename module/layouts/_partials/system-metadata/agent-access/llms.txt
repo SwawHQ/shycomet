@@ -19,11 +19,8 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{ end -}}
 {{- $groups := newScratch -}}
-{{- $incoming := partialCached "feature-browse/directory/incoming.html" $site $site.Language.Lang -}}
-{{- $listing := partialCached "system-metadata/sitemap/order.html" $site $site.Language.Lang -}}
-{{- if not $listing -}}
-  {{- $listing = partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
-{{- end -}}
+{{- $incoming := (partialCached "feature-browse/directory/links.html" $site $site.Language.Lang).incoming -}}
+{{- $listing := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
 {{- range $listing.pages -}}
   {{- $key := .path -}}
   {{- $groups.Add .section (slice $key) -}}

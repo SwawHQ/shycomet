@@ -19,7 +19,7 @@ function site(t){
 test('benchmark rejects invalid counts and options before accessing the site',t=>{
   const dir=site(t);
   const entry=path.resolve(import.meta.dirname,'../entry.mjs');
-  for(const args of [['0'],['10001'],['1.5'],['--compare','--compare'],['--unknown']]){
+  for(const args of [['0'],['10001'],['1.5'],['--compare'],['--unknown']]){
     const result=spawnSync(process.execPath,[entry,...args],{cwd:dir,encoding:'utf8',windowsHide:true});
     assert.equal(result.status,1,result.stderr);
     assert.match(result.stderr,/^\[shyc\] /);

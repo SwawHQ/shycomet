@@ -4,14 +4,6 @@
 {{- $flat := and (eq $config.provider "aggregate") (not $config.time_tree) -}}
 {{- $iconDefaults := partial "system-ui/list/icon-defaults.html" (dict "page" $page) -}}
 {{- $rows := slice -}}
-{{- if $page.Site.Store.Get "shycomet.preview.discovery" -}}
-  {{- /* Discovery only indexes article URLs. The live column owns all row icons. */ -}}
-  {{- $members := partialCached "./members.html" $page $page.Language.Lang $page.Path -}}
-  {{- range $members.direct -}}
-    {{- $rows = $rows | append (dict "kind" "page" "href" .RelPermalink) -}}
-  {{- end -}}
-  {{- return $rows -}}
-{{- end -}}
 {{- if $flat -}}
   {{- $members := partialCached "./members.html" $page $page.Language.Lang $page.Path -}}
   {{- range $members.direct -}}{{- $rows = $rows | append (partial "feature-browse/collection/rows/page.html" (dict "page" .)) -}}{{- end -}}

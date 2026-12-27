@@ -36,6 +36,5 @@
   {{- $resources = $base -}}
   {{- $columns = merge $columns (dict $logicalPath $hash) -}}
 {{- end -}}
-{{- $home := ($ctx.Site.Store.Get "shycomet.preview.view" | default dict).home -}}
-{{- if not $home -}}{{- $home = $ctx.Site.Home -}}{{- end -}}
+{{- $home := $ctx.Site.Home -}}
 {{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns "default" $default "error" (i18n "navigation_load_failed")) -}}

@@ -8,7 +8,6 @@
     {{- $members = $members | append . -}}
   {{- end -}}
 {{- end -}}
-{{- $all := eq (len $members) (len $section.RegularPages) -}}
 {{- $refs := slice -}}
 {{- with partial "./refs.html" $section -}}
   {{- $source := printf "%s params.refs" $section.Path -}}
@@ -48,4 +47,4 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "direct" $members "all" $all "refs" $refs) -}}
+{{- return (dict "direct" $members "refs" $refs) -}}

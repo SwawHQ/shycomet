@@ -16,21 +16,6 @@
 {{- /* A preview can reuse Page.Store after a menu or main list drops an icon. */ -}}
 {{- if hugo.IsServer -}}
   {{- .Store.Delete "used_icons" -}}
-  {{- /* Only the supervised preview can reuse the validated structure.
-         A change of layout, menu order, titles or URLs starts a new site. */ -}}
-  {{- if not (.Site.Store.Get "shycomet.preview.view") -}}
-    {{- $preview := partialCached "entry-baseof/preview-data.html" . "session" -}}
-    {{- if $preview.columns -}}
-      {{- .Site.Store.Set "shycomet.preview.view" (index $preview.languages .Language.Lang) -}}
-    {{- end -}}
-  {{- end -}}
-  {{- /* Only reuse a section whose URL and ancestor chain were checked at
-         discovery. Unknown sections retain the live checks and lookups. */ -}}
-  {{- if .IsSection -}}
-    {{- with index ((.Site.Store.Get "shycomet.preview.view" | default dict).branches | default dict) .Path -}}
-      {{- if eq .href $.RelPermalink -}}{{- $.Store.Set "preview.branch" . -}}{{- end -}}
-    {{- end -}}
-  {{- end -}}
 {{- end -}}
 {{- /* In watch mode a cached site audit makes every caller depend on all
        content. Check the current page here and its ancestors in navigation/model.
@@ -43,7 +28,7 @@
 {{- if or (isset .Params "icon") (isset .Params "list_icon_folder") (isset .Params "list_icon_file") -}}
   {{- /* Site.Pages can omit local and unlisted HTML even in full builds. */ -}}
   {{- $unlisted := in (slice "local" "never") (index (.Params.build | default dict) "list") -}}
-  {{- if or $unlisted (and hugo.IsServer (not (.Site.Store.Get "shycomet.preview.view"))) -}}
+  {{- if or $unlisted hugo.IsServer -}}
     {{- partial "entry-baseof/assert-page-icons.html" . -}}
   {{- end -}}
 {{- end -}}

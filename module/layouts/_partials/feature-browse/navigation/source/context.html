@@ -2,23 +2,15 @@
 {{- if not $ctx -}}
   {{- errorf "Build failed: feature-browse/navigation/source/context.html requires ctx." -}}
 {{- end -}}
-{{- $columnsByHref := dict -}}
 {{- $pageColumn := dict -}}
 {{- $sources := slice -}}
-{{- $preview := (partialCached "entry-baseof/preview-data.html" . "session") -}}
-{{- if $preview.columns -}}
-  {{- $data := index $preview.languages $ctx.Language.Lang -}}
-  {{- $columnsByHref = $data.columns -}}
-  {{- range index $data.sources $ctx.RelPermalink -}}
-    {{- $sources = $sources | append (index $data.chain .) -}}
-  {{- end -}}
-{{- else if $ctx.IsPage -}}
+{{- if $ctx.IsPage -}}
   {{- $sources = partial "./for-article.html" $ctx -}}
 {{- end -}}
 {{- if .config.sortable -}}
   {{- /* Only the owner renders rows. Its main list reuses them even when
          the browser has no reason to preload the column. */ -}}
-  {{- $pageColumn = (partial "./page-model.html" (dict "page" $ctx "skipEntries" true)).currentColumn -}}
+  {{- $pageColumn = partial "./page-model.html" (dict "page" $ctx) -}}
   {{- /* A preview must overwrite the fixed URL when the last row disappears. */ -}}
   {{- if or hugo.IsServer $pageColumn.rows (and $ctx.Params.aggregate $ctx.Pages) -}}
     {{- $_ := $pageColumn.payloadResource.Permalink -}}
@@ -27,6 +19,5 @@
 {{- end -}}
 {{- return (dict
   "page_collection_source" ($pageColumn.source | default dict)
-  "columns_by_href" $columnsByHref
   "browser_sources" $sources
 ) -}}

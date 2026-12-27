@@ -1,7 +1,7 @@
 import {pathToFileURL} from 'node:url';
 
 // Run the existing shyc dev entry point under IPC, including its search and
-// server lifecycle. A lost supervisor must not leave a writer behind.
+// server lifecycle. A stopped benchmark must not leave a writer behind.
 const [entry,...args]=process.argv.slice(2);
 process.argv=[process.execPath,'dev',...args];
 let stopped=false;

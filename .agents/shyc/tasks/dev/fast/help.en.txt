@@ -1,5 +1,0 @@
-shyc dev/fast  #Preview incremental edits locally with manual browser refresh
-
-Uses a private copy in temp_workspace, a random loopback port and no SW.
-Changing section params.refs restarts preview. Pages are unavailable during the rebuild.
-Rerun the command to refresh the search index after incremental article edits.

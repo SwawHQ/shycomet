@@ -1,7 +1,6 @@
 {{- $ctx := . -}}
 {{- $breadcrumbModel := partial "feature-browse/navigation/breadcrumb/model.html" (dict "ctx" $ctx) -}}
-{{- $home := ($ctx.Site.Store.Get "shycomet.preview.view" | default dict).home -}}
-{{- if not $home -}}{{- $home = $ctx.Site.Home -}}{{- end -}}
+{{- $home := $ctx.Site.Home -}}
 {{- $directoryItems := slice -}}
 {{- range $breadcrumbModel.schema_items -}}
   {{- if ne (index . "current") true -}}
@@ -13,7 +12,7 @@
   {{- $directoryBreadcrumbs = $directoryBreadcrumbs | append (dict "items" $directoryItems "reference" "" "home" $home.RelPermalink) -}}
 {{- end -}}
 {{- if $ctx.IsPage -}}
-  {{- $incoming := partialCached "feature-browse/directory/incoming.html" $ctx.Site $ctx.Language.Lang -}}
+  {{- $incoming := (partialCached "feature-browse/directory/links.html" $ctx.Site $ctx.Language.Lang).incoming -}}
   {{- range index $incoming $ctx.Path -}}
     {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
     {{- $breadcrumb := partial "feature-browse/navigation/breadcrumb/model.html" (dict "ctx" .) -}}

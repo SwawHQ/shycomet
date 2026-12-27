@@ -8,72 +8,51 @@
 {{- $found := false -}}
 {{- $recursiveComplete := false -}}
 {{- $unique := false -}}
-{{- $preview := partialCached "entry-baseof/preview-data.html" . "session" -}}
-{{- $data := index ($preview.languages | default dict) $page.Language.Lang -}}
-{{- with index ($data.members | default dict) $page.Path -}}
+{{- if hugo.IsServer -}}
+  {{- /* A local-only subtree behind a hidden ancestor is outside the index.
+         Check the same edges as the full walk, then read only this branch. */ -}}
   {{- $found = true -}}
-  {{- $recursiveComplete = not .hasAggregateDescendant -}}
-  {{- range $key := .groups -}}
-    {{- $section := $page.Site.GetPage $key -}}
-    {{- $group := index $data.members $key -}}
-    {{- $rows := $section.RegularPages -}}
-    {{- if not $group.all -}}
-      {{- $rows = slice -}}
-      {{- range $section.RegularPages -}}
-        {{- if partial "feature-browse/is-rendered-html.html" . -}}{{- $rows = $rows | append . -}}{{- end -}}
-      {{- end -}}
+  {{- range (slice $page | append $page.Ancestors) -}}
+    {{- if and .IsSection (not (in (partial "./children.html" .Parent) .)) -}}
+      {{- $found = false -}}
+      {{- break -}}
     {{- end -}}
-    {{- range $group.refs -}}{{- $rows = $rows | append ($page.Site.GetPage .) -}}{{- end -}}
-    {{- if eq $key $page.Path -}}{{- $direct = $rows -}}{{- end -}}
-    {{- $recursive = $recursive | append $rows -}}
+  {{- end -}}
+  {{- if $found -}}
+    {{- $recursiveComplete = true -}}
+    {{- $branches := newScratch -}}
+    {{- /* Keep the full index's order for ties at the RSS limit.
+           Caching every descendant here would evict shared partials. */ -}}
+    {{- range sort (partial "./sections.html" $page) "Path" -}}
+      {{- $group := partial "./direct.html" . -}}
+      {{- if eq .Path $page.Path -}}
+        {{- $direct = $group.direct -}}
+      {{- else if .Params.aggregate -}}
+        {{- $recursiveComplete = false -}}
+      {{- else if $recursiveComplete -}}
+        {{- /* Group by the declaring section's branch, even for articles
+               referenced from elsewhere. Keep duplicates across siblings. */ -}}
+        {{- $child := . -}}
+        {{- range .Ancestors -}}
+          {{- if eq .Path $page.Path -}}{{- break -}}{{- end -}}
+          {{- $child = . -}}
+        {{- end -}}
+        {{- $branches.Add $child.Path $group.direct -}}
+      {{- end -}}
+      {{- $recursive = $recursive | append $group.direct -}}
+    {{- end -}}
+    {{- /* Nested aggregates can add members from outside this subtree. */ -}}
+    {{- if $recursiveComplete -}}{{- $byChild = $branches.Values -}}{{- end -}}
   {{- end -}}
 {{- else -}}
-  {{- if and hugo.IsServer (not $preview.columns) -}}
-    {{- /* A local-only subtree behind a hidden ancestor is outside the index.
-           Check the same edges as the full walk, then read only this branch. */ -}}
+  {{- $index := partialCached "./index.html" $page.Site $page.Language.Lang -}}
+  {{- if isset $index.direct $page.Path -}}
     {{- $found = true -}}
-    {{- range (slice $page | append $page.Ancestors) -}}
-      {{- if and .IsSection (not (in (partial "./children.html" .Parent) .)) -}}
-        {{- $found = false -}}
-        {{- break -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if $found -}}
-      {{- $recursiveComplete = true -}}
-      {{- $branches := newScratch -}}
-      {{- /* Keep the full index's order for ties at the RSS limit.
-             Caching every descendant here would evict shared partials. */ -}}
-      {{- range sort (partial "./sections.html" $page) "Path" -}}
-        {{- $group := partial "./direct.html" . -}}
-        {{- if eq .Path $page.Path -}}
-          {{- $direct = $group.direct -}}
-        {{- else if .Params.aggregate -}}
-          {{- $recursiveComplete = false -}}
-        {{- else if $recursiveComplete -}}
-          {{- /* Group by the declaring section's branch, even for articles
-                 referenced from elsewhere. Keep duplicates across siblings. */ -}}
-          {{- $child := . -}}
-          {{- range .Ancestors -}}
-            {{- if eq .Path $page.Path -}}{{- break -}}{{- end -}}
-            {{- $child = . -}}
-          {{- end -}}
-          {{- $branches.Add $child.Path $group.direct -}}
-        {{- end -}}
-        {{- $recursive = $recursive | append $group.direct -}}
-      {{- end -}}
-      {{- /* Nested aggregates can add members from outside this subtree. */ -}}
-      {{- if $recursiveComplete -}}{{- $byChild = $branches.Values -}}{{- end -}}
-    {{- end -}}
-  {{- else -}}
-    {{- $index := partialCached "./index.html" $page.Site $page.Language.Lang -}}
-    {{- if isset $index.direct $page.Path -}}
-      {{- $found = true -}}
-      {{- $direct = index $index.direct $page.Path -}}
-      {{- $recursive = index $index.recursive $page.Path -}}
-      {{- if isset $index "hasAggregateDescendant" -}}
-        {{- $unique = true -}}
-        {{- $recursiveComplete = not (index $index.hasAggregateDescendant $page.Path) -}}
-      {{- end -}}
+    {{- $direct = index $index.direct $page.Path -}}
+    {{- $recursive = index $index.recursive $page.Path -}}
+    {{- if isset $index "hasAggregateDescendant" -}}
+      {{- $unique = true -}}
+      {{- $recursiveComplete = not (index $index.hasAggregateDescendant $page.Path) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

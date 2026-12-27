@@ -11,8 +11,6 @@
 {{- /* Direct members are posted to all physical ancestors, including mapped
        articles. Only an aggregate below a section can add a different tree. */ -}}
 {{- $hasAggregate := newScratch -}}
-{{- $preview := $site.Store.Get "shycomet.preview.discovery" -}}
-{{- $membership := newScratch -}}
 {{- range $section := $sections -}}
   {{- $group := partial "./direct.html" $section -}}
   {{- $members := $group.direct -}}
@@ -21,26 +19,17 @@
     {{- $index.SetInMap "incoming" . ($incoming | append $section) -}}
   {{- end -}}
   {{- $index.SetInMap "direct" $section.Path $members -}}
-  {{- if $preview -}}{{- $membership.Set $section.Path (dict "all" $group.all "refs" $group.refs) -}}{{- end -}}
 {{- end -}}
 {{- $direct := $index.Get "direct" -}}
 {{- range $path, $sections := $tree.groups -}}
   {{- $members := slice -}}
-  {{- $groups := slice -}}
   {{- range $sections -}}
     {{- if and .Params.aggregate (ne .Path $path) -}}{{- $hasAggregate.Set $path true -}}{{- end -}}
     {{- $rows := index $direct .Path -}}
     {{- if $rows -}}
       {{- $members = $members | append $rows -}}
-      {{- if $preview -}}{{- $groups = $groups | append .Path -}}{{- end -}}
     {{- end -}}
   {{- end -}}
   {{- $index.SetInMap "recursive" $path (uniq $members) -}}
-  {{- if $preview -}}
-    {{- $membership.SetInMap $path "groups" $groups -}}
-    {{- $membership.SetInMap $path "hasAggregateDescendant" ($hasAggregate.Get $path | default false) -}}
-  {{- end -}}
 {{- end -}}
-{{- /* Incoming references come from section params.refs. A custom index may instead
-       derive its references from live article content or offer amounts. */ -}}
-{{- return (dict "hasAggregateDescendant" $hasAggregate.Values "previewMembers" $membership.Values "physicalGroups" true "staticIncoming" true "sections" $sections "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
+{{- return (dict "hasAggregateDescendant" $hasAggregate.Values "sections" $sections "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}

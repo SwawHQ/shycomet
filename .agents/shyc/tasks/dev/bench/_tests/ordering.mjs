@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {openBackend} from '../backend.mjs';
-import {scan,hash} from '../inputs.mjs';
+import {openPreview} from '../preview.mjs';
+import {scan} from '../workspace.mjs';
 
-// Exercise the live templates directly. The supervisor still rebuilds for
-// metadata edits, which can also change URLs, dates and navigation sources.
 export async function checkOrdering({seed,workspace,tools}){
   const files=scan(seed);
   for(const key of files.keys()){
@@ -13,7 +11,7 @@ export async function checkOrdering({seed,workspace,tools}){
   }
   function set(key,text){
     const bytes=Buffer.from(text);
-    files.set(key,{bytes,digest:hash(bytes)});
+    files.set(key,{bytes});
   }
   const config=files.get('hugo.toml').bytes.toString();
   set('hugo.toml',config.replace(/(\[services\.rss\][^\[]*?\blimit\s*=\s*)\d+/,'$1 1'));
@@ -41,7 +39,7 @@ export async function checkOrdering({seed,workspace,tools}){
   set('content/garden/trees/hidden.md',article('hidden','AAA').replace('title:', 'outputs: [RSS]\ntitle:'));
   const directory=path.join(workspace,'site');
   const origin='http://127.0.0.1:48881';
-  const backend=await openBackend({...tools,directory,files,fast:true,origin});
+  const backend=await openPreview({...tools,directory,files,origin});
   try{
     const read=k=>fs.readFileSync(path.join(backend.out,k),'utf8');
     const feeds=['','garden/','garden/trees/','archive/','archive/branch/','archive/branch/all-trees/','picked/'];
@@ -64,7 +62,7 @@ export async function checkOrdering({seed,workspace,tools}){
     const original=feeds.map(dir=>read(dir+'index.xml'));
     for(const [next,winner] of [[article('oak','Alder'),'oak'],[before,'ash'],
         [article('oak','Oak','2023-04-02'),'oak'],[before,'ash']]){
-      await backend.update(key,next,'/p/oak/');
+      await backend.update(key,next);
       check(winner);
       assert.equal(read('llms.txt').includes('[Alder]'),next.includes('title: Alder'));
       if(next===before)assert.deepEqual(metadata(),baseline);
@@ -73,24 +71,24 @@ export async function checkOrdering({seed,workspace,tools}){
     // The maximum moves to an article outside the previous RSS selection.
     // Date groups change their rows and must release icons when empty again.
     const moved=before.replace('lastmod: 2023-05-10','lastmod: 2023-05-20');
-    await backend.update(key,moved,'/p/oak/');
+    await backend.update(key,moved);
     assert.match(read('garden/index.html'),/data-sort-date="20230520000000"/);
     assert.match(read('may/index.html'),/\/p\/oak\//);
     assert.match(read('en/sitemap.xml'),/\/p\/oak\/<\/loc>\s*<lastmod>2023-05-20/);
-    await backend.update(key,before,'/p/oak/');
+    await backend.update(key,before);
     assert.match(read('garden/index.html'),/data-sort-date="20230510000000"/);
     assert.equal(read('may/index.html'),empty);
     // After a body edit the next change must still wake the deferred outputs.
-    await backend.update(key,before+'More body.\n','/p/oak/');
+    await backend.update(key,before+'More body.\n');
     assert.deepEqual(metadata(),baseline);
-    await backend.update(key,before.replace('title:', 'description: New summary\ntitle:'),'/p/oak/');
+    await backend.update(key,before.replace('title:', 'description: New summary\ntitle:'));
     assert.equal(read('llms.txt').split('New summary').length-1,2,'physical and mapped groups');
     for(const field of ['robots: noindex','sitemap: {disable: true}']){
-      await backend.update(key,before.replace('title:',field+'\ntitle:'),'/p/oak/');
+      await backend.update(key,before.replace('title:',field+'\ntitle:'));
       const [en,zh,,llms]=metadata();
       assert.ok(!en.includes('<loc>'+origin+'/p/oak/</loc>')&&!llms.includes('/p/oak/'));
       assert.ok(zh.includes('/zh/p/oak/')&&!zh.includes(oakLink),'only the published translation remains');
-      await backend.update(key,before,'/p/oak/');
+      await backend.update(key,before);
       assert.deepEqual(metadata(),baseline);
     }
   }finally{await backend.close()}

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {setTimeout as delay} from 'node:timers/promises';
-import {seedBenchmark} from '../../../bench/fixture.mjs';
-import {openBackend} from '../backend.mjs';
-import {copySite,hash,scan} from '../inputs.mjs';
-import {startPreview} from '../runtime.mjs';
+import {createHash} from 'node:crypto';
+import {seedBenchmark} from '../fixture.mjs';
+import {openPreview} from '../preview.mjs';
+import {copySite,scan,sessionAllocator} from '../workspace.mjs';
 
 // Both servers use the same public origin and preview settings. Pagefind
 // intentionally indexes only at startup and has its own restart coverage.
@@ -21,7 +20,7 @@ function outputs(root){
       if(key.endsWith('powered-by/index.html'))content=content.replace(
         /<time data-site-build-version title="(v\d{14})" datetime="[\d:T-]+Z">\1<\/time>/,
         '<time data-site-build-version></time>').replace(/data-site-page-version="v\d{14}"/,'data-site-page-version=""');
-      files.set(key,hash(content));
+      files.set(key,createHash('sha256').update(content).digest('hex'));
     }
   }
   for(const pattern of [/\.html$/, /^columns\/.*\.json$/, /sitemap\.xml$/, /\/index\.xml$/, /llms\.txt$/]){
@@ -30,7 +29,7 @@ function outputs(root){
   return files;
 }
 
-export async function checkParity({seed,workspace,parsers,tools}){
+export async function checkParity({seed,workspace,tools}){
   const source=path.join(workspace,'source');
   copySite(scan(seed),source);
   const {key,original,edits}=seedBenchmark(source,32);
@@ -45,65 +44,44 @@ export async function checkParity({seed,workspace,parsers,tools}){
   assert.notEqual(combined,edits.date,'The combined edit must also change the article body');
   const steps=[['initial',key,original],['date',key,combined],['date',key,original],
     ['body',key,body],['price',key,price],['date',key,date],
-    ['date',key,price],['rebuild',map,refs.replace('vm-31','vm-30')],
-    ['date',key,date],['rebuild',map,refs],
-    // The restored map starts a generation at the later date. Dropping
-    // below its initial maximum must let Hugo find the next winner.
-    ['rebuild',key,price],['price',key,body],['body',key,original]];
-  await compareSteps({source,workspace,parsers,tools,steps});
+    ['date',key,price],['refs',map,refs.replace('vm-31','vm-30')],
+    ['date',key,date],['refs',map,refs],
+    ['date',key,price],['price',key,body],['body',key,original]];
+  await compareSteps({source,workspace,tools,steps});
 }
 
-async function compareSteps({source,workspace,parsers,tools,steps}){
-  let last;
-  const session=path.join(workspace,'session');
-  fs.mkdirSync(session);
-  const app=await startPreview({source,workspace:session,tools,parsers,auditInterval:0,
-    onResult(row){if(row.action!=='same')last=row}});
+async function compareSteps({source,workspace,tools,steps}){
+  // Development bundles embed absolute paths. The same private directory
+  // and origin are used for the live server and every cold comparison.
+  const allocate=sessionAllocator(workspace);
   const snapshots=[];
-  let directory;
-  const origin=app.origin;
-  try{
-    for(const [action,file,text] of steps){
-      const before=app.active,rev=app.revision;
-      if(action!=='initial')fs.writeFileSync(path.join(source,file),text);
-      const deadline=Date.now()+60000;
-      while(!app.idle||(action!=='initial'&&app.revision===rev)){
-        if(Date.now()>deadline)throw Error('Timeout: '+action);
-        await delay(30);
-      }
-      assert.equal(app.status,200,last?.error);
-      assert.equal(app.mode,'fast',last?.fallback);
-      if(action!=='initial'){
-        assert.equal(last.action,action);
-        assert.equal(app.active!==before,action==='rebuild',action);
-      }
-      await app.active.searchReady;
-      directory??=app.active.dir;
-      assert.equal(app.active.dir,directory);
-      snapshots.push(outputs(app.active.out));
-    }
-  }finally{await app.close()}
-
-  assert.deepEqual(snapshots.at(-1),snapshots[0],'Rollback did not restore the original outputs');
-  // Development bundles embed absolute paths. Reuse the exact directory
-  // after shutdown, with fresh inputs and an empty output for every step.
-  assert.equal(path.dirname(path.dirname(directory)),fs.realpathSync.native(session));
-  fs.mkdirSync(path.dirname(directory));
-  for(const [index,[action,file,text]] of steps.entries()){
-    fs.writeFileSync(path.join(source,file),text);
-    const cold=await openBackend({...tools,files:scan(source),fast:false,origin,directory});
+  async function preview(check,origin){
+    const session=allocate();
+    let app;
     try{
-      await cold.searchReady;
-      const fast=snapshots[index],full=outputs(cold.out);
-      const diff=[...new Set([...fast.keys(),...full.keys()])].filter(k=>fast.get(k)!==full.get(k));
+      app=await openPreview({...tools,directory:session.directory,files:scan(source),origin});
+      await app.searchReady;
+      await check(app);
+      return app.origin;
+    }finally{await app?.close();await session.dispose()}
+  }
+  const origin=await preview(async app=>{
+    for(const [action,key,content] of steps){
+      if(action!=='initial')await app.update(key,content);
+      snapshots.push(outputs(app.out));
+    }
+  });
+  for(const [index,[action,key,content]] of steps.entries()){
+    fs.writeFileSync(path.join(source,key),content);
+    await preview(app=>{
+      const live=snapshots[index],full=outputs(app.out);
+      const diff=[...new Set([...live.keys(),...full.keys()])].filter(k=>live.get(k)!==full.get(k));
       assert.deepEqual(diff,[],`Step ${index} (${action}) differs from a fresh preview: ${diff.slice(0,8)}`);
-    }finally{await cold.close()}
-    assert.equal(fs.realpathSync.native(directory),directory);
-    fs.rmSync(directory,{recursive:true,maxRetries:3});
+    },origin);
   }
 }
 
-export async function checkShared({seed,workspace,parsers,tools}){
+export async function checkShared({seed,workspace,tools}){
   const source=path.join(workspace,'source');
   copySite(scan(seed),source);
   const branch='content/products/shared/',page=branch+'one.md',section=branch+'_index.md';
@@ -125,6 +103,6 @@ export async function checkShared({seed,workspace,parsers,tools}){
   const clear=current.replace('["/articles/product-info/shycomet"]','[]');
   const steps=[['initial',page,article(2023)],['date',page,article(2025)],['date',page,article(2023)],
     ['date',simple+'one.zh.md',other(2025)],['date',simple+'one.zh.md',other(2019)],
-    ['rebuild',section,clear],['rebuild',section,current],['rebuild',zh,empty],['rebuild',zh,translated]];
-  await compareSteps({source,workspace,parsers,tools,steps});
+    ['refs',section,clear],['refs',section,current],['refs',zh,empty],['refs',zh,translated]];
+  await compareSteps({source,workspace,tools,steps});
 }

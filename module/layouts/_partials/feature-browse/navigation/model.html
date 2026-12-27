@@ -11,12 +11,11 @@
 {{- $navigationSources := partial "./source/context.html" (dict "ctx" . "config" $collectionConfig) -}}
 {{- $pageCollectionSource := index $navigationSources "page_collection_source" -}}
 {{- $browserNavigationSources := index $navigationSources "browser_sources" -}}
-{{- $breadcrumbColumnsByHref := index $navigationSources "columns_by_href" -}}
 {{- $breadcrumbModel := dict -}}
 {{- $breadcrumbColumns := slice -}}
 {{- if $hasBreadcrumbCapability -}}
   {{- $breadcrumbModel = partial "./breadcrumb/model.html" (dict "ctx" .) -}}
-  {{- $breadcrumbColumns = partial "./breadcrumb/columns.html" (dict "model" $breadcrumbModel "columns_by_href" $breadcrumbColumnsByHref) -}}
+  {{- $breadcrumbColumns = partial "./breadcrumb/columns.html" $breadcrumbModel -}}
 {{- end -}}
 {{- $browserNavigationData := partial "./source/pack.html" (dict
   "ctx" . "has_breadcrumb" $hasBreadcrumbCapability "page_collection_source" $pageCollectionSource

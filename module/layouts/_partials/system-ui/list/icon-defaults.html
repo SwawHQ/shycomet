@@ -1,5 +1,4 @@
 {{- $page := .page -}}
-{{- with ($page.Store.Get "preview.branch" | default dict).iconDefaults -}}{{- return . -}}{{- end -}}
 {{- $defaults := dict -}}
 {{- $candidates := slice $page -}}
 {{- range $page.Ancestors -}}{{- $candidates = $candidates | append . -}}{{- end -}}
@@ -15,8 +14,4 @@
   {{- end -}}
 {{- end -}}
 {{- $defaults = merge (dict "folder" "folder" "file" "file") $defaults -}}
-{{- /* Image resources must be resolved and published by the live server. */ -}}
-{{- if and ($page.Site.Store.Get "shycomet.preview.discovery") (not (reflect.IsMap $defaults.folder)) (not (reflect.IsMap $defaults.file)) -}}
-  {{- $page.Store.Set "preview.iconDefaults" $defaults -}}
-{{- end -}}
 {{- return $defaults -}}

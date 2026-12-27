@@ -152,7 +152,7 @@ test('a navigation fragment packs its icons without registering them on the page
     '{{ $icons := .Store.Get "used_icons" }}\n'+
     '{{ if not (and (index $icons "info") (index $icons "theme")) }}{{ errorf "Ordinary list icons must register on their page." }}{{ end }}\n'+
     '{{ if index $icons "appearance-light" }}{{ errorf "Shared fragments must not register icons on the building page." }}{{ end }}\n'+
-    '<a id="source-fragment" href="{{ (urls.Parse $model.currentColumn.payloadResource.Permalink).EscapedPath }}">Source</a>\n'+
+    '<a id="source-fragment" href="{{ (urls.Parse $model.payloadResource.Permalink).EscapedPath }}">Source</a>\n'+
     '{{ partial "system-ui/icon/sprite.html" . }}\n</body></html>');
   try {
     passed(build());
@@ -267,7 +267,7 @@ test('preview checks live declarations without whole-site audits and recovers fr
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const file=content('probe/index.md'),base='http://127.0.0.1:'+port;
   const audits=['entry-baseof/audit-content-icons','entry-baseof/audit-column-urls',
-    'feature-browse/navigation/source/models','feature-browse/directory/index']
+    'feature-browse/directory/index']
     .map(name=>path.join(source,'layouts/_partials',name+'.html'));
   for(const audit of audits)write(audit,'{{ errorf "Preview should not read the site-wide registry" }}');
   const hidden=content('docs/hidden/_index.md'),local=content('docs/hidden/local/_index.md');

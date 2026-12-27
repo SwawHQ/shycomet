@@ -8,9 +8,9 @@ Hugo caches and resources stay there. They do not change site content or Git sta
 
 ## Performance
 
-Run `shyc dev/bench 1000 --compare` to compare incremental and regular preview, or `shyc dev/bench 10000` for a larger run with incremental preview only.
-The page count is added to a copy of the reference site in `temp_workspace`. Each run shares a fresh Hugo cache across the build and previews.
-Startup times start at launch. Each edit and rollback reports elapsed milliseconds from save through HTTP verification, Hugo's own rebuild time and the number of dependency checks.
+Run `shyc dev/bench 1000` or `shyc dev/bench 10000` to time `dev/build` and `dev`.
+The page count is added to a copy of the reference site in `temp_workspace`. Each run shares a fresh Hugo cache across the build and preview.
+Startup times start at launch. Each edit and rollback reports elapsed milliseconds from save through HTTP verification, Hugo's own rebuild time, dependency checks and render count.
 These measurements are opt-in and have no pass threshold.
 
 ## SW acceptance
