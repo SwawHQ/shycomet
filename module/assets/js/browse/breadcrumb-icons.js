@@ -2,7 +2,7 @@
 // inside its sprite, and never resolve a downloaded <use> against the host page.
 const shapes = new Set(['g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polygon', 'polyline']);
 const drawing = /^(?:d|points|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|width|height|opacity|fill-rule|fill-opacity|stroke-(?:width|linecap|linejoin|miterlimit|dasharray|dashoffset|opacity)|transform)$/;
-const paint = /^(?:[a-z]+|#[a-f\d]{3,8}|var\(--icon-[\w-]+\))$/i;
+const paint = /^(?:[a-z]+|#[a-f\d]{3,8}|rgba?\([\d.,%+\s/-]+\)|var\(--icon-[\w-]+\))$/i;
 
 export function scopeColumnIcons(list, hash, invalid) {
     const sprite = list.querySelector(':scope > div[data-list-header] > span[data-item-field="name"] > svg.icon-sprite-root');
@@ -17,11 +17,15 @@ export function scopeColumnIcons(list, hash, invalid) {
         for (const node of sprite.querySelectorAll('*')) {
             const symbol = node.parentElement === sprite;
             if (symbol ? node.localName !== 'symbol' : !shapes.has(node.localName)) invalid();
-            for (const attr of node.attributes) {
-                if (symbol && (attr.name === 'id' || attr.name === 'viewBox')) continue;
-                if (attr.name === 'fill' || attr.name === 'stroke') {
-                    if (!paint.test(attr.value)) invalid();
-                } else if (!drawing.test(attr.name)) invalid();
+            // Snapshot the live attributes so removal cannot skip the next security check.
+            for (const attr of [...node.attributes]) {
+                const { name, value } = attr;
+                if (symbol && (name === 'id' || name === 'viewBox')) continue;
+                if (drawing.test(name) || (name === 'vector-effect' && value === 'non-scaling-stroke')) continue;
+                if ((name === 'fill' || name === 'stroke') && paint.test(value)) continue;
+                if (attr.namespaceURI || /^on|^(?:style|href|src|id)$/i.test(name) || /url\s*\(/i.test(value)) invalid();
+                console.warn('Ignoring unsupported SVG attribute', node.closest('symbol').id.replace(prefix, ''), name);
+                node.removeAttributeNode(attr);
             }
             if (symbol) {
                 if (!/^icon-[a-z0-9_-]+$/.test(node.id) || ids.has(node.id)) invalid();

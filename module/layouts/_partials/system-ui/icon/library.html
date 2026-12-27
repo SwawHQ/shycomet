@@ -10,6 +10,10 @@
       {{- if not (findRE "^[a-z0-9_-]+$" $name) -}}
         {{- errorf "Build failed: invalid inline SVG name %q in assets/site/inline-icons.toml." $name -}}
       {{- end -}}
+      {{- if or (not (reflect.IsMap $icon)) (ne (printf "%T" $icon.body) "string") (not (trim $icon.body " \t\r\n")) -}}
+        {{- errorf "Build failed: icons.%s.body in assets/site/inline-icons.toml must be a nonempty string." $name -}}
+        {{- continue -}}
+      {{- end -}}
       {{- $symbol := partial "./symbol.html" (dict "name" $name "icon" $icon) -}}
       {{- if gt (len $symbol) $limit -}}
         {{- errorf "Build failed: inline SVG %q is %d bytes, exceeding max_icon_bytes (%d). Use an image icon or increase the limit in assets/site/inline-icons.toml." $name (len $symbol) $limit -}}

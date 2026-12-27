@@ -169,7 +169,7 @@ test('a navigation fragment packs its icons without registering them on the page
   }
 });
 
-test('inline icon limits count UTF-8 bytes of a complete symbol even for unused icons',()=>{
+test('inline icons require nonempty bodies and limit the UTF-8 bytes of each complete symbol, even when unused',()=>{
   const file=path.join(source,'assets/site/inline-icons.toml');
   const defaults=fs.readFileSync(path.join(source,'themes/shycomet/assets/site/inline-icons.toml'),'utf8');
   const body='<!--图形--><path d="M1 1h2"/>';
@@ -184,6 +184,9 @@ test('inline icon limits count UTF-8 bytes of a complete symbol even for unused 
   fails(custom.replace('图形','图形x'),/sample.*1025 bytes.*max_icon_bytes.*1024/);
   changed(file,custom.replace('图形','图形x').replace('max_icon_bytes = 1024','max_icon_bytes = 1025'),passed);
   for(const value of ['0','-1','1.5','"1024"'])fails(defaults.replace('max_icon_bytes = 1024','max_icon_bytes = '+value),/max_icon_bytes.*positive integer/);
+  for(const fields of ['','body = "   "','body = 4']) {
+    fails(defaults+'\n[icons.sample]\n'+fields+'\n',/icons\.sample\.body.*nonempty string/);
+  }
 });
 
 test('icon audit includes hidden articles in a language with only RSS and no 404 page',()=>{

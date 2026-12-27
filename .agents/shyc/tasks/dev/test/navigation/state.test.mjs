@@ -705,6 +705,9 @@ try {
                 fragments.windows.replace('<use href="#icon-file">', '<use href="https://outside.test/icon.svg#file">'),
                 fragments.windows.replace('href="#icon-file"', 'href="#icon-home"'),
                 fragments.windows.replace('<path ', '<path onload="alert(1)" '),
+                fragments.windows.replace('<path ', '<path shape-rendering="auto" onload="alert(1)" '),
+                fragments.windows.replace('<path ', '<path href="https://outside.test/icon.svg" '),
+                fragments.windows.replace('<path ', '<path clip-path="url(#other)" '),
                 fragments.windows.replace('<path ', '<path style="fill:red" '),
                 fragments.windows.replace('<path ', '<path fill="url(https://outside.test/p)" '),
                 fragments.windows.replace('<path ', '<path stroke="url(#paint)" '),
@@ -728,9 +731,21 @@ try {
             }
             loadColumn = async () => ({ ok: false });
             check((await loadColumns([unloaded]))[0].status === 'rejected', 'HTTP failures remain retryable.');
-            loadColumn = async () => response(fragments.windows.replace('>Beta<', '>Updated Beta<'));
-            check((await loadColumns([unloaded]))[0].status === 'fulfilled', 'A failed fragment can be retried.');
-            check(source.readBreadcrumbColumn('/discover/windows/').payload.template.content.textContent.includes('Updated Beta'), 'Retry uses the new HTML.');
+            const custom = fragments.windows.replace('>Beta<', '>Updated Beta<').replace('<path ',
+                '<path shape-rendering="auto" fill="rgb(255,0,0)" vector-effect="non-scaling-stroke" stroke="rgba(0,0,0,0.5)" ');
+            loadColumn = async () => response(custom);
+            const warnings = [], warn = console.warn;
+            console.warn = (...args) => warnings.push(args.join(' '));
+            try {
+                check((await loadColumns([unloaded]))[0].status === 'fulfilled', 'A failed fragment can be retried with a custom icon.');
+            } finally { console.warn = warn; }
+            const retry = source.readBreadcrumbColumn('/discover/windows/').payload;
+            check(retry.rows.length === 2 && retry.template.content.textContent.includes('Updated Beta'), 'Retry keeps both rows.');
+            const path = retry.template.content.querySelector('symbol path');
+            check(path.getAttribute('fill') === 'rgb(255,0,0)' && path.getAttribute('stroke') === 'rgba(0,0,0,0.5)'
+                && path.getAttribute('vector-effect') === 'non-scaling-stroke', 'Passive colors and strokes survive validation.');
+            check(!path.hasAttribute('shape-rendering') && warnings.length === 1 && warnings[0].includes('icon-file')
+                && warnings[0].includes('shape-rendering'), 'Only the unsupported attribute is dropped and diagnosed.');
             check(!loaded[1].payload.template.content.textContent.includes('Updated Beta'), 'The old cached snapshot remains unchanged.');
 
             let invalidRequests = 0;loadColumn = async () => { invalidRequests++;throw new Error('Unexpected request'); };
