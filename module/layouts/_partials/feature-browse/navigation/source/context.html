@@ -19,7 +19,8 @@
   {{- /* Only the owner renders rows. Its main list reuses them even when
          the browser has no reason to preload the column. */ -}}
   {{- $pageColumn = (partial "./page-model.html" (dict "page" $ctx "skipEntries" true)).currentColumn -}}
-  {{- if or $pageColumn.rows (and $ctx.Params.aggregate $ctx.Pages) -}}
+  {{- /* A preview must overwrite the fixed URL when the last row disappears. */ -}}
+  {{- if or hugo.IsServer $pageColumn.rows (and $ctx.Params.aggregate $ctx.Pages) -}}
     {{- $_ := $pageColumn.payloadResource.Permalink -}}
   {{- end -}}
   {{- $ctx.Store.Set "navigation.current" $pageColumn -}}

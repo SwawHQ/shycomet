@@ -1060,6 +1060,10 @@ test('preview updates mapped dates, references and target URLs and reloads renam
     }
     const feed=await text('/library/second/index.xml');
     assert.ok(feed.includes('/p/second/'));assert.ok(!feed.includes('/p/item/'));
+    // Keep checking the same URL after the last article stops linking to it.
+    const secondColumn=readBreadcrumbData(await text('/p/second/')).columnURLs['/library/second/'];
+    const linkedPages=async()=>readNavigationResource(await text(secondColumn)).rows.map(row=>new URL(row.href,base).pathname);
+    assert.deepEqual(await linkedPages(),['/p/second/']);
     assert.ok(referenceGroup(llms).includes('](<'+base+'/p/second/>)'));
     assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/item/>)'));
     assert.doesNotMatch(await text('/p/item/'),/data-directory-reference=(?:"\/library\/second"|\/library\/second(?:\s|>))/);
@@ -1071,6 +1075,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
     });
     assert.ok(!referenceGroup(llms).includes('](<'+base+'/p/second/>)'),'Clearing the list removes only that group occurrence.');
     assert.ok(llms.includes('](<'+base+'/p/second/>)'),'The physical group retains the page.');
+    assert.deepEqual(await linkedPages(),[],'Clearing the last reference must also empty the published column.');
     write(file,original);await until(async()=>{
       const items=(await state()).direct['/library/second']||[];
       llms=await text('/llms.txt');
@@ -1078,6 +1083,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
         &&referenceGroup(llms).includes('](<'+base+'/p/item/>)')&&navigationMatches('/p/item/');
     });
     assert.ok(referenceGroup(llms).includes('](<'+base+'/p/item/>)'),'Restoring the list restores its group occurrence.');
+    assert.deepEqual(await linkedPages(),['/p/item/']);
     write(target,originalTarget.replace('url: p/item/','url: p/renamed-item/'));
     let discovery;
     await until(async()=>{
