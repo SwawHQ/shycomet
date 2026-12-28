@@ -120,7 +120,7 @@ function publishIndex(output,fresh,previous) {
 }
 
 export async function indexSite(destination,{index=execute,prepare=prepareTools,executable=toolExecutable,selection=searchSelection,previewSession}={}) {
-  const search=selection(destination,previewSession);
+  const search=await selection(destination,previewSession);
   if(!search)return 0;
   // The Hugo-to-indexer handoff is build input, not a public site resource.
   fs.rmSync(path.join(destination,'site/search-index.json'),{force:true});
