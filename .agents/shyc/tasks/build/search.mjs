@@ -14,14 +14,15 @@ export function sourceGlobs(source,root='') {
   });
 }
 
-function searchPath(value,base,destination) {
+async function searchPath(value,base,destination) {
+  if(typeof value!=='string'||!value.trim())throw new Error('Invalid search URL.');
   const url=new URL(value,base);
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))throw new Error('Search URL outside site.');
   let relative=decodeURIComponent(url.pathname.slice(base.pathname.length));
   if(!relative||relative.endsWith('/'))relative+='index.html';
   if(relative.split('/').some(part=>!part||part==='.'||part==='..')||/[\\\x00-\x1f]/.test(relative)||path.isAbsolute(relative))
     throw new Error('Invalid search file path.');
-  const target=fs.realpathSync(path.join(destination,relative));
+  const target=await fs.promises.realpath(path.join(destination,relative));
   if(!target.startsWith(destination+path.sep))throw new Error('Search file outside build.');
   return relative;
 }
@@ -167,7 +168,7 @@ function scopedSelection(output,paths,byRoot,roots) {
   return primary;
 }
 
-export function searchSelection(destination,previewSession) {
+export async function searchSelection(destination,previewSession) {
   const file=path.join(destination,'site/search-index.json');
   if(!fs.existsSync(file))return null;
   const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -181,14 +182,22 @@ export function searchSelection(destination,previewSession) {
   const selectors=new Set(groups.map(group=>group.selector)),[root_selector]=selectors;
   if(selectors.size!==1||typeof root_selector!=='string'||!root_selector.trim())
     throw new Error('Search pages must use the same nonempty index selector across languages.');
-  const site=new URL(base),output=fs.realpathSync(destination),paths=new Set(),byRoot=new Map();
+  const site=new URL(base),output=await fs.promises.realpath(destination),paths=new Set(),byRoot=new Map();
   const roots=new Set(disabledRoots.map(root=>languageRoot(root,site)));
   for(const group of groups) {
     const root=languageRoot(group.root??base,site);
     roots.add(root);
     // Hugo has resolved layout and RSS membership for this language.
     if(group.source==='rss'||Object.hasOwn(group.source??{},'layout')) {
-      for(const value of group.urls)paths.add(searchPath(value,site,output));
+      if(!Array.isArray(group.urls))throw new Error('Search URLs must be an array.');
+      // Bound filesystem work and report failures in manifest order.
+      for(let i=0;i<group.urls.length;i+=4) {
+        const batch=group.urls.slice(i,i+4).map(value=>searchPath(value,site,output));
+        for(const result of await Promise.allSettled(batch)) {
+          if(result.status==='rejected')throw result.reason;
+          paths.add(result.value);
+        }
+      }
     } else {
       if(!byRoot.has(root))byRoot.set(root,new Set());
       for(const glob of sourceGlobs(group.source,root))byRoot.get(root).add(glob);

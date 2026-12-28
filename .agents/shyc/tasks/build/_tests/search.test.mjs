@@ -16,35 +16,43 @@ test('source globs expand directories and preserve native patterns',()=>{
     assert.throws(()=>sourceGlobs(source),/Search source/);
 });
 
-test('search file selection preserves subpaths and rejects invalid selections',()=>{
+test('search file selection preserves subpaths and rejects invalid selections',async ()=>{
   const parent=path.join(os.tmpdir(),'swaw/shycomet/search-selection');fs.mkdirSync(parent,{recursive:true});
   const root=fs.mkdtempSync(path.join(parent,'run-'));
   try {
-    assert.equal(searchSelection(root),null);
+    assert.equal(await searchSelection(root),null);
     fs.mkdirSync(path.join(root,'site'));fs.mkdirSync(path.join(root,'zh/post'),{recursive:true});
     fs.writeFileSync(path.join(root,'zh/post/index.html'),'<article>body</article>');
     const file=path.join(root,'site/search-index.json');
     const write=groups=>fs.writeFileSync(file,JSON.stringify({base:'https://example.org/sub/',groups:groups.map(g=>({source:'rss',root:'/sub/zh/',...g}))}));
     write([{selector:'.page-content',urls:['/sub/zh/post/']}]);
-    const selection=searchSelection(root);assert.equal(selection.glob,'zh/post/index.html');assert.equal(selection.root_selector,'.page-content');
+    const selection=await searchSelection(root);assert.equal(selection.glob,'zh/post/index.html');assert.equal(selection.root_selector,'.page-content');
     fs.writeFileSync(path.join(root,'zh/post/notice(1).html'),'<article>notice</article>');
     write([{selector:'.page-content',urls:['/sub/zh/post/notice%281%29.html']}]);
-    assert.equal(searchSelection(root).glob,'zh/post/notice\\(1\\).html');
+    assert.equal((await searchSelection(root)).glob,'zh/post/notice\\(1\\).html');
     for(const layout of ['page-article-rss',['page-article-rss','page-article-norss']]) {
       write([{source:{layout},selector:'.page-content',urls:['/sub/zh/post/']},
         {source:'rss',selector:'.page-content',urls:['/sub/zh/post/']},
         {source:'docs/',selector:'.page-content'}]);
-      assert.equal(searchSelection(root).glob,'{zh/docs/**/*.html,zh/post/index.html}');
+      assert.equal((await searchSelection(root)).glob,'{zh/docs/**/*.html,zh/post/index.html}');
       write([{source:{layout},selector:'article',urls:['/sub/zh/%2e%2e%2f%2e%2e%2foutside.html']}]);
-      assert.throws(()=>searchSelection(root),/Invalid search file path/);
+      await assert.rejects(searchSelection(root),/Invalid search file path/);
     }
     write([{selector:'.article',urls:['https://other.org/sub/zh/post/']}]);
-    assert.throws(()=>searchSelection(root),/outside site/);
+    await assert.rejects(searchSelection(root),/outside site/);
     write([{selector:'.article',urls:['/sub/zh/post/']},{selector:'main',urls:[]}]);
-    assert.throws(()=>searchSelection(root),/same nonempty/);
-    write([{selector:'.article',urls:[]}]);assert.deepEqual(searchSelection(root),{});
+    await assert.rejects(searchSelection(root),/same nonempty/);
+    for(const urls of [undefined,null,{},0,'', {length:0}]) {
+      write([{selector:'.article',urls}]);
+      await assert.rejects(searchSelection(root),/Search URLs must be an array/);
+    }
+    for(const value of [null,42,'',{}]) {
+      write([{selector:'.article',urls:[value]}]);
+      await assert.rejects(searchSelection(root),/Invalid search URL/);
+    }
+    write([{selector:'.article',urls:[]}]);assert.deepEqual(await searchSelection(root),{});
     write([{selector:'.article',source:['p/','docs/**/*.html']}]);
-    assert.equal(searchSelection(root).glob,'{zh/p/**/*.html,zh/docs/**/*.html}');
+    assert.equal((await searchSelection(root)).glob,'{zh/p/**/*.html,zh/docs/**/*.html}');
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
 
@@ -73,14 +81,14 @@ test('large RSS lists only combine fully selected HTML directories and stage spa
     {source:'posts/*.html',root:'/docs/ar/',selector}
   ]}));
   save();
-  const compact=searchSelection(root);
+  const compact=await searchSelection(root);
   assert.equal(compact.paths,undefined);
   assert.deepEqual(new Set(compact.glob.slice(1,-1).split(',')),new Set(['p/**/*.html','zh/docs/**/*.html','ar/posts/*.html']));
   write('p/alias/index.html','excluded');
   const expected=new Set([...files,'zh/docs/.guide/index.html','zh/docs/目录.html','ar/posts/first.html']);
-  assert.deepEqual(searchSelection(root).paths,expected);
+  assert.deepEqual((await searchSelection(root)).paths,expected);
   save('docs/[a-z]*.html');
-  const mixed=searchSelection(root);
+  const mixed=await searchSelection(root);
   assert(mixed.glob.includes('zh/docs/[a-z]*.html'));
   assert(mixed.glob.includes('p/**/*.html'));
   assert(!mixed.glob.includes('zh/docs/**/*.html'));
@@ -138,12 +146,33 @@ function searchFixture(t,folders) {
   return {root,write,save,counts};
 }
 
-test('root filename patterns skip staging even with a child language directory',t=>{
+test('explicit search URLs stay inside the resolved build directory',async t=>{
+  const {root,write,save}=searchFixture(t,['posts']);
+  const outside=searchFixture(t,[]);
+  write('posts/index.html','en');
+  outside.write('index.html','en');
+  const link=(name,target)=>fs.symlinkSync(target,path.join(root,name),process.platform==='win32'?'junction':'dir');
+  link('inside',path.join(root,'posts'));
+  link('outside',outside.root);
+  const upper=root.toUpperCase();
+  const destination=process.platform==='win32'&&fs.existsSync(upper)&&
+    fs.realpathSync.native(upper)===fs.realpathSync.native(root)?upper:root;
+  save([{source:'rss',urls:['/docs/inside/']}]);
+  assert.equal((await searchSelection(destination)).glob,'inside/index.html');
+  save([{source:'rss',urls:['/docs/outside/']}]);
+  await assert.rejects(searchSelection(destination),/Search file outside build/);
+  save([{source:'rss',urls:['/docs/missing/','/docs/outside/','https://other.org/']}]);
+  await assert.rejects(searchSelection(destination),{code:'ENOENT'});
+  save([{source:'rss',urls:['/docs/outside/','/docs/missing/','https://other.org/']}]);
+  await assert.rejects(searchSelection(destination),/Search file outside build/);
+});
+
+test('root filename patterns skip staging even with a child language directory',async t=>{
   const {root,write,save}=searchFixture(t,['p','zh']);
   write('index.html','en');write('p/one.html','en');write('zh/index.html','zh');
   for(const source of ['*.html','index.html','[a-z]*.html',['*.html','p/']]) {
     save([{root:'/docs/',source}],['/docs/zh/']);
-    assert.equal(searchSelection(root).paths,undefined);
+    assert.equal((await searchSelection(root)).paths,undefined);
   }
 });
 
@@ -190,13 +219,13 @@ test('native Pagefind publishes empty directory selections and rejects malformed
   assert.equal(fs.readFileSync(entry,'utf8'),before);
 });
 
-test('large layout selections with custom HTML suffixes keep the Pagefind glob bounded',t=>{
+test('large layout selections with custom HTML suffixes keep the Pagefind glob bounded',async t=>{
   const {root,write,save}=searchFixture(t,['p']);
   const slug='product-'+'自定义文章路径'.repeat(9);
   const urls=Array.from({length:200},(_,i)=>write('p/'+slug+i+'.htm','zh'));
   write('p/unlisted.htm','zh');
   save([{source:{layout:'page-article-rss'},urls}]);
-  const {glob,paths}=searchSelection(root);
+  const {glob,paths}=await searchSelection(root);
   assert.ok(Buffer.byteLength(glob)<=32*1024);
   assert.deepEqual(paths,new Set(urls.map(url=>url.slice('/docs/'.length))));
 });
@@ -218,18 +247,18 @@ function mixedCaseFixture(t) {
   return {...fixture,groups};
 }
 
-test('case-sensitive staging keeps mixed-case suffixes for native globs and explicit URLs',t=>{
+test('case-sensitive staging keeps mixed-case suffixes for native globs and explicit URLs',async t=>{
   const {root,write,save,groups}=mixedCaseFixture(t);
   save(groups);
   const platform=Object.getOwnPropertyDescriptor(process,'platform');
   try {
     // Exercise the case-sensitive planner on Windows without changing the native indexer.
     Object.defineProperty(process,'platform',{value:'linux'});
-    const compact=searchSelection(root);
+    const compact=await searchSelection(root);
     assert.equal(compact.paths,undefined);
     assert.ok(compact.glob.includes('zh/Listed.HTML'));
     write('zh/unlisted.html','zh');
-    const {paths,additional}=searchSelection(root);
+    const {paths,additional}=await searchSelection(root);
     assert.equal(additional[0].glob,'(?i)docs/*.html');
     assert.ok(additional[0].paths.has('docs/Post.HTML'));
     assert.ok(paths.has('zh/Listed.HTML'));
