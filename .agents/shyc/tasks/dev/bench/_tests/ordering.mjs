@@ -79,7 +79,15 @@ export async function checkOrdering({seed,workspace,tools}){
     assert.match(read('garden/index.html'),/data-sort-date="20230510000000"/);
     assert.equal(read('may/index.html'),empty);
     // After a body edit the next change must still wake the deferred outputs.
-    await backend.update(key,before+'More body.\n');
+    const body=before+'More body.\n';
+    await backend.update(key,body);
+    assert.deepEqual(metadata(),baseline);
+    // A sitemap-only edit must refresh the sorted entry even when its URL and date stay put.
+    await backend.update(key,body.replace('title:', 'sitemap: {changefreq: weekly}\ntitle:'));
+    const oak=read('en/sitemap.xml').split('<url>').find(entry=>entry.includes('<loc>'+origin+'/p/oak/</loc>'));
+    assert.ok(oak?.includes('<changefreq>weekly</changefreq>'));
+    assert.equal(read('llms.txt'),baseline[3]);
+    await backend.update(key,body);
     assert.deepEqual(metadata(),baseline);
     await backend.update(key,before.replace('title:', 'description: New summary\ntitle:'));
     assert.equal(read('llms.txt').split('New summary').length-1,2,'physical and mapped groups');
