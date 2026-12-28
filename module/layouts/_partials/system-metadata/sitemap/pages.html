@@ -18,4 +18,16 @@
     {{- if .lastmod.After $latest -}}{{- $latest = .lastmod -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "pages" (sort $entries "permalink") "byPath" $entries "lastmod" $latest) -}}
+{{- /* The preview map above is a fresh snapshot of rendered metadata. Keep
+      observing every page, but reuse the order when only body text changed. */ -}}
+{{- $previous := and hugo.IsServer (.Store.Get "shycomet.sitemap.sorted") -}}
+{{- $pages := slice -}}
+{{- if and $previous (eq $previous.byPath $entries) -}}
+  {{- $pages = $previous.pages -}}
+{{- else -}}
+  {{- $pages = sort $entries "permalink" -}}
+  {{- if hugo.IsServer -}}
+    {{- .Store.Set "shycomet.sitemap.sorted" (dict "byPath" $entries "pages" $pages) -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "pages" $pages "byPath" $entries "lastmod" $latest) -}}
