@@ -32,7 +32,7 @@ function outputs(root){
 export async function checkParity({seed,workspace,tools}){
   const source=path.join(workspace,'source');
   copySite(scan(seed),source);
-  const {key,original,edits}=seedBenchmark(source,32);
+  const {key,original,edits,section}=seedBenchmark(source,32);
   const map='content/vps-lab/featured/_index.md';
   const refs=fs.readFileSync(path.join(source,map),'utf8');
   // Keep prior edits in place until the reverse sequence undoes them.
@@ -42,7 +42,12 @@ export async function checkParity({seed,workspace,tools}){
   // to the top of its physical and mapped columns. Undo both at once.
   const combined=edits.date.replace('\n## ','\nCombined edit.\n\n## ');
   assert.notEqual(combined,edits.date,'The combined edit must also change the article body');
-  const steps=[['initial',key,original],['date',key,combined],['date',key,original],
+  const steps=[['initial',key,original],
+    ...['body+lastmod','lastmod','published','title'].flatMap(kind=>[
+      [kind,key,edits[kind]],['undo '+kind,key,original]
+    ]),
+    ['refs',section.key,edits.refs],['undo refs',section.key,section.original],
+    ['date',key,combined],['date',key,original],
     ['body',key,body],['price',key,price],['date',key,date],
     ['date',key,price],['refs',map,refs.replace('vm-31','vm-30')],
     ['date',key,date],['refs',map,refs],

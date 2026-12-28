@@ -40,6 +40,7 @@ test('benchmark projects the edited article once into each additional column',as
     assert.equal(refs.filter(ref=>ref===key.slice(7,-3)).length,1);
   }
   const get=async url=>{
+    if(url===href)return fixture.original;
     const name=owners.find(name=>url==='/vps-lab/'+name+'/');
     const link=name===owners[0]?href:href+'#from=vps-lab/'+name;
     const amount=name==='picks'?fixture.price:'123.50';
@@ -52,7 +53,49 @@ test('single-page fixture catches stale body and sitemap after rollback',async t
   const fixture=seedBenchmark(site(t),1);
   await verifyEdit(()=>fixture.original,fixture,'body',true);
   await assert.rejects(verifyEdit(()=>fixture.edits.body,fixture,'body',true),/Stale article/);
+  const title=fixture.original.match(/^title: (.+)$/m)[1];
+  const article=JSON.stringify({headline:title,datePublished:'2026-11-01T00:00:00Z',dateModified:'2026-12-01T00:00:00Z'});
   const xml='<url><loc>https://example.org/bench-p/0/</loc><lastmod>2026-12-15</lastmod></url>';
-  await verifyEdit(()=>xml,fixture,'date',false);
-  await assert.rejects(verifyEdit(()=>xml,fixture,'date',true),/Stale sitemap/);
+  const get=url=>url===fixture.href?article:xml;
+  await assert.rejects(verifyEdit(get,fixture,'date',true),/Stale sitemap/);
+  await assert.rejects(verifyEdit(get,fixture,'published',false),/Stale publication date/);
+  await assert.rejects(verifyEdit(get,fixture,'lastmod',false),/Stale modification date/);
+  await assert.rejects(verifyEdit(get,fixture,'title',false),/Stale article title/);
+  await assert.rejects(verifyEdit(get,fixture,'body+lastmod',false),/Stale article body/);
+  await assert.rejects(verifyEdit(()=>article+fixture.edits.body,fixture,'body+lastmod',false),/Stale modification date/);
+});
+
+test('benchmark edits isolate publication, modification and combined saves',t=>{
+  const {original,edits}=seedBenchmark(site(t),32);
+  assert.equal(edits.published.replace('2026-11-15','2026-11-01'),original);
+  assert.equal(edits.lastmod.replace('2026-12-15','2026-12-01'),original);
+  assert.equal(edits['body+lastmod'].replace('2026-12-15','2026-12-01'),edits.body);
+  assert.equal(edits.date.replace('2026-12-15','2026-11-01'),edits.lastmod);
+});
+
+test('adding and undoing a first reference checks both ends, even in a tiny fixture',async t=>{
+  const fixture=seedBenchmark(site(t),1);
+  const {section,href,edits}=fixture;
+  assert(!section.original.includes('refs:'));
+  assert(edits.refs.includes(fixture.key.slice(7,-3)));
+  assert.notEqual(section.key,path.posix.dirname(fixture.key)+'/_index.md');
+  const link='<a href="'+href+'#from='+section.href.slice(1,-1)+'">VM</a>';
+  const page=listed=>{
+    const columns=listed?{[section.href]:'0'.repeat(64)}:{};
+    const data={columns,home:'/',resources:'/columns/by-path-',default:''};
+    const path=listed?' data-directory-reference="'+section.href.slice(0,-1)+'"':'';
+    return "<html data-navigation='"+JSON.stringify(data)+"'><nav"+path+"> VM 0</nav></html>";
+  };
+  for(const rollback of [false,true]){
+    const get=url=>{
+      if(url===href)return page(!rollback);
+      if(url===section.href)return rollback?'':link;
+      assert.equal(url,'/columns/by-path-'+'0'.repeat(64)+'.json');
+      return JSON.stringify(rollback?'':link);
+    };
+    await verifyEdit(get,fixture,'refs',rollback);
+    await assert.rejects(verifyEdit(()=>page(rollback),fixture,'refs',rollback),/Stale navigation source/);
+    await assert.rejects(verifyEdit(url=>url===href?get(url):rollback?link:'',fixture,'refs',rollback),/Stale reference/);
+    await assert.rejects(verifyEdit(url=>url.endsWith('.json')?JSON.stringify(rollback?link:''):get(url),fixture,'refs',rollback),/Stale navigation fragment/);
+  }
 });

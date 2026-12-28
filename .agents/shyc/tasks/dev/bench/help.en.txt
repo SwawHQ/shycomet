@@ -1,7 +1,8 @@
-shyc dev/bench [pages]  #Time builds, preview startup and single-page edits
+shyc dev/bench [pages]  #Time builds, preview startup and incremental updates
 
 Add 1000 articles by default to a disposable copy in temp_workspace.
-Startup reports article and search readiness separately. Each edit and undo reports time through HTTP verification, Hugo time, dependency checks and render count.
+Startup reports article and search readiness separately. Edit and undo body, price, title, publication date, lastmod and section references.
+Each step reports time from save through HTTP verification, Hugo time, dependency checks and render count.
 
 shyc dev/bench        #Time dev/build and dev
 shyc dev/bench 10000  #Add 10000 articles

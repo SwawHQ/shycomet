@@ -11,6 +11,7 @@ Hugo caches and resources stay there. They do not change site content or Git sta
 Run `shyc dev/bench 1000` or `shyc dev/bench 10000` to time `dev/build` and `dev`.
 The page count is added to a copy of the reference site in `temp_workspace`. Each run shares a fresh Hugo cache across the build and preview.
 Startup times start at launch. Each edit and rollback reports elapsed milliseconds from save through HTTP verification, Hugo's own rebuild time, dependency checks and render count.
+The benchmark separates publication date, lastmod and both dates together. It also covers a body edit with and without lastmod, a price change, a title change and a section's first reference to an existing article.
 These measurements are opt-in and have no pass threshold.
 
 ## SW acceptance

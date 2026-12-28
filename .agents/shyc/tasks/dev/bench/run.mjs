@@ -28,14 +28,16 @@ async function measure(options,fixture){
     await app.searchReady;
     verifyIndex(await get(indexPath),fixture);
     console.log('search ',elapsed(app.start));
-    console.log('edit          HTTP    Hugo    checks  rendered');
+    console.log('edit                HTTP    Hugo    checks  rendered');
     for(const [kind,body] of Object.entries(fixture.edits)){
+      const {key,original}=kind==='refs'?fixture.section:fixture;
+      const name=kind==='date'?'date+lastmod':kind;
       for(const rollback of [false,true]){
         const stamp=performance.now();
-        const stats=await app.update(fixture.key,rollback?fixture.original:body);
+        const stats=await app.update(key,rollback?original:body);
         await verifyEdit(get,fixture,kind,rollback);
-        const label=rollback?'undo '+kind:kind;
-        console.log(label.padEnd(11),String(elapsed(stamp)).padStart(6),String(stats.hugo).padStart(7),
+        const label=rollback?'undo '+name:name;
+        console.log(label.padEnd(17),String(elapsed(stamp)).padStart(6),String(stats.hugo).padStart(7),
           String(stats.checks).padStart(9),String(stats.rendered).padStart(9));
       }
     }
