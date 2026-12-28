@@ -1,5 +1,5 @@
 {{- /* Both the root menu and breadcrumbs use the same selection. */ -}}
 {{- with partial "./selected.html" . -}}
-  {{- return (dict "text" (.LinkTitle | default .Title) "title" .Title "href" .RelPermalink "target" (urls.Parse .Permalink).EscapedPath) -}}
+  {{- return (dict "href" .RelPermalink "target" (urls.Parse .Permalink).EscapedPath) -}}
 {{- end -}}
 {{- return dict -}}

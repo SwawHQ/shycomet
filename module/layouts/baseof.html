@@ -103,7 +103,7 @@
         {{- end -}}
         <div class="page-shell"{{ if $navigationOnly }} role="main" id="main" tabindex="-1"{{ end }}>
             {{- if $showHomeNavigation -}}
-            {{- partial "feature-browse/navigation/root/render.html" . -}}
+            {{- partial "feature-browse/navigation/root/render.html" (dict "page" . "target" $navigation.root_target) -}}
             {{- if and (not $navigation.has_breadcrumb_columns) $navigation.has_sources -}}
             <script>{{ index $inlineScripts "root_navigation" | safeJS }}</script>
             {{- end -}}
@@ -113,6 +113,15 @@
             <script>{{ $navigationStartupInline | safeJS }}</script>
             {{- end -}}
             {{- if not $navigationOnly -}}
+            {{- $isDocument := or $isArticle $isPoweredBy -}}
+            {{- $aside := dict -}}
+            {{- if $navigation.has_meta -}}
+              {{- $aside = partial "feature-document/aside-model.html" (dict "page" . "document" $isDocument "breadcrumb" $navigation.breadcrumb_model) -}}
+            {{- end -}}
+            {{- /* Pass only the heading controls across the main-root block, including when meta was turned off. */ -}}
+            {{- if $isDocument -}}
+              {{- .Store.Set "document.aside" (dict "meta" $navigation.has_meta "collapsible" $aside.collapsible "label" $aside.label) -}}
+            {{- end -}}
             <main class="page-column page-content slot-main{{ if $navigation.sortable }} slot-main--collection{{ end }}{{ with $navigation.main_list }} {{ .class }}{{ end }}" data-slot="main" tabindex="0" aria-label="{{ .Title }}"
                 {{- range $key, $value := $navigation.main_list.dataAttrs }} {{ printf "data-%s" $key | safeHTMLAttr }}="{{ $value }}"{{ end }}>
                 {{- /* 原生 #main 跳转需要列内锚点。单根布局可直接用内容节点承接。 */ -}}
@@ -125,7 +134,7 @@
                   {{- partial "system-metadata/seo/breadcrumb-list.html" (dict "ctx" $ "model" $navigation.breadcrumb_model) -}}
                 {{- end -}}
             </main>
-            {{- partial "feature-document/aside.html" (partialCached "feature-document/aside-model.html" . .RelPermalink) -}}
+            {{- partial "feature-document/aside.html" $aside -}}
             {{- end -}}
         </div>
         {{- if $isArticle -}}

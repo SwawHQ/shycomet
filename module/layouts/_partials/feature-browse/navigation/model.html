@@ -11,10 +11,13 @@
 {{- $navigationSources := partial "./source/context.html" (dict "ctx" . "config" $collectionConfig) -}}
 {{- $pageCollectionSource := index $navigationSources "page_collection_source" -}}
 {{- $browserNavigationSources := index $navigationSources "browser_sources" -}}
+{{- $rootItem := partial "./root/item.html" . -}}
 {{- $breadcrumbModel := dict -}}
 {{- $breadcrumbColumns := slice -}}
+{{- if or $hasBreadcrumbCapability $slotFlags.meta -}}
+  {{- $breadcrumbModel = partial "./breadcrumb/model.html" (dict "ctx" . "root_href" $rootItem.href "columns" $hasBreadcrumbCapability) -}}
+{{- end -}}
 {{- if $hasBreadcrumbCapability -}}
-  {{- $breadcrumbModel = partial "./breadcrumb/model.html" (dict "ctx" .) -}}
   {{- $breadcrumbColumns = partial "./breadcrumb/columns.html" $breadcrumbModel -}}
 {{- end -}}
 {{- $browserNavigationData := partial "./source/pack.html" (dict
@@ -27,6 +30,8 @@
   {{- $breadcrumbRuntime = resources.Get "js/browse/breadcrumb-entry.js" | js.Build (dict "minify" (not hugo.IsServer)) | fingerprint -}}
 {{- end -}}
 {{- return (dict
+  "root_target" ($rootItem.target | default "")
+  "has_meta" $slotFlags.meta
   "has_breadcrumb" $hasBreadcrumbCapability
   "sortable" $hasSortableCollection
   "main_list" (partial "feature-browse/collection/main-list.html" (dict "page" . "config" $collectionConfig))

@@ -50,7 +50,9 @@ before(()=>{
     '[outputFormats.LLMS]\nmediaType="text/plain"\nbaseName="llms"\nisPlainText=true\nnotAlternative=true\n'+
     '[outputFormats.DIRECTORY]\nmediaType="application/json"\nbaseName="directory"\nisPlainText=true\nnotAlternative=true\n');
   write(path.join(source,'layouts/home.directory.json'),
-    '{{- $index := partialCached "feature-browse/directory/index.html" .Site .Site.Language.Lang -}}'+
+    '{{- $members := partialCached "feature-browse/directory/index.html" .Site .Site.Language.Lang -}}'+
+    '{{- $links := partialCached "feature-browse/directory/links.html" .Site .Site.Language.Lang -}}'+
+    '{{- $index := dict "direct" $members.direct "recursive" $members.recursive "incoming" $links.incoming -}}'+
     '{{- $out := dict -}}{{- range $kind := slice "direct" "recursive" "incoming" -}}{{- $groups := dict -}}'+
     '{{- range $key, $pages := index $index $kind -}}{{- $items := slice -}}{{- range $pages -}}'+
     '{{- $items = $items | append (dict "path" .Path "url" .RelPermalink) -}}{{- end -}}'+

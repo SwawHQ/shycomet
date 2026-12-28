@@ -1,19 +1,4 @@
-{{- $ctx := .ctx | default . -}}
-{{- /* The page model owns the ancestor trail and the current item. */ -}}
-{{- $base := dict -}}
-{{- if $ctx.IsHome -}}
-  {{- $base = partial "./model-home.html" (dict "ctx" $ctx) -}}
-{{- else -}}
-  {{- $base = partial "./model-page.html" (dict "ctx" $ctx) -}}
+{{- if .ctx.IsHome -}}
+  {{- return partial "./model-home.html" . -}}
 {{- end -}}
-{{- $rootItem := partial "feature-browse/navigation/root/item.html" $ctx -}}
-{{- $nodes := slice -}}
-{{- range $node := index $base "nodes" | default slice -}}
-  {{- if eq $node.item.href (index $rootItem "href") -}}{{- continue -}}{{- end -}}
-  {{- $nodes = $nodes | append $node -}}
-{{- end -}}
-{{- return (dict
-  "schema_items" (index $base "schema_items")
-  "root_item" $rootItem
-  "nodes" $nodes
-) -}}
+{{- return partial "./model-page.html" . -}}

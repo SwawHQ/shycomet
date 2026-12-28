@@ -24,9 +24,9 @@
     {{- /* Keep the full index's order for ties at the RSS limit.
            Caching every descendant here would evict shared partials. */ -}}
     {{- range sort (partial "./sections.html" $page) "Path" -}}
-      {{- $group := partial "./direct.html" . -}}
+      {{- $members := partial "./direct.html" . -}}
       {{- if eq .Path $page.Path -}}
-        {{- $direct = $group.direct -}}
+        {{- $direct = $members -}}
       {{- else if .Params.aggregate -}}
         {{- $recursiveComplete = false -}}
       {{- else if $recursiveComplete -}}
@@ -37,9 +37,9 @@
           {{- if eq .Path $page.Path -}}{{- break -}}{{- end -}}
           {{- $child = . -}}
         {{- end -}}
-        {{- $branches.Add $child.Path $group.direct -}}
+        {{- $branches.Add $child.Path $members -}}
       {{- end -}}
-      {{- $recursive = $recursive | append $group.direct -}}
+      {{- $recursive = $recursive | append $members -}}
     {{- end -}}
     {{- /* Nested aggregates can add members from outside this subtree. */ -}}
     {{- if $recursiveComplete -}}{{- $byChild = $branches.Values -}}{{- end -}}
@@ -50,10 +50,8 @@
     {{- $found = true -}}
     {{- $direct = index $index.direct $page.Path -}}
     {{- $recursive = index $index.recursive $page.Path -}}
-    {{- if isset $index "hasAggregateDescendant" -}}
-      {{- $unique = true -}}
-      {{- $recursiveComplete = not (index $index.hasAggregateDescendant $page.Path) -}}
-    {{- end -}}
+    {{- $unique = true -}}
+    {{- $recursiveComplete = not (index $index.hasAggregateDescendant $page.Path) -}}
   {{- end -}}
 {{- end -}}
 {{- if not $found -}}

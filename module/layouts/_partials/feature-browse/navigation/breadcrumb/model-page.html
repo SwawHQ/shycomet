@@ -7,14 +7,13 @@
     "text" ($page.LinkTitle | default $page.Title)
     "title" $page.Title
     "href" $page.RelPermalink
-    "kind" (cond $page.IsPage "page" "section")
     "current" (eq $page $ctx)
   -}}
-  {{- /* item 指向目标页，owner 提供同级条目；两者不能共用目标页作为来源。 */ -}}
-  {{- $owner := false -}}
-  {{- with $page.Parent -}}{{- if eq .Kind "section" -}}{{- $owner = . -}}{{- end -}}{{- end -}}
   {{- $items = $items | append $item -}}
-  {{- $unlisted := eq (index ($page.Params.build | default dict) "list") "never" -}}
-  {{- $nodes = $nodes | append (dict "item" $item "owner" $owner "unlisted" $unlisted) -}}
+  {{- /* The root stays in the structural trail. Only its descendants need columns. */ -}}
+  {{- if and $.columns (ne $item.href $.root_href) $page.Parent (eq $page.Parent.Kind "section") -}}
+    {{- $unlisted := eq (index ($page.Params.build | default dict) "list") "never" -}}
+    {{- $nodes = $nodes | append (dict "owner" $page.Parent "unlisted" $unlisted) -}}
+  {{- end -}}
 {{- end -}}
 {{- return (dict "nodes" $nodes "schema_items" $items) -}}

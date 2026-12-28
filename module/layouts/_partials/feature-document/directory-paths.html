@@ -1,14 +1,8 @@
-{{- $ctx := . -}}
-{{- $breadcrumbModel := partial "feature-browse/navigation/breadcrumb/model.html" (dict "ctx" $ctx) -}}
+{{- $ctx := .page -}}
 {{- $home := $ctx.Site.Home -}}
-{{- $directoryItems := slice -}}
-{{- range $breadcrumbModel.schema_items -}}
-  {{- if ne (index . "current") true -}}
-    {{- $directoryItems = $directoryItems | append . -}}
-  {{- end -}}
-{{- end -}}
+{{- $directoryItems := where .breadcrumb.schema_items "current" false -}}
 {{- $directoryBreadcrumbs := slice -}}
-{{- if gt (len $directoryItems) 0 -}}
+{{- if $directoryItems -}}
   {{- $directoryBreadcrumbs = $directoryBreadcrumbs | append (dict "items" $directoryItems "reference" "" "home" $home.RelPermalink) -}}
 {{- end -}}
 {{- if $ctx.IsPage -}}

@@ -8,7 +8,6 @@
     {{- $members = $members | append . -}}
   {{- end -}}
 {{- end -}}
-{{- $refs := slice -}}
 {{- with partial "./refs.html" $section -}}
   {{- $source := printf "%s params.refs" $section.Path -}}
   {{- range $path := . -}}
@@ -43,8 +42,7 @@
         {{- continue -}}
       {{- end -}}
       {{- $members = $members | append $target -}}
-      {{- $refs = $refs | append $target.Path -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "direct" $members "refs" $refs) -}}
+{{- return $members -}}

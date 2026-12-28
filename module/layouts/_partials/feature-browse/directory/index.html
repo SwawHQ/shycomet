@@ -1,35 +1,27 @@
 {{- $site := . -}}
 {{- $tree := partialCached "./tree.html" $site $site.Language.Lang -}}
-{{- $sections := $tree.sections -}}
 {{- range $site.Pages -}}
   {{- if and (isset .Params "refs") (not (isset $tree.groups .Path)) -}}
     {{- $checked := partial "./refs.html" . -}}
   {{- end -}}
 {{- end -}}
-{{- $index := newScratch -}}
-{{- range slice "direct" "recursive" "incoming" -}}{{- $index.Set . dict -}}{{- end -}}
+{{- $direct := newScratch -}}
+{{- $recursive := newScratch -}}
 {{- /* Direct members are posted to all physical ancestors, including mapped
        articles. Only an aggregate below a section can add a different tree. */ -}}
 {{- $hasAggregate := newScratch -}}
-{{- range $section := $sections -}}
-  {{- $group := partial "./direct.html" $section -}}
-  {{- $members := $group.direct -}}
-  {{- range $group.refs -}}
-    {{- $incoming := index ($index.Get "incoming") . | default slice -}}
-    {{- $index.SetInMap "incoming" . ($incoming | append $section) -}}
-  {{- end -}}
-  {{- $index.SetInMap "direct" $section.Path $members -}}
+{{- range $tree.sections -}}
+  {{- $direct.Set .Path (partial "./direct.html" .) -}}
 {{- end -}}
-{{- $direct := $index.Get "direct" -}}
 {{- range $path, $sections := $tree.groups -}}
   {{- $members := slice -}}
   {{- range $sections -}}
     {{- if and .Params.aggregate (ne .Path $path) -}}{{- $hasAggregate.Set $path true -}}{{- end -}}
-    {{- $rows := index $direct .Path -}}
+    {{- $rows := $direct.Get .Path -}}
     {{- if $rows -}}
       {{- $members = $members | append $rows -}}
     {{- end -}}
   {{- end -}}
-  {{- $index.SetInMap "recursive" $path (uniq $members) -}}
+  {{- $recursive.Set $path (uniq $members) -}}
 {{- end -}}
-{{- return (dict "hasAggregateDescendant" $hasAggregate.Values "sections" $sections "direct" ($index.Get "direct") "recursive" ($index.Get "recursive") "incoming" ($index.Get "incoming")) -}}
+{{- return (dict "hasAggregateDescendant" $hasAggregate.Values "direct" $direct.Values "recursive" $recursive.Values) -}}

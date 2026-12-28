@@ -105,6 +105,23 @@ try {
                 return await columnLabel(document) === 'After rename';
             });
         }
+        // The heading and aside share a model during one render. Rebuilding
+        // with a different slot selection must replace the previous controls.
+        const article = path.join(overlay, 'd/path-rebuild-probe.md');
+        const original = await fs.readFile(article, 'utf8');
+        for (const slots of ['breadcrumb', 'meta', 'breadcrumb, meta']) {
+            await fs.writeFile(article, original.replace('\n---\n', '\nparams: {slots: [' + slots + ']}\n---\n'));
+            await until(async () => {
+                const document = await html('/d/shycomet-path-rebuild-probe/');
+                const meta = slots.includes('meta');
+                assert.equal(document.includes('id="document-aside-toggle"'), meta);
+                assert.equal(document.includes('id="document-aside"'), meta);
+                assert.equal(document.includes('"BlogPosting"'), meta);
+                assert.equal(document.includes('data-has-breadcrumb-columns='), slots.includes('breadcrumb'));
+                if (meta) assert.equal(directoryLabel(document), 'After rename');
+                return true;
+            });
+        }
         console.log('PASS incremental rebuilds refresh root links, icons, metadata and columns in all three languages.');
     } finally {
         if (server.exitCode === null && server.pid) {

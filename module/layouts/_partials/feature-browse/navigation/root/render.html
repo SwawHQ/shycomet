@@ -1,15 +1,14 @@
-{{- $ctx := . -}}
-{{- $defaultHref := "" -}}
-{{- with partial "./item.html" . -}}{{- $defaultHref = .target -}}{{- end -}}
-{{- $items := partialCached "./model.html" .Site.Home .Language.Lang -}}
-{{- $url := .Site.Home.RelPermalink -}}
+{{- $ctx := .page -}}
+{{- $defaultHref := .target -}}
+{{- $items := partialCached "./model.html" $ctx.Site.Home $ctx.Language.Lang -}}
+{{- $url := $ctx.Site.Home.RelPermalink -}}
 {{- $input := "" -}}
-{{- if eq .Layout "page-search" -}}
-  {{- $input = partial "system-ui/list/item.html" (dict "control" "search" "title" .Title) -}}
+{{- if eq $ctx.Layout "page-search" -}}
+  {{- $input = partial "system-ui/list/item.html" (dict "control" "search" "title" $ctx.Title) -}}
 {{- end -}}
-<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ $url }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" .Site }}">
+<nav class="page-column page-rail item-list" tabindex="0" data-root-navigation data-root-url="{{ $url }}" data-default-root-href="{{ $defaultHref }}" aria-label="{{ partial "system-metadata/site/title.html" $ctx.Site }}">
   {{- /* An unlisted search page has no navigation link to replace. */ -}}
-  {{- if and $input (not (where $items "href" .RelPermalink)) -}}{{- $input -}}{{- end -}}
+  {{- if and $input (not (where $items "href" $ctx.RelPermalink)) -}}{{- $input -}}{{- end -}}
   {{- range $item := $items -}}
     {{- if and $input (eq $item.href $ctx.RelPermalink) -}}
       {{- $input -}}
