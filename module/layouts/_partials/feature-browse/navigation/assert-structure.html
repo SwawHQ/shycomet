@@ -1,12 +1,14 @@
 {{- $page := . -}}
 {{- $verified := false -}}
+{{- $options := dict -}}
 {{- if reflect.IsMap . -}}
   {{- $page = .page -}}
+  {{- $options = . -}}
   {{- $verified = .verified -}}
 {{- end -}}
 {{- if partial "feature-browse/is-rendered-html.html" $page -}}
-  {{- $config := partial "feature-browse/collection/config.html" (dict "page" $page) -}}
-  {{- $slots := partial "system-ui/page-slots.html" (dict "ctx" $page) -}}
+  {{- $config := or $options.config (partial "feature-browse/collection/config.html" (dict "page" $page)) -}}
+  {{- $slots := or $options.slots (partial "system-ui/page-slots.html" (dict "ctx" $page)) -}}
   {{- if or $config.sortable (index $slots "breadcrumb") -}}
     {{- $name := $page.Path -}}
     {{- with $page.File -}}{{- $name = .Path -}}{{- end -}}
