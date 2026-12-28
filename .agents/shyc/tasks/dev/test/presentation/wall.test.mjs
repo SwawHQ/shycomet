@@ -101,7 +101,11 @@ test('wall validates options and can switch the home back to navigation',()=>{
  write(home,original);passed(build());
 });
 for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RTL, details and homepage lineage',async()=>{
- const engine=engineName==='chromium'?loadChromium():loadWebkit();const browser=await engine.launch({headless:true,executablePath:engine.executablePath()});
+ const engine=engineName==='chromium'?loadChromium():loadWebkit();
+ const options={headless:true,executablePath:engine.executablePath()};
+ // Windows WebKit can crash during cross-document view transitions when Playwright disables accelerated compositing.
+ if(engineName==='webkit'&&process.platform==='win32')options.ignoreDefaultArgs=['--disable-accelerated-compositing'];
+ const browser=await engine.launch(options);
  try {
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
