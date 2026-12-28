@@ -1,5 +1,6 @@
 .prose {
     --prose-paragraph-gap: 0.8rem;
+    --prose-section-gap: calc(16rem / 15);
     --prose-h2-before: calc(44rem / 15);
     --prose-h2-after: calc(44rem / 15);
     --prose-h3-before: calc(16rem / 15);
@@ -13,8 +14,8 @@
 
 .article.prose,
 .prose.preferences-body {
-    --prose-h2-before: calc(16rem / 15);
-    --prose-h2-after: calc(16rem / 15);
+    --prose-h2-before: var(--prose-section-gap);
+    --prose-h2-after: var(--prose-section-gap);
     --prose-h3-after: calc(4rem / 15);
 }
 
@@ -29,7 +30,7 @@
 }
 
 .prose hr {
-    margin: 1.2rem 0 7.2rem;
+    margin: calc(var(--prose-section-gap) + var(--prose-edge-compensation)) 0;
     border: 0;
     border-top: 1px solid var(--prose-rule-border);
 }

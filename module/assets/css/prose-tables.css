@@ -28,6 +28,10 @@
     border: 1px solid var(--table-border);
 }
 
+.prose :is(th, td):where(:not(.chroma, .chroma *)) code:not(pre code) {
+    font-size: inherit;
+}
+
 .prose tr:where(:not(.chroma, .chroma *)):nth-child(even) {
     background: var(--table-striped-bg);
 }

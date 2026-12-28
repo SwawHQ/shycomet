@@ -53,8 +53,10 @@
     white-space: nowrap;
 }
 
+.list-header :is([data-sort-control], .breadcrumb-column-sort),
 .list-item:not(.list-header) > .item-field:not(.item-field--name) {
     font-size: 0.875rem;
+    line-height: calc(1rem * var(--column-line-height));
 }
 
 .list-item:not(.list-header) > :is(.item-field--date, .item-field--count, .item-field--price) {
@@ -102,11 +104,6 @@
     width: 100%;
     margin: 0;
     color: inherit;
-}
-
-.list-header :is([data-sort-control], .breadcrumb-column-sort) {
-    font-size: 0.875rem;
-    line-height: calc(1rem * var(--column-line-height));
 }
 
 .list-sort-indicator {
