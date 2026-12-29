@@ -34,6 +34,10 @@ export function extractStartTags(text, tagName) {
     return tags;
 }
 
+export function hasInkCheck(html) {
+    return extractStartTags(html,'template').some(tag => /\sdata-ink-check(?:\s|=|\/?>)/i.test(tag.replace(/"[^"]*"|'[^']*'/g,'')));
+}
+
 export function extractStylesheetHrefs(text) {
     const hrefs = [];
     for (const tag of extractStartTags(text, 'link')) {

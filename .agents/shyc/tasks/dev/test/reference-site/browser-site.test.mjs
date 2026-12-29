@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 import {discoverSite} from '../../../check/browser/site/discover.mjs';
-import {fixtureEnvironment,fixtureContentDirectory,fixtureSiteFiles,fixtureSitePages,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {fixtureEnvironment,fixtureContentDirectory,fixtureSiteFiles,fixtureSitePages,writeDelivery,fixtureDelivery,serviceWorkerPolicy,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
 import {loadChromium} from '../../../_shared/browser/runtime.mjs';
@@ -30,14 +30,13 @@ before(()=>{
   work=fs.mkdtempSync(path.join(parent,'shycomet-browser-site-'));
   source=path.join(work,'source with spaces 树');
   fixtureSiteFiles(source);
-  fixtureSitePages(source,['appearance','language','my','rss','powered-by']);
+  fixtureSitePages(source,['appearance','language','my','rss']);
   const config='disableLanguages = ["ar"]\n'+fs.readFileSync(path.join(root,'hugo.toml'),'utf8');
   write(source,'hugo.toml',config);
   writeDelivery(path.join(source,'assets'),fixtureDelivery(serviceWorkerPolicy('enable')));
   write(source,'go.mod','module fixture.invalid/site\n\ngo 1.18\n\nrequire github.com/SwawHQ/shycomet/module v0.0.0\n\nreplace github.com/SwawHQ/shycomet/module => '+JSON.stringify(path.join(root,'module').replaceAll('\\','/'))+'\n');
-  let panel=fs.readFileSync(path.join(root,'content/powered-by/index.md'),'utf8');
-  panel=panel.replace(/^url:.*$/m,'url: /prefs/update/\n');
-  write(source,'content/powered-by/index.md',panel);
+  write(source,'content/powered-by/index.md',panelPage('/prefs/update/'));
+  write(source,'content/powered-by/index.zh.md',panelPage('powered-by/','.zh'));
   fixtureContentDirectory(path.join(source,'content'));
   for(const suffix of ['','.zh','.ar']) {
     write(source,'content/_index'+suffix+'.md','---\ntitle: Independent site\ndescription: A browser discovery fixture.\nlayout: page-root-navigation\n---\n');

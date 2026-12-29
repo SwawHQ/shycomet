@@ -22,6 +22,7 @@ import {readPages} from '../../../_shared/html/read.mjs';
 import {inspectInternalLinks} from '../../../_shared/html/links.mjs';
 import {discoverSite} from '../../../check/browser/site/discover.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
+import {afterPaint,clickVisible,waitForBrowse} from '../../../check/browser/_shared/viewport.mjs';
 import {loadChromium} from '../../../_shared/browser/runtime.mjs';
 import {check as checkHome} from '../../../check/browser/home/check.mjs';
 
@@ -163,11 +164,11 @@ test('the reference site owns its delivery data and interface translations',()=>
 
 test('the reference site owns its columns and links to its local documentation',async()=>{
   assert.equal(fs.existsSync(path.join(root,'module/content')),false,'All site content stays outside the Module');
-  for(const name of ['my','rss','powered-by'])for(const suffix of suffixes)
+  for(const name of ['my','rss'])for(const suffix of suffixes)
     assert.ok(fs.existsSync(path.join(root,'content',name,'index'+suffix+'.md')),'Reference page: '+name+suffix);
-  for(const name of ['appearance','language'])for(const suffix of suffixes) {
+  for(const name of ['appearance','language','powered-by','powered-by/ink'])for(const suffix of suffixes) {
     assert.ok(fs.existsSync(path.join(root,'content',name,'_index'+suffix+'.md')),'Reference section: '+name+suffix);
-    assert.equal(fs.existsSync(path.join(root,'content',name,'index'+suffix+'.md')),false,'Settings have one section source.');
+    assert.equal(fs.existsSync(path.join(root,'content',name,'index'+suffix+'.md')),false,'Each section has one source.');
   }
   assert.equal(fs.existsSync(path.join(root,'content/_res/debug/index.md')),false,'Diagnostics belong to Powered by.');
   for(const name of ['offline','powered-by.debug'])assert.equal(fs.existsSync(path.join(root,'content',name)),false,'Resource sources use the shared branch.');
@@ -551,9 +552,116 @@ test('Powered by contains translated diagnostics and same-language test links',(
       assert.equal(extractTagAttribute(link,'target'),'_blank');
       assert.equal(extractTagAttribute(link,'rel'),'noopener noreferrer');
     }
-    assert.match(html,/<meta property="og:type" content="article">/);
+    assert.match(html,/<meta property="og:type" content="website">/);
     assert.equal(fs.existsSync(path.join(output,prefix,'powered-by/index.xml')),false);
   }
+});
+
+test('each Powered by links to a local directory and only its samples load spacing tools',()=>{
+  for(const prefix of prefixes) {
+    const route='/'+prefix+'powered-by/ink/';
+    const panel=fs.readFileSync(path.join(output,prefix,'powered-by/index.html'),'utf8');
+    const directory=fs.readFileSync(path.join(output,route,'index.html'),'utf8');
+    const routes=['text','headings','lists','media','mixed'].map(slug=>route+slug+'/');
+    assert.ok(extractStartTags(panel,'a').some(tag=>extractTagAttribute(tag,'href')===route));
+    assert.equal(extractCanonicalHref(directory),origin+route);
+    assert.match(directory,/noindex, follow/);
+    assert.doesNotMatch(directory,/\/(?:css|js)\/ink-check[./]/);
+    assert.deepEqual(extractStartTags(directory,'a').filter(tag=>tag.includes('data-list-entry'))
+      .map(tag=>extractTagAttribute(tag,'href')).filter(href=>href.startsWith(route)),routes);
+    for(const pathName of routes) {
+      const sample=fs.readFileSync(path.join(output,pathName,'index.html'),'utf8');
+      assert.equal(extractCanonicalHref(sample),origin+pathName);
+      assert.match(sample,/noindex, follow/);
+      assert.equal(extractStartTags(sample,'template').filter(tag=>tag.includes('data-ink-check')).length,1);
+      assert.equal(extractStartTags(sample,'script').filter(tag=>tag.includes('/js/ink-check/')).length,1);
+      assert.equal(extractStartTags(sample,'link').filter(tag=>tag.includes('/css/ink-check.')).length,1);
+      const tools=extractBlocks(sample,'template',tag=>tag.includes('data-ink-check'))[0].inner;
+      assert.equal(extractStartTags(tools,'select').length,0);
+      assert.deepEqual(extractStartTags(tools,'button').map(tag=>extractTagAttribute(tag,'data-mode')),['ink','box','off']);
+      const links=extractStartTags(extractBlocks(sample,'aside')[0].inner,'a').map(tag=>decodeURIComponent(extractTagAttribute(tag,'href')));
+      assert.ok(links.includes(route)&&links.includes('#main'));
+      for(const heading of extractStartTags(extractBlocks(sample,'article')[0].inner,'h2'))
+        assert.ok(links.includes('#'+extractTagAttribute(heading,'id')),pathName);
+    }
+    for(const file of ['index.html','about/index.html','powered-by/index.html','index.xml','llms.txt']) {
+      const text=fs.readFileSync(path.join(output,prefix,file),'utf8');
+      assert.doesNotMatch(text,/\/(?:css|js)\/ink-check[./]/);
+      if(file!=='powered-by/index.html')assert.ok(!text.includes(route));
+    }
+    assert.ok(!fs.readFileSync(path.join(output,prefix||'en/','sitemap.xml'),'utf8').includes(route));
+  }
+});
+
+test('spacing controls stay centered on the column and leave the last line clear',async()=>{
+  const server=await createStaticSiteServer(output);
+  let browser;
+  try {
+    await server.start();
+    const chromium=loadChromium();
+    browser=await chromium.launch({headless:true,executablePath:chromium.executablePath()});
+    for(const [prefix,width] of [['',1440],['zh/',390],['ar/',390]]) {
+      const mobile=width===390;
+      const page=await browser.newPage({viewport:{width,height:800},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
+      const route='/'+prefix+'powered-by/ink/';
+      await page.goto(server.getBaseUrl()+route+'text/');
+      await page.waitForSelector('.ink-overlay span');
+      await afterPaint(page);
+      const geometry=()=>page.locator('article').evaluate(el=>{
+        const {left,top,width,height}=el.getBoundingClientRect();
+        return {left,top,width,height};
+      });
+      const before=await geometry();
+      const dock=()=>page.locator('.ink-tools').evaluate(el=>{
+        const {left,top,width}=el.getBoundingClientRect();
+        return {center:left+width/2,top};
+      });
+      const start=await dock();
+      assert.ok(Math.abs(start.center-before.left-before.width/2)<1);
+      const spacerGap=await page.locator('article .md-spacer').evaluate(el=>
+        el.nextElementSibling.getBoundingClientRect().top-el.previousElementSibling.getBoundingClientRect().bottom);
+      assert.equal(spacerGap,24,'A spacer adds one more paragraph gap.');
+      const left=await page.locator('.ink-overlay').evaluate(el=>el.getBoundingClientRect().left);
+      assert.ok(Math.abs(before.left-left)<1,'The overlay must line up with the article in both directions.');
+      const labels=page.locator('.ink-overlay span');
+      assert.match(await labels.first().textContent(),/^≈/);
+      for(const mode of ['box','off','ink']) {
+        await clickVisible(page,page.locator('.ink-tools [data-mode='+mode+']'),mobile);
+        assert.deepEqual(await geometry(),before);
+        if(mode==='off')assert.equal(await labels.count(),0);
+        else if(mode==='box')assert.equal(await labels.first().textContent(),'8');
+        else assert.match(await labels.first().textContent(),/^≈/);
+      }
+      await waitForBrowse(page);
+      const siblings=page.locator('[data-breadcrumb-column] [data-list-entry]');
+      assert.deepEqual(await siblings.evaluateAll(links=>links.map(link=>link.pathname)),
+        ['text','headings','lists','media','mixed'].map(slug=>route+slug+'/'));
+      await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);
+      await afterPaint(page);
+      const end=await dock(),article=await geometry();
+      assert.deepEqual(end,start);
+      assert.ok(article.top+article.height<=end.top-1,'The last line clears the toolbar.');
+      if(!mobile) {
+        const boxes=page.locator('.ink-tools [data-mode=box]');
+        await boxes.hover();
+        assert.notEqual(await boxes.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+        // Leave only 220px of the reading column on screen, then reveal it again.
+        await page.setViewportSize({width:940,height:800});
+        await page.evaluate(()=>window.scrollBy(document.querySelector('article').getBoundingClientRect().left-innerWidth+220,0));
+        await afterPaint(page);
+        assert.ok(await page.locator('.ink-note').isHidden());
+        assert.ok(await boxes.isVisible());
+        assert.ok(await page.locator('.ink-tools').evaluate(el=>{
+          const {left,right}=el.getBoundingClientRect();
+          return left>=document.querySelector('article').getBoundingClientRect().left&&right<=innerWidth&&el.scrollWidth<=el.clientWidth;
+        }));
+        await page.setViewportSize({width,height:800});
+        await afterPaint(page);
+        assert.ok(await page.locator('.ink-note').isVisible());
+      }
+      await page.close();
+    }
+  } finally {await browser?.close();await server.stop();}
 });
 
 test('Powered by layout separates build information and update controls',async()=>{

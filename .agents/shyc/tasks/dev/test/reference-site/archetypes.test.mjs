@@ -29,7 +29,7 @@ test('each layout has a usable Module archetype and Powered by keeps its diagnos
   previewWorkspace(site);
   const env={...fixtureEnvironment(site),HUGO_MODULE_WORKSPACE:'hugo.work'};
   for(const kind of kinds) {
-    const section=kind==='page-root-navigation'||kind==='page-search'||kind.startsWith('page-collection-');
+    const section=kind==='page-root-navigation'||kind==='page-search'||kind==='page-powered-by'||kind.startsWith('page-collection-');
     const file=kind==='page-root-navigation'?'_index.zh.md':kind+'/'+(section?'_index.zh.md':'index.md');
     execFileSync(toolExecutable('hugo'),['new','content','--kind',kind,file],{cwd:site,env});
     const generated=page(path.join(site,'content',file));
@@ -37,11 +37,12 @@ test('each layout has a usable Module archetype and Powered by keeps its diagnos
     if(kind==='page-article-rss')assert.equal(generated.fields.url,'p/page-article-rss/');
     else assert.equal(generated.fields.layout,kind);
     if(kind==='page-powered-by'){
-      const reference=page(path.join(root,'content/powered-by/index.md'));
+      const reference=page(path.join(root,'content/powered-by/_index.md'));
       const calls=body=>Array.from(body.matchAll(/{{<[^>]*>}}/g),match=>match[0]);
       assert.deepEqual(calls(generated.body),calls(reference.body));
       for(const suffix of ['','.zh','.ar']){
-        const {fields}=page(path.join(root,'content/powered-by/index'+suffix+'.md'));
+        const {fields}=page(path.join(root,'content/powered-by/_index'+suffix+'.md'));
+        assert.deepEqual(fields.outputs,['HTML']);
         assert.equal(fields.layout,kind);
         assert.deepEqual(Object.keys(generated.fields.params.diagnostics).sort(),Object.keys(fields.params.diagnostics).sort());
         for(const name of ['site_status','prefetch_debug'])

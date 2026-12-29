@@ -32,6 +32,10 @@ description = "按名称插入主题图标。"
 positional = ["name"]
 examples = ['{{< icon "folder" >}}']
 
+[ink-check]
+description = "在文章末尾插入一次留白检查工具。"
+examples = ['{{< ink-check >}}']
+
 [md-caption]
 description = "将包裹的文字排为图注。"
 inner = "图注文字"

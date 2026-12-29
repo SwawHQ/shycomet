@@ -1,10 +1,10 @@
 import {readPages,pageState,publishedURL} from '../../../_shared/html/read.mjs';
 import {stripRawText} from '../../../_shared/html/blocks.mjs';
-import {extractExternalScriptSrcs,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
+import {extractExternalScriptSrcs,hasInkCheck,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 import {localReference,insideOutput,isFile,readOptional} from '../../../_shared/output.mjs';
 import {inspectDocumentControls} from './controls.mjs';
 
-const controllers=['preferences/language-page','pages/back','site-status/page','pages/reload'];
+const controllers=['preferences/language-page','pages/back','site-status/page','pages/reload','ink-check/page'];
 const belongsTo=(reference,family)=>new RegExp('(?:^|/)js/'+family.replaceAll('.','\\.')+'(?:\\.min)?\\.[^/]+\\.js$').test(reference);
 function hasMarker(text,name) {
   return (text.match(/<[a-z][^>]*>/gi)||[]).some(tag=>new RegExp('\\sdata-'+name+'(?:\\s|=|/?>)','i').test(tag));
@@ -32,9 +32,11 @@ export async function inspect(directory) {
       issues.push('Home page must not load the breadcrumb entry bundle: ' + page.relativePath);
     }
     const expected=[];
+    const html=stripRawText(page.text);
+    if(hasInkCheck(html))expected.push('ink-check/page');
     if(hasMarker(page.text,'language-settings'))expected.push('preferences/language-page');
     if(['site-status-panel','site-content-status','site-build-version','site-content-interval','site-sw-policy'].some(marker=>hasMarker(page.text,marker)))expected.push('site-status/page');
-    const actions=extractStartTags(stripRawText(page.text),'a').map(tag=>extractTagAttribute(tag,'data-page-action'));
+    const actions=extractStartTags(html,'a').map(tag=>extractTagAttribute(tag,'data-page-action'));
     if(actions.includes('back'))expected.push('pages/back');
     if(actions.includes('reload'))expected.push('pages/reload');
     for(const family of controllers) {
@@ -45,7 +47,7 @@ export async function inspect(directory) {
   }
   for(const asset of common) {
     const code=await readOptional(insideOutput(root,asset));
-    for(const marker of ['data-language-choice','data-site-status-panel','data-site-content-status','data-page-action'])
+    for(const marker of ['data-language-choice','data-site-status-panel','data-site-content-status','data-page-action','data-ink-check'])
       if(code.includes(marker))issues.push(`Page controller ${marker} must stay out of shared bundle ${asset}`);
   }
   return {issues};

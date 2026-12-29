@@ -1,7 +1,7 @@
 ---
 title: Powered by
 description: "The technology behind this site, build information, PWA and prefetch status."
-url: powered-by/ #Keep this route when renaming the content directory.
+outputs: [HTML]
 layout: page-powered-by
 weight: 100
 
