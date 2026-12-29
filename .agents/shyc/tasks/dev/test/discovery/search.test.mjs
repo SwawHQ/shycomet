@@ -55,6 +55,7 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     await page.goto(base+'/sub/zh/p/glossary/');
     // The two scroll containers reserve different gutters. Compare the reading area.
     const originalWidth=(await page.locator('#main').boundingBox()).width;
+    const headingColor=await page.locator('article.prose h2').first().evaluate(el=>getComputedStyle(el).color);
     assert.equal(requests.some(url=>/pagefind|\/search\//.test(url)),false);
     const normal=await context.request.get(base+'/sub/zh/p/glossary/');
     assert(!normal.headers()['content-security-policy'].includes('wasm-unsafe-eval'));
@@ -75,13 +76,18 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     assert.deepEqual(borders,['1px','1px'],'A search field in the first navigation slot keeps its own border.');
     const historyLength=await page.evaluate(()=>history.length);
     assert.equal((await page.locator('#main').boundingBox()).width,originalWidth);
+    const main=page.locator('#main');
+    assert.equal(await main.getByRole('heading',{level:1,name:'搜索'}).count(),1);
+    const status=main.getByRole('status');
+    assert.equal((await status.boundingBox()).y,(await main.boundingBox()).y,'Search status occupies the first line.');
     await input.fill('配置');await page.locator('.search-result').first().waitFor();
     assert.equal(new URL(page.url()).search,'');
     assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('q'),'配置');
     assert.equal(await page.evaluate(()=>history.length),historyLength);
     const first=page.locator('.search-result a').first();
     assert.equal(await first.evaluate(e=>getComputedStyle(e).fontWeight),'700');
-    assert.equal(await first.locator('.search-excerpt').count(),1);
+    assert.equal(await first.locator('.search-result-title').evaluate(e=>getComputedStyle(e).color),headingColor);
+    assert.equal(await first.locator('.search-excerpt').evaluate(e=>getComputedStyle(e).marginBlockStart),'0px');
     await first.hover();
     const resultHover=await first.evaluate(e=>({background:getComputedStyle(e,'::before').backgroundColor,ring:getComputedStyle(e,'::before').boxShadow,decoration:getComputedStyle(e).textDecorationLine}));
     const rootItem=page.locator('[data-root-navigation] a.item-control').first();

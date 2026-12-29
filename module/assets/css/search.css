@@ -17,9 +17,30 @@
 @media (pointer: coarse) {
     .search-input { font-size: max(1rem, 16px); }
 }
-.search-status, .search-excerpt { color: var(--muted); font-size: .875rem; }
-.search-result { margin-block: 0 1rem; }
-.search-result a { display: block; font-weight: 700; text-decoration: none; }
+
+/* 保留 H1 供标题导航，首行显示实时搜索状态。 */
+.search-page > .column-heading {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.search-status, .search-excerpt {
+    color: var(--muted);
+    font-size: .875rem;
+    line-height: calc(1rem * var(--column-line-height));
+}
+.search-status, .search-result { margin-block: 0 calc(16rem / 15); }
+.search-result a {
+    --item-text: var(--accent);
+    display: block;
+    font-weight: 700;
+    text-decoration: none;
+}
 .search-result-title, .search-excerpt { position: relative; z-index: 1; }
-.search-excerpt { margin-block: .25rem 0; font-weight: 400; overflow-wrap: anywhere; }
+.search-excerpt { margin: 0; font-weight: 400; overflow-wrap: anywhere; }
 .search-more[hidden] { display: none; }
