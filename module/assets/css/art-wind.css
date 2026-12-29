@@ -3,7 +3,7 @@
     --home-art-wind-inline-direction: 1;
     --home-art-wind-signal-peak-opacity: 0.9;
     --home-art-wind-signal-guide-opacity: 0.45;
-    --home-art-wind-signal-primary-peak-opacity: 0.9;
+    --home-art-wind-signal-primary-peak-opacity: var(--home-art-wind-signal-peak-opacity);
     --home-art-wind-signal-selected-opacity: 1;
     --home-art-wind-windsock-size: 1.9rem;
     --home-art-wind-windsock-foot-offset: 1.715rem;
@@ -21,7 +21,6 @@
 [data-theme="dark"] .home-art-wind {
     --home-art-wind-signal-peak-opacity: 0.79;
     --home-art-wind-signal-guide-opacity: 0.32;
-    --home-art-wind-signal-primary-peak-opacity: 0.79;
     --home-art-wind-signal-selected-opacity: 0.82;
 }
 
@@ -135,7 +134,6 @@
     font: inherit;
     letter-spacing: inherit;
     cursor: default;
-    pointer-events: auto;
 }
 
 .home-art-wind__signal > button {
@@ -215,7 +213,8 @@
 }
 
 @keyframes home-art-wind-windsock-sock {
-    0% {
+    0%,
+    100% {
         transform: rotate(-2deg) skewX(-1deg) translate(0, 0);
     }
 
@@ -230,19 +229,10 @@
     82% {
         transform: rotate(2deg) skewX(1deg) translate(0.03rem, 0.02rem);
     }
-
-    100% {
-        transform: rotate(-2deg) skewX(-1deg) translate(0, 0);
-    }
 }
 
 @keyframes home-art-wind-signal-drift {
-    0% {
-        opacity: 0;
-        transform: translate(calc(-8rem * var(--home-art-wind-inline-direction)), 0.08rem) rotate(-2deg);
-        visibility: hidden;
-    }
-
+    0%,
     7.99% {
         opacity: 0;
         transform: translate(calc(-8rem * var(--home-art-wind-inline-direction)), 0.08rem) rotate(-2deg);
@@ -261,12 +251,7 @@
         visibility: visible;
     }
 
-    28.01% {
-        opacity: 0;
-        transform: translate(calc(var(--home-art-wind-signal-travel) * var(--home-art-wind-inline-direction)), 0.04rem) rotate(1deg);
-        visibility: hidden;
-    }
-
+    28.01%,
     100% {
         opacity: 0;
         transform: translate(calc(var(--home-art-wind-signal-travel) * var(--home-art-wind-inline-direction)), 0.04rem) rotate(1deg);
