@@ -11,7 +11,7 @@ function inspectBreadcrumbPrefetchContract(text) {
     for (const tag of navigation.flatMap(node => extractStartTags(node.inner, 'a'))) {
         breadcrumbAnchorCount += 1;
         const slot = extractTagAttribute(tag, 'data-prefetch-slot');
-        if (!slot && !/\sdata-prefetch-slot(?:\s|=|>)/i.test(tag)) continue;
+        if (!slot && !/\sdata-prefetch-slot(?:\s|=|>)/i.test(tag.replace(/"[^"]*"|'[^']*'/g,''))) continue;
 
         issues.push({
             href: extractTagAttribute(tag, 'href'),

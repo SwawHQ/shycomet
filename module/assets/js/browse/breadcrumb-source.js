@@ -17,6 +17,12 @@ function isLocalLink(href) {
     }
 }
 
+function validSort(variant, token) {
+    if (!variant) return !token;
+    const field = /^([a-z]+)-(?:asc|desc)$/.exec(token)?.[1];
+    return field && Object.hasOwn(SORT_VARIANTS[variant]?.fields || {}, field);
+}
+
 function readColumnFragment(text, logicalPath) {
     const template = document.createElement('template');
     template.innerHTML = text;
@@ -35,6 +41,7 @@ function readColumnFragment(text, logicalPath) {
         if (!['div', 'span', 'a', 'bdi', 'svg', 'use', 'img'].includes(node.localName)) invalid();
         for (const attribute of node.attributes) {
             if (!/^(?:class|href|title|role|aria-[\w-]+|data-[\w-]+|width|height|focusable|alt|decoding|src)$/.test(attribute.name)) invalid();
+            if (attribute.name === 'data-prefetch-slot' && node.localName === 'a') invalid();
             if (attribute.name === 'href' && (!['a', 'use'].includes(node.localName)
                 || !isLocalLink(attribute.value) || (node.localName === 'use' && !attribute.value.startsWith('#')))) invalid();
             if (attribute.name === 'src' && (node.localName !== 'img'
@@ -51,22 +58,24 @@ function readColumnFragment(text, logicalPath) {
     if (!header?.matches('div[data-list-header]') || !label || list.getAttribute('role') !== 'group'
         || !expected || !isLocalLink(href)
         || new URL(href, window.location.href).href !== new URL(expected, window.location.origin).href
-        || (sortVariant && (!SORT_VARIANTS[sortVariant]
-            || !SORT_VARIANTS[sortVariant].fields[defaultSort.split('-')[0]]
-            || !/^[a-z]+-(?:asc|desc)$/.test(defaultSort)))
-        || (!sortVariant && defaultSort)) invalid();
-    const toggle = header.querySelector('a[data-breadcrumb-sort-toggle]');
-    if (sortVariant && (!toggle?.querySelector('.breadcrumb-sort-label')
-        || !toggle.querySelector('[data-sort-indicator]'))) invalid();
+        || !validSort(sortVariant, defaultSort)) invalid();
+    const toggles = list.querySelectorAll('[data-breadcrumb-sort-toggle]');
+    if (toggles.length !== (sortVariant ? 1 : 0)) invalid();
+    if (sortVariant) {
+        const toggle = toggles[0];
+        if (!header.contains(toggle) || !toggle.matches('a[data-breadcrumb-sort-toggle="true"][href]')
+            || toggle.children.length !== 2
+            || !toggle.children[0]?.matches('span.breadcrumb-sort-label')
+            || !toggle.children[1]?.matches('span[data-sort-indicator]')) invalid();
+    }
     const rows = [...list.children].slice(1).map((node, index) => {
-        if (!node.matches('a[data-list-item][data-list-entry][href]') || !node.dataset.kind
-            || !node.querySelector('.item-title > bdi')?.textContent.trim()
+        const titles = node.getElementsByClassName('item-title');
+        if (!node.matches('a[data-list-item][data-list-entry][href]') || !['page', 'section'].includes(node.dataset.kind)
+            || titles.length !== 1 || !titles[0].matches('span')
+            || !titles[0].querySelector(':scope > bdi:only-child')?.textContent.trim()
             || !isLocalLink(node.getAttribute('href'))) invalid();
         const row = { kind: node.dataset.kind, href: node.getAttribute('href'), _originalIndex: index };
-        const childVariant = node.dataset.sortVariant || '';
-        const childDefault = node.dataset.defaultSort || '';
-        if (childVariant ? (!SORT_VARIANTS[childVariant]?.fields[childDefault.split('-')[0]]
-            || !/^[a-z]+-(?:asc|desc)$/.test(childDefault)) : childDefault) invalid();
+        if (!validSort(node.dataset.sortVariant, node.dataset.defaultSort)) invalid();
         if (node.dataset.defaultSort) row.default_sort = node.dataset.defaultSort;
         for (const [key, value] of Object.entries(node.dataset)) {
             if (key.startsWith('sort')) row[key.replace(/([A-Z])/g, '_$1').toLowerCase()] = value;

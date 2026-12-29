@@ -6,7 +6,7 @@ import {breadcrumbRows} from '../inspect.mjs';
 test('breadcrumb checks count anchors across columns and reject legacy slot markers',t => {
   const {write,check} = outputFixture(t,new URL('../entry.mjs',import.meta.url));
   const html = '<html data-navigation=\'{"columns":{},"home":"/","resources":"","default":""}\'><head><link rel=canonical href="https://example.test/"></head><body></body></html>';
-  const nav = '<nav class="page-column breadcrumb-column" data-breadcrumb-column=1><a href=/one/>One</a></nav>'
+  const nav = '<nav class="page-column breadcrumb-column" data-breadcrumb-column=1><a href=/one/ title="About data-prefetch-slot usage">One</a></nav>'
     + '<nav class="page-column breadcrumb-column" data-breadcrumb-column=2><div><a href=/two/>Two</a></div></nav>';
   const text = html.replace('</body>',nav+'<a href=/outside/>Outside</a></body>');
   const row = breadcrumbRows([{text}])[0];
@@ -14,7 +14,7 @@ test('breadcrumb checks count anchors across columns and reject legacy slot mark
   assert.deepEqual(row.breadcrumbPrefetchIssues,[]);
   write('index.html',text);
   check();
-  for (const slot of ['data-prefetch-slot','data-prefetch-slot=crumb']) {
+  for (const slot of ['data-prefetch-slot','data-prefetch-slot=""','data-prefetch-slot=crumb']) {
     const broken = text.replace('href=/one/', 'href=/one/ '+slot);
     const fault = breadcrumbRows([{text:broken}])[0];
     assert.equal(fault.breadcrumbAnchorCount,2);

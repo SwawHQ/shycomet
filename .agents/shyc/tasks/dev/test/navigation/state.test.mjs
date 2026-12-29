@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {fragment as columnHTML,columnCases} from '../fixtures/breadcrumb.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -478,6 +479,21 @@ try {
         'entry hrefs must not add a source to a clean default link'
     );
 
+    const column = (logicalPath, label, rows) => columnHTML({
+        logicalPath, label, href: '/zh' + logicalPath,
+        rows: rows.map(row => ({ sort_name: '1', sort_date: '20261001000000', sort_count: '1', title: row.text, ...row })),
+    });
+    const fragments = {
+        discover: column('/discover/', 'Discover', [
+            { kind: 'section', href: '/zh/discover/windows/', text: 'Windows', title: 'Windows development' },
+        ]),
+        windows: column('/discover/windows/', 'Windows', [
+            { href: '/zh/p/contract-beta/#from=discover/windows', text: 'Beta', title: 'Beta detailed article title', sort_name: '2',
+                icon: '<span class="item-icon item-icon--text" aria-hidden="true"><span class="icon icon--text" aria-hidden="true">β</span></span>' },
+            { href: '/zh/p/contract-alpha/#from=discover/windows', text: 'Alpha' },
+        ]),
+        notes: column('/notes/', 'Notes', [{ href: '/zh/p/contract-beta/', text: 'Beta' }]),
+    };
     const hashes = { discover: 'a'.repeat(64), windows: 'b'.repeat(64), unicode: 'c'.repeat(64), updated: 'd'.repeat(64), notes: 'f'.repeat(64) };
     const manifest = {
         home: '/zh/',
@@ -563,7 +579,7 @@ try {
         }));
         const page = await context.newPage();
         await page.goto('https://example.test/zh/p/contract-beta/');
-        const result = await page.evaluate(async ({ code, manifest, hashes }) => {
+        const result = await page.evaluate(async ({ code, manifest, hashes, fragments, samples }) => {
             const check = (value, message) => { if (!value) throw new Error(message); };
             const same = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected),
                 message + ': ' + JSON.stringify(actual));
@@ -571,34 +587,6 @@ try {
             const { source, entry, render, sort, root, metadata, fragment } = await import(imported);
             const loadColumns = columns => Promise.allSettled(columns.map(source.loadBreadcrumbColumn));
             URL.revokeObjectURL(imported);
-            const esc = value => String(value).replace(/[&<>"]/g, character =>
-                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]));
-            const rowHTML = row => '<a data-list-item data-kind="' + esc(row.kind || 'page')
-                + '" data-sort-name="' + esc(row.rank || '1') + '" data-sort-date="20261001000000" data-sort-count="1"'
-                + ' class="item-control item-field item-field--name" data-item-field="name" data-list-entry href="'
-                + esc(row.href) + '" title="' + esc(row.title || row.text) + '">'
-                + (row.icon || '<span class="item-icon"><svg class="icon icon-file" aria-hidden="true" focusable="false"><use href="#icon-file"></use></svg></span>')
-                + '<span class="item-title"><bdi>' + esc(row.text) + '</bdi></span></a>';
-            const columnHTML = (logicalPath, label, href, rows, sortable = true) =>
-                '<div class="item-list item-list--breadcrumb-column" data-breadcrumb-column-path="' + esc(logicalPath)
-                + '" role="group" aria-label="' + esc(label) + '" data-collection-href="' + esc(href)
-                + '" data-sort-variant="' + (sortable ? 'section' : '') + '" data-default-sort="' + (sortable ? 'date-desc' : '') + '">'
-                + '<div class="list-item list-header list-header--breadcrumb" data-list-header><span class="item-field item-field--name" data-item-field="name">'
-                + (sortable ? '<a class="breadcrumb-column-sort" data-breadcrumb-sort-toggle="true" href="'
-                    + esc(href) + '"><span class="breadcrumb-sort-label">Date</span><span class="list-sort-indicator" data-sort-indicator aria-hidden="true">↑</span></a>' : '')
-                + '<svg class="icon-sprite-root"><symbol id="icon-file" viewBox="0 0 24 24"><path d="M1 1h2"/></symbol></svg></span></div>'
-                + rows.map(rowHTML).join('') + '</div>';
-            const fragments = {
-                discover: columnHTML('/discover/', 'Discover', '/zh/discover/', [
-                    { kind: 'section', href: '/zh/discover/windows/', text: 'Windows', title: 'Windows development' },
-                ]),
-                windows: columnHTML('/discover/windows/', 'Windows', '/zh/discover/windows/', [
-                    { href: '/zh/p/contract-beta/#from=discover/windows', text: 'Beta', title: 'Beta detailed article title', rank: '2',
-                        icon: '<span class="item-icon item-icon--text" aria-hidden="true"><span class="icon icon--text" aria-hidden="true">β</span></span>' },
-                    { href: '/zh/p/contract-alpha/#from=discover/windows', text: 'Alpha' },
-                ]),
-                notes: columnHTML('/notes/', 'Notes', '/zh/notes/', [{ href: '/zh/p/contract-beta/', text: 'Beta' }]),
-            };
             document.body.innerHTML = '<div class="page-shell"><nav data-root-navigation data-default-root-href="/zh/notes/">'
                 + ['/zh/notes/', '/zh/discover/', '/zh/all/'].map(href => '<a data-root-href="' + href + '" href="' + href + '">Root</a>').join('')
                 + '</nav><nav class="page-column breadcrumb-column" data-breadcrumb-column="1" aria-hidden="true"></nav>'
@@ -702,16 +690,11 @@ try {
                 fragments.windows.replace('/zh/discover/windows/', 'https://outside.test/column/'),
                 fragments.windows.replace('/zh/discover/windows/', '/discover/windows/'),
                 fragments.windows.replace('/zh/discover/windows/', '/zh/notes/'),
-                fragments.windows.replace('<use href="#icon-file">', '<use href="https://outside.test/icon.svg#file">'),
-                fragments.windows.replace('href="#icon-file"', 'href="#icon-home"'),
                 fragments.windows.replace('<path ', '<path onload="alert(1)" '),
-                fragments.windows.replace('<path ', '<path shape-rendering="auto" onload="alert(1)" '),
                 fragments.windows.replace('<path ', '<path href="https://outside.test/icon.svg" '),
                 fragments.windows.replace('<path ', '<path clip-path="url(#other)" '),
                 fragments.windows.replace('<path ', '<path style="fill:red" '),
-                fragments.windows.replace('<path ', '<path fill="url(https://outside.test/p)" '),
                 fragments.windows.replace('<path ', '<path stroke="url(#paint)" '),
-                fragments.windows.replace('</symbol>', '</symbol><symbol id="icon-file"></symbol>'),
                 fragments.windows.replace('</symbol>', '<foreignObject></foreignObject></symbol>'),
                 fragments.windows.replace('</symbol>', '<use href="#icon-file"></use></symbol>'),
                 fragments.windows.replace('<bdi>Alpha', '<svg><path d="M1 2"/></svg><bdi>Alpha'),
@@ -720,13 +703,12 @@ try {
                 fragments.windows.replace('<span class="icon icon--text" aria-hidden="true">β</span>', '<iframe src="/frame/"></iframe>'),
                 fragments.windows.replace('<span class="breadcrumb-sort-label">Date</span>', ''),
                 fragments.windows.replace('data-default-sort="date-desc"', 'data-default-sort="date-desc-extra"'),
-                fragments.windows.replace('data-kind="page"', 'data-kind="page" data-sort-variant="name" data-default-sort="date-desc"'),
-                fragments.windows.replace('data-kind="page"', 'data-kind="page" data-default-sort="name-asc"'),
                 fragments.windows.replace('<bdi>Alpha</bdi>', '<div data-list-item>Extra marker</div><bdi>Alpha</bdi>'),
             ];
-            for (const html of badFragments) {
+            const rejected = Object.entries({ ...badFragments, ...samples.reject });
+            for (const [name, html] of rejected) {
                 loadColumn = async () => response(html);
-                check((await loadColumns([unloaded]))[0].status === 'rejected', 'Malformed or active HTML must not enter the cache.');
+                check((await loadColumns([unloaded]))[0].status === 'rejected', 'Malformed or active HTML must not enter the cache: ' + name);
                 check(source.readBreadcrumbColumn('/discover/windows/').payload === null, 'Failed fragments remain retryable.');
             }
             loadColumn = async () => ({ ok: false });
@@ -747,6 +729,16 @@ try {
             check(!path.hasAttribute('shape-rendering') && warnings.length === 1 && warnings[0].includes('icon-file')
                 && warnings[0].includes('shape-rendering'), 'Only the unsupported attribute is dropped and diagnosed.');
             check(!loaded[1].payload.template.content.textContent.includes('Updated Beta'), 'The old cached snapshot remains unchanged.');
+
+            for (const [name, html] of Object.entries(samples.accept)) {
+                loadColumn = async () => response(html);
+                const payload = await source.loadBreadcrumbColumn(unloaded, { reload: true });
+                check(payload.logicalPath === unloaded.key, 'Expected a valid column: ' + name);
+                if (name === 'droppedAttribute') check(!payload.template.content.querySelector('path').hasAttribute('shape-rendering'),
+                    'An unsupported attribute must not reach the page');
+                if (name === 'mixedSort') same([payload.rows[0].sort_variant, payload.rows[0].default_sort],
+                    ['products', 'price-asc'], 'Child sorting is independent of the parent column');
+            }
 
             let invalidRequests = 0;loadColumn = async () => { invalidRequests++;throw new Error('Unexpected request'); };
             for (const url of ['https://outside.test/column.js', 'blob:https://example.test/resource', '']) {
@@ -824,8 +816,8 @@ try {
             startPending();
             await entry.initializeBreadcrumbNavigation();
             check(!document.documentElement.hasAttribute('data-breadcrumb-pending'), 'Pages without a breadcrumb host clear pending state.');
-            return { malformedFragments: badFragments.length, requests: 2, nativeDOM: true };
-        }, { code, manifest, hashes });
+            return { malformedFragments: rejected.length, requests: 2, nativeDOM: true };
+        }, { code, manifest, hashes, fragments, samples: columnCases() });
         console.log('Native browser fragment and entry checks passed: ' + JSON.stringify(result));
         await context.close();
     } finally {await browser.close();}

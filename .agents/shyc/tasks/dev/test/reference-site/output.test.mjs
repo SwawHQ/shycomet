@@ -1,4 +1,5 @@
 import {test,before,after} from 'node:test';
+import {fragment,escape,columnCases} from '../fixtures/breadcrumb.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,23 +120,10 @@ test('collection heads declare their own column and prefetch the missing breadcr
 
 const encodeNavigation=value=>JSON.stringify(value).replaceAll('&','&amp;').replaceAll('"','&quot;');
 const columnHash='a'.repeat(64);
-const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 function fixtureNavigation(resources='/columns/by-path-',home='/') {
   return {home,resources,columns:{'/shared/':columnHash},default:'/shared/'};
 }
 const navigationHtml=value=>'<html lang=en data-navigation="'+encodeNavigation(value)+'"><link rel=canonical href="https://example.test/article/"><body></body></html>';
-function fragment({logicalPath='/shared/',href='/shared/',label='Shared',sortVariant='section',defaultSort='date-desc',rows=[]}={}) {
-  return '<div class="item-list item-list--breadcrumb-column" role="group" aria-label="'+escape(label)+'" data-collection-href="'+escape(href)+'" data-breadcrumb-column-path="'+escape(logicalPath)+'" data-sort-variant="'+sortVariant+'" data-default-sort="'+defaultSort+'">'+
-    '<div class="list-item list-header list-header--breadcrumb" data-list-header><span data-item-field="name">'+
-    (sortVariant?'<a class="breadcrumb-column-sort" data-breadcrumb-sort-toggle="true" href="'+escape(href)+'"><span class="breadcrumb-sort-label">Date</span><span data-sort-indicator>↑</span></a>':'')+
-    (rows.some(row=>!row.icon)?'<svg class="icon-sprite-root"><symbol id="icon-file" viewBox="0 0 24 24"><path d="M1 1h2"/></symbol></svg>':'')+'</span></div>'+
-    rows.map(row=>'<a data-list-item data-kind="'+escape(row.kind||'page')+'"'+
-      Object.entries(row).filter(([key])=>key.startsWith('sort_')).map(([key,value])=>' data-'+key.replaceAll('_','-')+'="'+escape(value)+'"').join('')+
-      ' class="item-control item-field item-field--name" data-list-entry href="'+escape(row.href)+'"'+(row.title?' title="'+escape(row.title)+'"':'')+'>'+
-      (row.icon?row.icon:'<span class="item-icon"><svg class="icon icon-file"><use href="#icon-file"></use></svg></span>')+
-      '<span class="item-title"><bdi>'+escape(row.text)+'</bdi></span></a>').join('')+'</div>';
-}
-
 test('empty navigation needs no resource directory while referenced columns still do',async()=>{
   const navigation={home:'/',resources:'',columns:{},default:''},html=navigationHtml(navigation),directory=fixture();
   for(const options of [{},{directory}]) {
@@ -249,18 +237,24 @@ test('navigation fragments preserve literal entities in labels, rows, icons and 
   assert.deepEqual(data.rows[0].icon,{text:literal});
 });
 
+test('navigation column samples match the browser loader',()=>{
+  const {accept,reject}=columnCases();
+  for(const [name,html] of Object.entries(accept))assert.doesNotThrow(()=>readNavigationFragment(html),name);
+  for(const [name,html] of Object.entries(reject))assert.throws(()=>readNavigationFragment(html),name);
+  const [child]=readNavigationFragment(accept.mixedSort).rows;
+  assert.equal(child.sort_variant,'products');
+  assert.equal(child.default_sort,'price-asc');
+});
+
 test('navigation fragments reject malformed roots, active markup and unsafe links',()=>{
   const valid=fragment({rows:[{href:'/one/',text:'One'}]});
   for(const content of [valid+valid,'<!DOCTYPE html><html>'+valid+'</html>',valid.replace('data-sort-variant="section"','data-sort-variant="unknown"'),
     valid.replace('aria-label="Shared"',''),valid.replace('role="group"',''),
     valid.replace('data-collection-href="/shared/"','data-collection-href="https://outside.test/"'),
     valid.replace('data-default-sort="date-desc"','data-default-sort="price-desc"'),valid.replace('data-list-header',''),
-    valid.replace('<span class="breadcrumb-sort-label">Date</span>',''),valid.replace('data-sort-indicator',''),
+    valid.replace('<span class="breadcrumb-sort-label">Date</span>',''),
     valid.replace('href="#icon-file"','href="/same-origin.svg#file"'),
-    valid.replace('href="#icon-file"','href="#icon-home"'),
-    valid.replace('<path ', '<path fill="url(https://outside.test/paint)" '),
     valid.replace('<path ', '<path onclick="alert(1)" '),
-    valid.replace('</symbol>', '</symbol><symbol id="icon-file"></symbol>'),
     valid.replace('data-kind="page"',''),valid.replace('<bdi>One</bdi>',''),
     valid.replace('<bdi>One</bdi>','<script>alert(1)</script><bdi>One</bdi>'),valid.replace('data-list-entry','onclick="alert(1)" data-list-entry'),
     valid.replace('data-list-item',''),valid.replace('data-list-entry',''),

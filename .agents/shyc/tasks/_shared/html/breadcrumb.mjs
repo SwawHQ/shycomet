@@ -16,24 +16,49 @@ const localLink=(href,siteURL)=>{
   catch{return false;}
 };
 
+const sortFields={name:['name'],section:['name','date','count'],all:['name','date','size'],products:['name','date','price']};
+function readSort(tag) {
+  const sortVariant=extractTagAttribute(tag,'data-sort-variant'),defaultSort=extractTagAttribute(tag,'data-default-sort');
+  const field=/^([a-z]+)-(?:asc|desc)$/.exec(defaultSort)?.[1];
+  if(sortVariant?(!Object.hasOwn(sortFields,sortVariant)||!sortFields[sortVariant].includes(field)):defaultSort)
+    throw new Error('Invalid navigation fragment metadata');
+  return {sortVariant,defaultSort};
+}
+
+// Generated lists, sprites and sort controls each have one type of direct child.
+function childrenOnly(html,tag) {
+  const blocks=extractBlocks(html,tag);
+  let offset=0;
+  for(const block of blocks) {
+    if(block.index<offset||html.slice(offset,block.index).trim())throw new Error('Expected direct navigation children: '+tag);
+    offset=block.index+block.html.length;
+  }
+  if(html.slice(offset).trim())throw new Error('Unexpected content after navigation children: '+tag);
+  return blocks;
+}
+
 export function readNavigationFragment(text,{siteURL='https://output.invalid/'}={}) {
   const roots=extractBlocks(text,'div',tag=>/\sdata-breadcrumb-column-path(?:\s|=|>)/i.test(tag));
   if(roots.length!==1||roots[0].html.trim()!==text.trim()
     ||!hasClassToken(roots[0].open,'item-list')||!hasClassToken(roots[0].open,'item-list--breadcrumb-column'))
     throw new Error('Expected one navigation fragment root');
   const root=roots[0],logicalPath=extractTagAttribute(root.open,'data-breadcrumb-column-path');
-  const sortVariant=extractTagAttribute(root.open,'data-sort-variant'),defaultSort=extractTagAttribute(root.open,'data-default-sort');
-  const sortFields={name:['name'],section:['name','date','count'],all:['name','date','size'],products:['name','date','price']};
-  if((logicalPath!=='/'&&!/^\/(?!\/).+\/$/.test(logicalPath))
-    ||(sortVariant?(!sortFields[sortVariant]?.includes(defaultSort.split('-')[0])
-      ||!/^[a-z]+-(?:asc|desc)$/.test(defaultSort)):defaultSort!==''))
-    throw new Error('Invalid navigation fragment metadata');
+  const {sortVariant,defaultSort}=readSort(root.open);
+  if(logicalPath!=='/'&&!/^\/(?!\/).+\/$/.test(logicalPath))throw new Error('Invalid navigation fragment metadata');
   const header=extractBlocks(root.inner,'div')[0];
   if(!header||root.inner.slice(0,header.index).trim()||!/\sdata-list-header(?:\s|=|>)/i.test(header.open))
     throw new Error('Navigation fragment needs its header first');
   const sprites=extractBlocks(text,'svg',tag=>hasClassToken(tag,'icon-sprite-root'));
   const [sprite]=sprites,ids=new Set();
-  if(sprites.length>1||(sprite&&!header.inner.includes(sprite.html)))throw new Error('Invalid column sprite');
+  if(sprites.length>1)throw new Error('Invalid column sprite');
+  if(sprite) {
+    const [field]=extractBlocks(header.inner,'span',tag=>extractTagAttribute(tag,'data-item-field')==='name');
+    const content=field?.inner.trim();
+    if(field?.html!==header.inner.trim()||!(content.startsWith(sprite.html)||content.endsWith(sprite.html)))
+      throw new Error('Invalid column sprite location');
+    childrenOnly(sprite.inner,'symbol');
+  }
+  let toggles=0;
   for(const match of text.matchAll(/<([a-z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi)) {
     const nodeName=match[1].toLowerCase();
     const drawing=sprite&&match.index>=sprite.end&&match.index<sprite.index+sprite.html.length;
@@ -48,15 +73,19 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
     const attributes=match[0].replace(/^<[\w:-]+/,'').replace(/\/?\s*>$/,'');
     for(const attribute of attributes.matchAll(/([^\s"'<>\/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>\x60]+))?/g)) {
       const name=attribute[1].toLowerCase();
-      if(drawing){
-        if(nodeName==='symbol'&&(name==='id'||name==='viewbox'))continue;
-        if(name==='fill'||name==='stroke'){
-          if(!/^(?:[a-z]+|#[a-f\d]{3,8}|var\(--icon-[\w-]+\))$/i.test(extractTagAttribute(match[0],name)))
-            throw new Error('Invalid column SVG paint');
-        }else if(!/^(?:d|points|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|width|height|opacity|fill-rule|fill-opacity|stroke-(?:width|linecap|linejoin|miterlimit|dasharray|dashoffset|opacity)|transform)$/.test(name))
-          throw new Error('Unexpected column drawing attribute: '+name);
+      if(match.index===sprite?.index) {
+        if(!['class','width','height','aria-hidden','focusable'].includes(name))throw new Error('Unexpected column sprite attribute: '+name);
         continue;
       }
+      if(drawing) {
+        if(nodeName==='symbol'&&(name==='id'||name==='viewbox'))continue;
+        // The browser drops unsupported passive attributes. Reject active ones even after such an attribute.
+        if(name.includes(':')||name==='xmlns'||/^on|^(?:style|href|src|id)$/.test(name)||/url\s*\(/i.test(extractTagAttribute(match[0],name)))
+          throw new Error('Unsafe column drawing attribute: '+name);
+        continue;
+      }
+      if(name==='data-breadcrumb-sort-toggle')toggles++;
+      if(nodeName==='a'&&name==='data-prefetch-slot')throw new Error('Breadcrumb anchor must not use data-prefetch-slot');
       if(!/^(?:class|title|href|src|alt|width|height|decoding|focusable|role|aria-[\w-]+|data-[\w-]+)$/.test(name))
         throw new Error('Unexpected navigation fragment attribute: '+name);
     }
@@ -71,28 +100,31 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
   const href=extractTagAttribute(root.open,'data-collection-href'),label=extractTagAttribute(root.open,'aria-label').trim();
   if(!label||extractTagAttribute(root.open,'role')!=='group'||!localLink(href,siteURL))
     throw new Error('Invalid navigation fragment label or collection URL');
+  if(toggles!==(sortVariant?1:0))throw new Error('Unexpected number of navigation sort controls');
   if(sortVariant) {
-    const controls=extractBlocks(header.inner,'a',tag=>/\sdata-breadcrumb-sort-toggle(?:\s|=|>)/i.test(tag));
-    if(controls.length!==1||!hasClassToken(controls[0].inner,'breadcrumb-sort-label')
-      ||!extractStartTags(controls[0].inner,'span').some(tag=>/\sdata-sort-indicator(?:\s|=|>)/i.test(tag)))
+    const [toggle]=extractBlocks(header.inner,'a',tag=>extractTagAttribute(tag,'data-breadcrumb-sort-toggle')==='true');
+    const parts=toggle?childrenOnly(toggle.inner,'span'):[];
+    if(parts.length!==2||!extractTagAttribute(toggle.open,'href')
+      ||!hasClassToken(parts[0].open,'breadcrumb-sort-label')
+      ||!/\sdata-sort-indicator(?:\s|=|>)/i.test(parts[1].open))
       throw new Error('Navigation fragment needs a complete sort control');
   }
   const seen=new Set();
   const body=root.inner.slice(header.index+header.html.length);
-  const entries=extractBlocks(body,'a');
-  let offset=0;
-  const rows=entries.map(block=>{
-    if(block.index<offset||body.slice(offset,block.index).trim())throw new Error('Unexpected content between navigation rows');
-    offset=block.index+block.html.length;
+  const rows=childrenOnly(body,'a').map(block=>{
     const titles=extractBlocks(block.inner,'span',tag=>hasClassToken(tag,'item-title'));
     const kind=extractTagAttribute(block.open,'data-kind');
     if(!/\sdata-list-item(?:\s|=|>)/i.test(block.open)||!/\sdata-list-entry(?:\s|=|>)/i.test(block.open)
       ||extractStartTags(block.inner).some(tag=>/\sdata-list-(?:item|entry)(?:\s|=|>)/i.test(tag))
-      ||titles.length!==1||!kind)throw new Error('Invalid navigation fragment row');
-    const href=extractTagAttribute(block.open,'href'),text=textContent(titles[0].inner);
+      ||titles.length!==1||!['page','section'].includes(kind))throw new Error('Invalid navigation fragment row');
+    const labels=childrenOnly(titles[0].inner,'bdi');
+    if(labels.length!==1)throw new Error('Invalid navigation row title');
+    const href=extractTagAttribute(block.open,'href'),text=textContent(labels[0].inner);
     if(!text||!localLink(href,siteURL)||seen.has(href))throw new Error('Invalid or duplicate navigation fragment row link');
     seen.add(href);
     const row={kind,href,text};
+    const child=readSort(block.open);
+    if(child.sortVariant)Object.assign(row,{sort_variant:child.sortVariant,default_sort:child.defaultSort});
     for(const field of ['name','date','count','size','price'])
       if(new RegExp('\\sdata-sort-'+field+'(?:\\s|=|>)', 'i').test(block.open))row['sort_'+field]=extractTagAttribute(block.open,'data-sort-'+field);
     const title=extractTagAttribute(block.open,'title');if(title&&title!==text)row.title=title;
@@ -103,7 +135,6 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
     else if(use){const icon=extractTagAttribute(use,'href');if(icon.startsWith('#icon-'))row.icon=icon.slice(6);}
     return row;
   });
-  if(body.slice(offset).trim())throw new Error('Unexpected content after navigation rows');
   return {provider:'collection',logicalPath,href,label,sortVariant,defaultSort,rows};
 }
 
