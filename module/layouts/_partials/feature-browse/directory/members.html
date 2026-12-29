@@ -44,6 +44,8 @@
     {{- $recursive = index $index.recursive $page.Path -}}
     {{- $unique = true -}}
     {{- $recursiveComplete = not (index $index.hasAggregateDescendant $page.Path) -}}
+    {{- /* The per-language index already groups every ordinary branch by path. */ -}}
+    {{- if $recursiveComplete -}}{{- $byChild = $index.recursive -}}{{- end -}}
   {{- end -}}
 {{- end -}}
 {{- if not $found -}}

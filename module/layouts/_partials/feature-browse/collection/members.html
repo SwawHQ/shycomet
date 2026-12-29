@@ -11,9 +11,12 @@
 {{- else -}}
   {{- /* Aggregate sources stay physical so a child view can reference its own ancestor. */ -}}
   {{- $result = partial "feature-browse/directory/members.html" $target -}}
+  {{- /* Keep each child's members while visiting it. Caching a whole subtree
+         one path at a time can evict the shared directory index. */ -}}
+  {{- $byChild := newScratch -}}
   {{- if eq $config.provider "aggregate" -}}
     {{- $scope := $result.recursive -}}
-    {{- $range := partialCached "./time-range.html" $page $page.Language.Lang $page.Path -}}
+    {{- $range := partial "./time-range.html" $page -}}
     {{- if $range -}}
       {{- $scope = slice -}}
       {{- range $article := $result.recursive -}}
@@ -32,7 +35,7 @@
           {{- if and $parentSource (ne $parentSource.Path $target.Path) -}}
             {{- errorf "Collection page %s must use the same aggregate source as %s." $page.RelPermalink $parent.RelPermalink -}}
           {{- end -}}
-          {{- $parentRange := partialCached "./time-range.html" $parent $parent.Language.Lang $parent.Path -}}
+          {{- $parentRange := partial "./time-range.html" $parent -}}
           {{- if and $range $parentRange -}}
             {{- if or ($range.start.Before $parentRange.start) ($range.end.After $parentRange.end) -}}
               {{- errorf "Collection page %s time_range is outside parent %s." $page.RelPermalink $parent.RelPermalink -}}
@@ -47,7 +50,7 @@
           {{- errorf "Collection page %s needs page-collection-directory-all and time_range as a child of %s." $child.RelPermalink $page.RelPermalink -}}
           {{- continue -}}
         {{- end -}}
-        {{- $childRange := partialCached "./time-range.html" $child $child.Language.Lang $child.Path -}}
+        {{- $childRange := partial "./time-range.html" $child -}}
         {{- if not $childRange -}}
           {{- errorf "Collection page %s needs time_range as a child of %s." $child.RelPermalink $page.RelPermalink -}}
           {{- continue -}}
@@ -61,22 +64,28 @@
           {{- errorf "Collection pages %s and %s have overlapping time_range values." $previous.page.RelPermalink $child.RelPermalink -}}
         {{- end -}}
         {{- $previous = . -}}
-        {{- $children := partialCached "./members.html" $child $child.Language.Lang $child.Path -}}
+        {{- $children := partial "./members.html" $child -}}
+        {{- $byChild.Set $child.Path $children.recursive -}}
         {{- $direct = $direct | complement $children.recursive -}}
         {{- $sections = $sections | append $child -}}
       {{- end -}}
     {{- end -}}
-    {{- $result = dict "direct" $direct "recursive" $scope "sections" $sections -}}
+    {{- $result = dict "direct" $direct "recursive" $scope "sections" $sections "byChild" $byChild.Values -}}
   {{- else if not $result.recursiveComplete -}}
     {{- $recursive := $result.recursive -}}
     {{- /* Follow the same recovered branches as the directory index. Only
            visible children belong in the main list, but descendants can add feeds. */ -}}
     {{- range $child := partial "feature-browse/directory/children.html" $page -}}
       {{- if not (partial "feature-browse/is-rendered-html.html" $child) -}}{{- continue -}}{{- end -}}
-      {{- $members := partialCached "./members.html" $child $child.Language.Lang $child.Path -}}
+      {{- $members := partial "./members.html" $child -}}
+      {{- $byChild.Set $child.Path $members.recursive -}}
       {{- $recursive = $recursive | append $members.recursive -}}
     {{- end -}}
-    {{- $result = merge $result (dict "recursive" (uniq $recursive)) -}}
+    {{- $result = merge $result (dict "recursive" (uniq $recursive) "byChild" $byChild.Values) -}}
+  {{- else if ne $target.Path $page.Path -}}
+    {{- /* A read-only ancestor keeps its physical child rows. The source's
+           index may contain their paths without their nested aggregates. */ -}}
+    {{- $result = dict "direct" $result.direct "recursive" $result.recursive -}}
   {{- end -}}
 {{- end -}}
 {{- return $result -}}

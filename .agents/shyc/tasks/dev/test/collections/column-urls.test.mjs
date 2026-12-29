@@ -237,29 +237,55 @@ async function startPreview(t,directory) {
   return {base,until,get logs(){return logs;}};
 }
 
-test('previewing a large subtree reuses child rows without evicting shared partials',async t=>{
+for(const mode of ['ordinary','nested','aggregates','plain'])test('wide '+mode+' directory keeps shared partials in build and preview',async t=>{
   // Only the home probe reads the directory. Each visible child needs a row.
-  const dir=path.join(work,'subtree'),layouts=path.join(dir,'layouts');
+  const dir=path.join(work,'wide-'+mode),layouts=path.join(dir,'layouts');
   fs.cpSync(path.join(source,'themes/shycomet/layouts/_partials'),path.join(layouts,'_partials'),{recursive:true});
   write(path.join(dir,'hugo.toml'),'disableKinds=["rss","taxonomy","term","sitemap","404"]\n');
-  write(path.join(dir,'content/docs/_index.md'),'---\ntitle: Docs\nbuild: {render: link}\n---\n');
+  const fields=mode==='plain'?'layout: page-article-norss\nparams: {aggregate: /outside}\n':'';
+  write(path.join(dir,'content/docs/_index.md'),'---\ntitle: Docs\n'+fields+'build: {render: link}\n---\n');
   write(path.join(layouts,'section.html'),'{{ .Title }}');
   write(path.join(dir,'content/docs/_content.gotmpl'),`{{ $build := dict "render" "always" "list" "always" }}
+    {{ $fields := ${mode==='aggregates'?'dict "layout" "page-collection-directory-all" "params" (dict "aggregate" "/outside")':'dict'} }}
     {{ range seq 1001 }}
-      {{ $.AddPage (dict "path" (printf "c%d" .) "kind" "section" "title" "Child" "build" $build) }}
+      {{ $.AddPage (merge $fields (dict "path" (printf "c%d" .) "kind" "section" "title" "Child" "build" $build)) }}
     {{ end }}`);
+  write(path.join(layouts,'page.html'),'{{ .Title }}');
+  write(path.join(dir,'content/docs/branch/_index.md'),'---\ntitle: Branch\n---\n');
+  write(path.join(dir,'content/docs/branch/local.md'),'---\ntitle: Local\ndate: 2024-01-01\n---\n');
+  if(mode!=='ordinary') {
+    write(path.join(dir,'content/outside/_index.md'),'---\ntitle: Source\n---\n');
+    write(path.join(dir,'content/outside/story.md'),'---\ntitle: Story\ndate: 2025-01-01\n---\n');
+  }
+  if(mode==='nested'||mode==='plain') {
+    write(path.join(dir,'content/docs/branch/all/_index.md'),
+      '---\ntitle: All\nlayout: page-collection-directory-all\nparams: {aggregate: /outside}\n---\n');
+  }
   write(path.join(layouts,'_partials/cache-marker.html'),'{{ return . }}');
   write(path.join(layouts,'home.html'),`{{ $docs := site.GetPage "/docs" }}
     {{ $before := partialCached "cache-marker.html" "before" "shared" }}
     {{ $rows := partial "feature-browse/collection/rows/section-inputs.html" $docs }}
-    {{ len $rows.children }}:{{ partialCached "cache-marker.html" "after" "shared" }}`);
+    {{ $links := partial "feature-browse/directory/links.html" site }}
+    {{- range $rows.children -}}
+      {{- if eq .page.Path "/docs/branch" -}}{{ .count }}:{{ .date.Format "2006" }}:{{- end -}}
+    {{- end -}}
+    {{ len $rows.children }}:{{ len (index $links.aggregates "/outside" | default slice) }}:{{ partialCached "cache-marker.html" "after" "shared" }}`);
+  const destination=path.join(dir,'build');
+  const result=spawnSync(toolExecutable('hugo'),['--noBuildLock','--destination',destination],{
+    cwd:dir,env:fixtureEnvironment(work),encoding:'utf8',timeout:60000,windowsHide:true
+  });
+  passed(result);
+  const full=fs.readFileSync(path.join(destination,'index.html'),'utf8').trim();
   const {base,until}=await startPreview(t,dir);
   let html;
   await until(async()=>{
     const response=await fetch(base,{signal:AbortSignal.timeout(1500)});
     html=await response.text();return response.ok;
   });
-  assert.equal(html.trim(),'1001:before');
+  // Branch count and latest year, visible children, aggregate declarations, cache marker.
+  const expected={ordinary:'1:2024:1002:0:before',nested:'2:2025:1002:1:before',
+    aggregates:'1:2024:1002:1001:before',plain:'2:2025:1002:1:before'}[mode];
+  assert.deepEqual({full,preview:html.trim()},{full:expected,preview:expected});
 });
 
 test('preview checks edited column URLs and recovers after removing the override',{timeout:60000},async t=>{

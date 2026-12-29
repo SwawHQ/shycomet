@@ -7,7 +7,8 @@
   {{- if and $directory.byChild (isset $directory.byChild $section.Path) -}}
     {{- $members = uniq (index $directory.byChild $section.Path) -}}
   {{- else -}}
-    {{- $members = (partialCached "feature-browse/collection/members.html" $section $section.Language.Lang $section.Path).recursive -}}
+    {{- /* A read-only column's physical children may be outside its source. */ -}}
+    {{- $members = (partial "feature-browse/collection/members.html" $section).recursive -}}
   {{- end -}}
   {{- $count := len $members -}}
   {{- $dateValue := $section.Lastmod -}}

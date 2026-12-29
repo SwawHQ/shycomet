@@ -12,7 +12,7 @@
     {{- $config := partial "feature-browse/collection/config.html" (dict "page" $owner) -}}
     {{- if not $config.sortable -}}{{- continue -}}{{- end -}}
     {{- with $owner.Site.GetPage $owner.Params.aggregate -}}
-      {{- $range := partialCached "feature-browse/collection/time-range.html" $owner $owner.Language.Lang $owner.Path -}}
+      {{- $range := partial "feature-browse/collection/time-range.html" $owner -}}
       {{- $aggregates.Add .Path (slice (dict "page" $owner "range" $range)) -}}
     {{- end -}}
   {{- end -}}
