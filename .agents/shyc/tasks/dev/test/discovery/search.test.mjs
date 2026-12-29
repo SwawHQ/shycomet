@@ -91,7 +91,13 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     assert.equal(resultHover.ring,rootHover.ring);
     assert.equal(resultHover.decoration,'none');
     assert.equal(await page.locator('.search-result').count(),15);
-    await page.locator('.search-more').click();
+    const more=page.locator('.search-more');
+    await more.hover();
+    assert.ok(await more.evaluate(button=>{
+      const label=button.querySelector('.item-title');
+      return label?.textContent.trim()&&Number(getComputedStyle(label).zIndex)>Number(getComputedStyle(button,'::before').zIndex);
+    }),'The hover background must stay behind the button label.');
+    await more.click();
     await page.waitForFunction(()=>document.querySelectorAll('.search-result').length>15);
     assert(!await page.locator('.search-result a[href*="/_res/"]').count());
     assert(!await page.locator('.search-result a[href*="/powered-by/"]').count());

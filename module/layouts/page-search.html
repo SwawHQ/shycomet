@@ -13,7 +13,7 @@
   {{ partial "system-ui/column-heading.html" (dict "title" .Title) }}
   <p class="search-status" role="status" aria-live="polite">{{ .Params.labels.prompt }}</p>
   <div class="search-results"></div>
-  <button class="item-control search-more" type="button" hidden>{{ .Params.labels.more }}</button>
+  <button class="item-control search-more" type="button" hidden><span class="item-title">{{ .Params.labels.more }}</span></button>
   <noscript><p>{{ .Params.labels.no_script }}</p></noscript>
 </section>
 {{ end }}

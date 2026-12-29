@@ -24,7 +24,11 @@ const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`
   +paragraph+'<hr>'+paragraph
   +'<blockquote>'+pre+table+'</blockquote>'
   +'<details open><summary>Details</summary><h3>Heading</h3>'+paragraph+'<h3>Heading</h3>'+pre+'</details>'
-  +paragraph+spacer+paragraph+pre+spacer+paragraph;
+  +paragraph+spacer+paragraph+pre+spacer+paragraph
+  +'<dl><dt>Term</dt><dd>'+pre+spacer+paragraph+'</dd></dl>'
+  +'<h3>Heading</h3><h4>Subheading</h4>'
+  +'<ul><li>One</li><li>Two</li></ul>'
+  +'<ol><li>'+paragraph+paragraph+'</li><li>'+paragraph+'</li></ol>';
 
 function measureFlow(original,{kind,size,html,pairs}) {
   const root=document.documentElement,rootSize=root.style.fontSize;
@@ -53,14 +57,18 @@ function measureFlow(original,{kind,size,html,pairs}) {
       else adjacent.push({pair:left+'-'+right,gap:actual});
     });
     const hr=prose.querySelector('hr'),caption=prose.querySelector('p.md-caption');
-    const [spacer,codeSpacer]=prose.querySelectorAll('.md-spacer');
+    const [spacer,codeSpacer,definitionSpacer]=prose.querySelectorAll('.md-spacer');
+    const acrossSpacer=el=>gap(el.previousElementSibling,el.nextElementSibling);
     const article=kind==='article'?{
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
       quote:gap(prose.querySelector('blockquote > pre')),
       detailsText:gap(prose.querySelector('details > h3')),
       detailsCode:gap(prose.querySelector('details > h3:last-of-type')),
-      spacer:gap(spacer.previousElementSibling,spacer.nextElementSibling),
-      codeSpacer:gap(codeSpacer.previousElementSibling,codeSpacer.nextElementSibling)
+      spacer:acrossSpacer(spacer),codeSpacer:acrossSpacer(codeSpacer),
+      definitionSpacer:acrossSpacer(definitionSpacer),
+      headings:gap(prose.querySelector('h4').previousElementSibling),
+      tightItems:gap(prose.querySelector('ul > li')),
+      looseItems:gap(prose.querySelector('ol > li'))
     }:null;
     return {kind,size,spacing,gaps,adjacent,article,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
@@ -101,7 +109,9 @@ export async function checkFlow(page) {
       }
       if(article) {
         const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
-          detailsText:spacing.h3,detailsCode:spacing.h3+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge};
+          detailsText:spacing.h3,detailsCode:spacing.h3+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
+          // 释义按通用外距排版，代码块的下外距和空白短代码各补一侧。
+          definitionSpacer:2*(paragraph+edge),headings:section,tightItems:compact,looseItems:paragraph};
         for(const [sample,actual] of Object.entries(article))assert.ok(Math.abs(actual-expected[sample])<1,
           'Article spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],size}));
       }
