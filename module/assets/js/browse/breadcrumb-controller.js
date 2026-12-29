@@ -7,6 +7,7 @@ import { refreshRootSelection } from './root-navigation.js';
 import { refreshMainCollectionNavigation } from './collection-navigation.js';
 
 let initialization = 0;
+let defaultRowCheck;
 
 async function ensureArticleRow(column, payload) {
     const pathname = normalizePathname(window.location.pathname);
@@ -35,11 +36,13 @@ export async function initializeBreadcrumbNavigation() {
                 const payload = await loadBreadcrumbColumn(column);
                 if (request !== initialization) return;
                 if (from === column.key) {
-                    invalid = !await ensureArticleRow(column, payload);
-                } else if (!from && !column.payload && index === columns.length - 1
+                    const check = ensureArticleRow(column, payload);
+                    if (from === readNavigation()?.default) defaultRowCheck = check;
+                    invalid = !await check;
+                } else if (!from && index === columns.length - 1
                     && readNavigation()?.listed && navigator.serviceWorker?.controller) {
-                    // Try once for a stale default column. Its path stays valid even offline.
-                    await ensureArticleRow(column, payload);
+                    // Share the one default-row check across sort changes, even while it is pending.
+                    await (defaultRowCheck ??= ensureArticleRow(column, payload));
                 }
             } finally {
                 const current = readBreadcrumbColumn(column.key);

@@ -215,8 +215,25 @@ test('controlled columns recover from stale content, rejected markup and stalled
           await page.evaluate(url=>fetch(url).then(response=>response.json()),url);
           assert.equal(await page.evaluate(async url=>(await (await caches.match(url)).json()).includes('/p/old-article/'),url),true);
         }
+        if(isDefault){
+          // Switch the sort before the controller receives the fresh column.
+          // Route interception can bypass the worker's cached first read.
+          await context.unroute(url);
+          await page.addInitScript(url=>{
+            const fetch=window.fetch;
+            window.fetch=async (input,init)=>{
+              const response=await fetch(input,init);
+              if(String(input)===url&&init?.cache==='reload')await new Promise(resolve=>{
+                addEventListener('hashchange',resolve,{once:true});
+                location.hash='sorts=name-asc,date-asc';
+              });
+              return response;
+            };
+          },url);
+        }
         await page.goto(baseUrl+current,{waitUntil:'load'});
         await waitForBrowse(page);
+        if(isDefault)assert.equal(new URL(page.url()).hash,'#sorts=name-asc,date-asc');
         const column=page.locator('[data-breadcrumb-column-path="'+source+'"]');
         if(!stale){
           assert.notEqual(await column.getAttribute('data-breadcrumb-failed'),null);
@@ -227,7 +244,7 @@ test('controlled columns recover from stale content, rejected markup and stalled
           await waitForCondition(page,path=>document.querySelector('[data-breadcrumb-column-path="'+path+'"] [aria-current=page]'),source);
         }
         assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('from'),isDefault?null:'products/themes');
-        assert.equal(await column.locator('[aria-current=page]').count(),1);
+        assert.equal(await column.locator('[aria-current=page]').count(),1,'The current navigation must render the repaired article row.');
         assert.equal(attempts,2,'Only the original download and one recovery request should reach the server.');
         assert.equal(await page.evaluate(async url=>(await caches.match(url)).json(),url),html);
         release();
