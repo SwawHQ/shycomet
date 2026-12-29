@@ -10,7 +10,7 @@ import {runScenarioSuite} from '../../../check/browser/_shared/suite.mjs';
 import {active} from '../../../check/browser/pwa/_shared/state.mjs';
 import {panelState} from '../../../check/browser/pwa/_shared/update.mjs';
 import {contentIndicator} from '../../../check/browser/pwa/_shared/content-indicator.mjs';
-import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {command as lifecycleCommand} from '../../../check/browser/pwa/lifecycle/options.mjs';
 import {command as checkCommand} from '../../../check/browser/pwa/check/options.mjs';
@@ -47,12 +47,10 @@ before(()=>{
   for(const lang of ['en','zh','ar']) {
     const prefix=lang==='en'?'':'/'+lang,suffix=lang==='en'?'':'.'+lang;
     write(path.join(content,'prefs','_index'+suffix+'.md'),'---\ntitle: Preferences\nlayout: page-collection-directory-name-only\n---\n');
-    for(const [name,url] of [['powered-by',panel],['language',language]]) {
-      const filename=(name==='language'?'_index':'index')+suffix+'.md';
-      const text=fs.readFileSync(path.join(root,'content',name,filename),'utf8');
-      if(name==='language')write(path.join(content,url,filename),text.replace(/^url:.*\r?\n/m,''));
-      else write(path.join(content,name,filename),text.replace(/^url:.*$/m,'url: '+prefix+url+'\n'));
-    }
+    write(path.join(content,'panel/index'+suffix+'.md'),panelPage(prefix+panel,suffix));
+    const filename='_index'+suffix+'.md';
+    const text=fs.readFileSync(path.join(root,'content/language',filename),'utf8');
+    write(path.join(content,language,filename),text.replace(/^url:.*\r?\n/m,''));
     write(path.join(content,'reader-start/index'+suffix+'.md'),`---\ntitle: Independent update source\nurl: ${prefix}${from}\nlayout: page-article-norss\nweight: 87\nbuild:\n  list: local\nparams:\n  icon: code\n---\n\nIndependent update source.`);
   }
   const mounts='[[module.mounts]]\nsource = '+JSON.stringify(content.replaceAll('\\','/'))+'\ntarget = "content"\n[[module.mounts]]\nsource = "content"\ntarget = "content"\n'+fixtureSiteMounts;
