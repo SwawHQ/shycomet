@@ -82,9 +82,24 @@ export async function checkOrdering({seed,workspace,tools}){
     const body=before+'More body.\n';
     await backend.update(key,body);
     assert.deepEqual(metadata(),baseline);
+    // Reordering by URL must also move the article in both LLMS groups.
+    function checkOrder(expected){
+      const [en,,,llms]=metadata();
+      const locs=Array.from(en.matchAll(/<loc>[^<]+\/p\/(\w+)\/<\/loc>/g),m=>m[1]);
+      assert.deepEqual(locs,expected);
+      const groups=llms.split(/^## /m).map(group=>Array.from(group.matchAll(/\/p\/(\w+)\/>\)/g),m=>m[1]));
+      assert.deepEqual(groups.filter(group=>group.length),[expected,expected]);
+    }
+    const chinese=read('zh/llms.txt');
+    checkOrder(['ash','oak']);
+    await backend.update(key,body.replace('url: p/oak/','url: p/acorn/'));
+    checkOrder(['acorn','ash']);
+    assert.equal(read('zh/sitemap.xml'),baseline[1].replaceAll(origin+'/p/oak/',origin+'/p/acorn/'));
+    assert.equal(read('zh/llms.txt'),chinese);
+    await backend.update(key,body);
+    assert.deepEqual(metadata(),baseline);
     // Replacing one reference can change LLMS groups without changing any sitemap entry.
     const picked='content/picked/_index.md',refs=files.get(picked).bytes.toString();
-    const chinese=read('zh/llms.txt');
     for(const name of ['oak','ash']){
       await backend.update(picked,refs.replace(/\[.*\]/,'["/garden/trees/'+name+'"]'));
       assert.deepEqual(metadata().slice(0,3),baseline.slice(0,3));
