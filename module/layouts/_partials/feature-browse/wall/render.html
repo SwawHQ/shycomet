@@ -1,7 +1,7 @@
 {{- $config := partial "./config.html" . -}}
-{{- $collection := partial "feature-browse/collection/config.html" (dict "page" .) -}}
-{{- $source := partial "feature-browse/collection/source.html" (dict "page" . "config" $collection) -}}
-{{- $rows := partial "feature-browse/collection/rows.html" (dict "page" . "config" $collection) -}}
+{{- $column := .Store.Get "navigation.current" -}}
+{{- $source := $column.source -}}
+{{- $rows := $column.rows -}}
 {{- $incoming := (partialCached "feature-browse/directory/links.html" .Site .Language.Lang).incoming -}}
 <section id="main" tabindex="-1" class="wall" data-wall data-wall-layout="{{ $config.layout }}" data-wall-width="{{ $config.size.width }}" data-wall-height="{{ $config.size.height }}" data-wall-details="{{ $config.details }}" data-wall-scroll="{{ $config.scroll }}" aria-label="{{ .Title }}">
   <div class="wall-grid">
