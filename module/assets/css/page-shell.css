@@ -1,5 +1,5 @@
 :root {
-    --column-line-height: calc(5 / 3);
+    --column-line-height: calc(27 / 15);
     --page-edge-inline: 8px;
     --page-edge-block-start: 12px;
     --page-edge-block-end: 6rem;

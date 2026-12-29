@@ -6,16 +6,11 @@
 
 .prose img:not(.md-inline-image) {
     display: block;
-    margin: var(--prose-block-gap) 0;
     padding: 8px;
     border: 1px solid var(--image-frame-border);
     border-radius: 6px;
     background: var(--image-frame-bg);
     box-shadow: 0 0.35rem 1rem var(--image-frame-shadow);
-}
-
-.prose p:where(:has(img:not(.md-inline-image))) {
-    margin: var(--prose-block-gap) 0;
 }
 
 .prose p img:not(.md-inline-image) {

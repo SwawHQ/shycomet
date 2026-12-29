@@ -1,7 +1,6 @@
 .prose table:where(:not(.chroma, .chroma *)) {
     display: block;
     box-sizing: border-box;
-    margin: var(--prose-block-gap) 0;
     inline-size: 100%;
     max-inline-size: 100%;
     min-inline-size: 0;
