@@ -12,6 +12,7 @@ import {afterPaint,waitForBrowse} from '../../../check/browser/_shared/viewport.
 import {discoverSite} from '../../../check/browser/site/discover.mjs';
 import {normalizeFromPath,applyFromPathToUrl} from '../../../../../../module/assets/js/browse/navigation-state.js';
 import {parseNavigation,selectNavigationRoute} from '../../../../../../module/assets/js/browse/navigation-source.js';
+import {inspect as inspectStyles} from '../../../check/html/styles/inspect.mjs';
 import {verifyCspOutput} from '../../../check/csp/verify.mjs';
 import {fitWallSize} from '../../../../../../module/assets/js/browse/wall-fit.js';
 const parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/wall-tests');
@@ -54,6 +55,7 @@ before(async()=>{
  fs.copyFileSync(path.join(content,'wall-source/item-1/cover.png'),path.join(content,'wall-tree/branch/cover.png'));
  write(config,'[[module.mounts]]\nsource='+JSON.stringify(content.replaceAll('\\','/'))+'\ntarget="content"\n[[module.mounts]]\nsource="content"\ntarget="content"\n'+fixtureSiteMounts);
  passed(build());verifyCspOutput(output);
+ assert.deepEqual((await inspectStyles(output)).issues,[]);
  assert.equal((await discoverSite(output)).home,'/');
  const home=fs.readFileSync(path.join(output,'index.html'),'utf8');
  const covers=[...home.matchAll(/<img src=([^ >]+)/g)].map(match=>match[1].replaceAll('"',''));
@@ -124,6 +126,12 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     if(direction==='horizontal')assert.ok(state.rows.every(r=>r.bottom<=state.view+1),`${layout}: bottom overflow`);
     if(sizes[layout].width!=='auto'&&sizes[layout].height!=='auto')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-sizes[layout].width/sizes[layout].height)<.03,'configured crop ratio');
     if(layout==='equal-height'||layout==='masonry')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-img.ratio)<.03,'original ratio');
+    if(layout==='masonry'&&direction==='vertical'&&width===1440) {
+     await page.emulateMedia({media:'print'});
+     const cards=await page.locator('.wall-card').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+     for(let i=3;i<cards.length;i++)assert.ok(cards[i].top>=cards[i-3].bottom-1,'Printed wall rows must not overlap.');
+     await page.emulateMedia({media:'screen'});
+    }
     if(layout==='equal-height'&&direction==='vertical') {
      const {available,actual}=await page.locator('.page-content').evaluate(el=>({
       available:parseFloat(el.style.getPropertyValue('--wall-width')),actual:el.getBoundingClientRect().width

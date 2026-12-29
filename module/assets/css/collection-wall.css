@@ -1,5 +1,6 @@
 .page-shell::before { content: none; }
 @media screen {
+  [data-wall-layout="masonry"][data-wall-ready][data-wall-scroll="vertical"] .wall-grid { grid-auto-rows: 1px; row-gap: 0; }
   .page-content {
     inline-size: var(--wall-width, calc(100cqi - var(--navigation-column-inline) - var(--page-shell-gap-inline) - var(--page-edge-inline)));
     padding-block-end: var(--page-shell-gap-inline);
@@ -37,7 +38,6 @@
 [data-wall-layout="grid"] .wall-cover { aspect-ratio: var(--wall-ratio, 1); }
 [data-wall-layout="grid"] .wall-cover img { block-size: 100%; object-fit: cover; }
 [data-wall-layout="grid"] .wall-text-cover { block-size: 100%; min-block-size: 0; aspect-ratio: auto; }
-[data-wall-layout="masonry"][data-wall-ready][data-wall-scroll="vertical"] .wall-grid { grid-auto-rows: 1px; row-gap: 0; }
 [data-wall-layout="equal-height"] .wall-grid { display: flex; flex-wrap: wrap; }
 [data-wall-layout="equal-height"] .wall-card { flex: none; inline-size: var(--wall-size); }
 [data-wall-layout="equal-height"] .wall-cover { block-size: var(--wall-height,var(--wall-size)); }
