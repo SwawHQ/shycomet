@@ -169,12 +169,19 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     if(width===1440)assert.ok(sizes.wall<1440-(depth+1)*225,'parent columns reduce available wall width');
    }
    const first=page.locator('.wall-card').first(),trigger=first.locator('.wall-detail');await trigger.focus();assert.equal(await trigger.evaluate(el=>getComputedStyle(el).opacity),'1');
+   const sort=page.locator('[data-breadcrumb-sort-toggle]').last();
+   await sort.evaluate(link=>link.click());
+   const item='/'+language+'/p/wall-item-0/#from=wall-tree/branch/leaf&sorts=_,date-asc';
+   assert.deepEqual(await first.locator('.wall-cover, .wall-info h2 a').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),[item,item]);
    await trigger.click();await page.waitForSelector('.wall-info:popover-open');await trigger.press('Escape');
-   await first.locator('.wall-cover').click();await page.waitForURL('**/p/wall-item-0/**');await waitForBrowse(page);assert.match(new URL(page.url()).hash,/from=wall-tree\/branch\/leaf/);
+   await first.locator('.wall-cover').click();await page.waitForURL(server.getBaseUrl()+item);await waitForBrowse(page);
    assert.equal(await page.locator('.breadcrumb-column').count(),3);assert.equal(await page.locator('link[href*="collection-wall"],script[src*="collection-wall"]').count(),0);
    const leaf=page.locator('.breadcrumb-column').nth(1).locator('a[data-list-entry][aria-current="page"]');
    await leaf.click();
-   await page.waitForURL(server.getBaseUrl()+'/'+language+'/wall-tree/branch/leaf/');await waitForBrowse(page);
+   await page.waitForURL(server.getBaseUrl()+'/'+language+'/wall-tree/branch/leaf/#sorts=_,date-asc');await waitForBrowse(page);
+   assert.equal(await first.locator('.wall-cover').getAttribute('href'),item);
+   await sort.evaluate(link=>link.click());
+   assert.equal(await first.locator('.wall-cover').getAttribute('href'),item.split('&')[0]);
    await leaf.click();
    await page.waitForURL(server.getBaseUrl()+'/'+language+'/wall-tree/branch/');await page.waitForSelector('[data-wall-ready]');
    await page.goto(server.getBaseUrl()+'/'+language+'/wall-tree/empty/');await page.waitForSelector('[data-wall-ready]');assert.equal(await page.locator('.wall-empty').isVisible(),true);

@@ -81,6 +81,8 @@ before(()=>{
   write(path.join(content,'plain/中文/_index.md'),directoryPage('中文栏目'));
   for(const name of ['a','b'])write(path.join(content,'plain/中文/'+name+'/index.md'),
     '---\ntitle: 中文 '+name+'\nurl: p/fragment-unicode-'+name+'/\ndate: 2026-10-01\n---\nUnicode directory article.');
+  write(path.join(content,'articles/product-info/fragment-hidden/index.md'),
+    '---\ntitle: Hidden article\nurl: p/fragment-hidden/\nbuild: {list: never}\n---\nUnlisted.');
   write(path.join(content,'articles/product-info/fragment-root-only/index.md'),
     '---\ntitle: Root-only article\nurl: p/fragment-root-only/\ndate: 2026-11-21\nparams:\n  slots: []\n---\nRoot navigation without breadcrumb columns.');
   writeDelivery(assets,fixtureDelivery(serviceWorkerPolicy('enable')));
@@ -181,11 +183,13 @@ test('an offline ancestor link restores the visited default columns and keeps so
 });
 
 test('controlled columns recover from stale content, rejected markup and stalled downloads',async()=>{
-  const resource=[...publishedHrefs].find(([,href])=>href===slowSource)[0];
-  const html=JSON.parse(fs.readFileSync(path.join(output,resource),'utf8'));
-  const current=routeFor(slowSource);
-  const scenarios=['stale','rejected','timeout'].map(fault=>({
+  const scenarios=['stale','stale-default','rejected','timeout'].map(fault=>({
     id:'controlled-column-'+fault,kind:'single',async run({page,context,baseUrl}){
+      const stale=fault.startsWith('stale'),isDefault=fault==='stale-default';
+      const source=isDefault?'/articles/product-info/':slowSource;
+      const resource=[...publishedHrefs].find(([,href])=>href===source)[0];
+      const html=JSON.parse(fs.readFileSync(path.join(output,resource),'utf8'));
+      const current=isDefault?article:routeFor(source);
       await visit(page,baseUrl+'/');
       const url=baseUrl+resource;
       let attempts=0,release;
@@ -195,34 +199,40 @@ test('controlled columns recover from stale content, rejected markup and stalled
       });
       await context.route(url,async route=>{
         if(fault==='timeout'){await stalled;return;}
-        const invalid=fault==='stale'?html.replaceAll(article,'/p/old-article/')
+        const invalid=stale?html.replaceAll(article,'/p/old-article/')
           :html.replace(/(<a\b[^>]*\bdata-list-entry\b[^>]*>)/,'$1<div data-list-item>Extra marker</div>');
         assert.notEqual(invalid,html);
         await route.fulfill({json:invalid,headers:fault==='rejected'?{Vary:'Accept'}:{}});
       },{times:1});
       try {
-        if(fault==='stale'){
+        if(stale){
           // The worker has a valid previous column but has not seen the new article yet.
           await page.evaluate(url=>fetch(url).then(response=>response.json()),url);
           assert.equal(await page.evaluate(async url=>(await (await caches.match(url)).json()).includes('/p/old-article/'),url),true);
         }
         await page.goto(baseUrl+current,{waitUntil:'load'});
         await waitForBrowse(page);
-        const column=page.locator('[data-breadcrumb-column-path="'+slowSource+'"]');
-        if(fault!=='stale'){
+        const column=page.locator('[data-breadcrumb-column-path="'+source+'"]');
+        if(!stale){
           assert.notEqual(await column.getAttribute('data-breadcrumb-failed'),null);
           if(fault==='rejected')await waitForCondition(page,async url=>!await caches.match(url,{ignoreVary:true}),url);
           const retry=page.waitForResponse(url);
           await page.evaluate(()=>{location.hash+='&sorts=name-asc,name-desc';});
           await retry;
-          await waitForCondition(page,path=>document.querySelector('[data-breadcrumb-column-path="'+path+'"] [aria-current=page]'),slowSource);
+          await waitForCondition(page,path=>document.querySelector('[data-breadcrumb-column-path="'+path+'"] [aria-current=page]'),source);
         }
-        assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('from'),'products/themes');
+        assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('from'),isDefault?null:'products/themes');
         assert.equal(await column.locator('[aria-current=page]').count(),1);
         assert.equal(attempts,2,'Only the original download and one recovery request should reach the server.');
         assert.equal(await page.evaluate(async url=>(await caches.match(url)).json(),url),html);
         release();
         await context.unroute(url);
+        if(isDefault){
+          await page.goto(baseUrl+'/p/fragment-hidden/');await waitForBrowse(page);
+          assert.equal(await column.locator('[aria-current=page]').count(),0);
+          assert.equal(attempts,2,'An unlisted article must not revalidate the shared column.');
+          await page.goto(baseUrl+current);await waitForBrowse(page);
+        }
         await context.setOffline(true);
         const offline=await page.reload();await waitForBrowse(page);
         assert.ok(offline.ok()&&offline.fromServiceWorker());
@@ -663,12 +673,18 @@ test('external navigation handles slow, stale, failed and offline column request
     await page.goto(baseUrl+article+'?keep=1#anchor=reading',{waitUntil:'load'});await waitForBrowse(page);
     const selected=page.locator('[data-breadcrumb-column] [aria-current=page]').last();
     assert.equal(new URLSearchParams(new URL(await selected.getAttribute('href'),baseUrl).hash.slice(1)).get('from'),null);
-    const toggle=page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]').first();
+    const toggles=page.locator('[data-breadcrumb-column] [data-breadcrumb-sort-toggle]'),toggle=toggles.first();
+    await toggles.last().click();
+    assert.equal(await toggle.getAttribute('href'),article+'?keep=1#anchor=reading&sorts=name-desc,date-asc');
+    await page.locator('.skip-link').evaluate(link=>link.click());await afterPaint(page);
+    assert.equal(await toggle.getAttribute('href'),article+'?keep=1#anchor=main&sorts=name-desc,date-asc');
+    assert.equal(await toggles.last().getAttribute('href'),article+'?keep=1#main','A native reset link must keep only the chapter.');
+    await toggles.last().click();
     await toggle.click();await waitForBrowse(page);
     const sorted=new URL(page.url()),fields=new URLSearchParams(sorted.hash.slice(1));
     assert.equal(fields.get('from'),null,'Default column sorting must not add from.');
     assert.equal(fields.get('sorts'),'name-desc');
-    assert.equal(fields.get('anchor'),'reading');assert.equal(sorted.search,'?keep=1');
+    assert.equal(fields.get('anchor'),'main');assert.equal(sorted.search,'?keep=1');
     return {articleSorts:entry.hash,childSorts:child.hash,sorted:sorted.hash};
   }});
   scenarios.push({id:'default-sort-links-are-compact',kind:'single',serviceWorkers:'block',async run({page,context,baseUrl}){
@@ -806,6 +822,8 @@ test('external navigation handles slow, stale, failed and offline column request
     assert.equal(new URL(page.url()).hash,'#sorts=date-asc','Restoring the main default must keep the parent sort.');
     await parentToggle.click();await afterPaint(page);
     assert.equal(page.url(),source,'Restoring both defaults must remove sorts.');
+    await main.click();await page.locator('.skip-link').evaluate(link=>link.click());await afterPaint(page);
+    assert.equal(await main.getAttribute('href'),collection+'#main','Main sort controls must remain independent of chapter links.');
     await page.goto(baseUrl+collection+'#sorts=name-asc,_',{waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
     await main.click();await afterPaint(page);await main.click();await afterPaint(page);
     assert.equal(new URL(page.url()).hash,'#sorts=name-asc','A main default must not erase the same token used as a non-default parent sort.');

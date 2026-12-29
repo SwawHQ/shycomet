@@ -13,7 +13,7 @@ export function parseNavigation(rawValue) {
         }));
         return {
             home: value.home, resources: value.resources, columns,
-            default: normalizeFromPath(value.default),
+            default: normalizeFromPath(value.default), listed: value.listed === true,
             error: typeof value.error === 'string' ? value.error : '',
         };
     } catch (_) {

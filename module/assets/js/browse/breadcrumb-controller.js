@@ -8,16 +8,16 @@ import { refreshMainCollectionNavigation } from './collection-navigation.js';
 
 let initialization = 0;
 
-async function invalidSource(column, payload) {
+async function ensureArticleRow(column, payload) {
     const pathname = normalizePathname(window.location.pathname);
     const containsArticle = data => data.rows.some(row => row.kind === 'page'
         && normalizePathname(new URL(row.href, window.location.origin).pathname) === pathname);
-    if (containsArticle(payload)) return false;
+    if (containsArticle(payload)) return true;
     // New HTML can arrive before the worker notices a content update.
-    if (!navigator.serviceWorker?.controller) return true;
+    if (!navigator.serviceWorker?.controller) return false;
     // Offline, the validated ancestor can still be part of the default path.
     const refreshed = await loadBreadcrumbColumn(column, { reload: true }).catch(() => payload);
-    return !containsArticle(refreshed);
+    return containsArticle(refreshed);
 }
 
 export async function initializeBreadcrumbNavigation() {
@@ -33,7 +33,14 @@ export async function initializeBreadcrumbNavigation() {
         await Promise.allSettled(columns.map(async (column, index) => {
             try {
                 const payload = await loadBreadcrumbColumn(column);
-                if (request === initialization && from === column.key) invalid = await invalidSource(column, payload);
+                if (request !== initialization) return;
+                if (from === column.key) {
+                    invalid = !await ensureArticleRow(column, payload);
+                } else if (!from && !column.payload && index === columns.length - 1
+                    && readNavigation()?.listed && navigator.serviceWorker?.controller) {
+                    // Try once for a stale default column. Its path stays valid even offline.
+                    await ensureArticleRow(column, payload);
+                }
             } finally {
                 const current = readBreadcrumbColumn(column.key);
                 if (request === initialization && (column.payload !== current.payload || !slots[index].querySelector('[data-list-header]'))) {

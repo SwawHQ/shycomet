@@ -55,7 +55,7 @@ function updateCollectionEntryLinks(list, variantName, currentToken, pageCollect
     });
 }
 
-function updateCollectionSortControls(list, variantName, currentToken, source) {
+export function updateCollectionSortControls(list, variantName, currentToken, source) {
     const variant = SORT_VARIANTS[variantName];
     const current = parseSortToken(currentToken);
     if (!variant || !current) return;

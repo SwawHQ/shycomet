@@ -7,8 +7,9 @@ import {
 import { isPlainPrimaryClick } from '../item.js';
 import { collectionEntry, collectionRowSelector, mainCollectionSelector, reorderCollectionRows } from './collection-dom.js';
 import { readPageCollectionSource } from './collection-source.js';
-import { refreshCollectionNavigation } from './collection-navigation.js';
+import { refreshCollectionNavigation, updateCollectionSortControls } from './collection-navigation.js';
 import { readRequestedSortToken } from './collection-items.js';
+import { readFieldValue } from './navigation-state.contract.js';
 import { applyFromPathToUrl, readCurrentFromPath, applySortsTokensToUrl, buildCurrentPageSortsTokens } from './navigation-state.js';
 
 function readRowValue(row, fieldConfig) {
@@ -33,7 +34,7 @@ function readRowStableKey(row) {
     }
 }
 
-function applyMainSort() {
+function applyMainSort(event) {
     const list = document.querySelector(mainCollectionSelector);
     if (!list) return;
     const variantName = (list.dataset.sortVariant || '').toLowerCase();
@@ -47,6 +48,9 @@ function applyMainSort() {
         window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     }
     const currentToken = readRequestedSortToken(variantName, pageCollectionSource?.logicalPath, pageCollectionSource?.defaultSort || variant.defaultToken);
+    if (event?.oldURL && readFieldValue(new URL(event.oldURL), 'sorts') === readFieldValue(location.hash, 'sorts')) {
+        return updateCollectionSortControls(list, variantName, currentToken, pageCollectionSource);
+    }
     const current = parseSortToken(currentToken);
     if (!variant.fields[current.field]) return;
 

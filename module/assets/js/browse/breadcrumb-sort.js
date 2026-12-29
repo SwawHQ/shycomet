@@ -2,11 +2,13 @@ import {
     applyBreadcrumbRowSort,
     buildCollectionPageHref,
     buildBreadcrumbSortToggleHref,
+    readRequestedSortState,
 } from './breadcrumb-links.js';
 import { readBreadcrumbColumns, readBreadcrumbColumn } from './breadcrumb-source.js';
 import { readActiveNavigationRoute } from './navigation-source.js';
 import { readBreadcrumbRows, renderBreadcrumbColumn, updateBreadcrumbColumnHeader } from './breadcrumb-render.js';
 import { refreshMainCollectionNavigation } from './collection-navigation.js';
+import { readPageCollectionSource } from './collection-source.js';
 import { collectionRowSelector, reorderCollectionRows } from './collection-dom.js';
 import { initSelectedEntry } from './selected-entry.js';
 import { isPlainPrimaryClick, setCurrent } from '../item.js';
@@ -31,16 +33,34 @@ export function refreshBreadcrumbParentLinks() {
     });
 }
 
-export function refreshBreadcrumbColumns(changedLogicalPath = '') {
+function refreshEntryHref(link, linkState) {
+    const url = new URL(link.href);
+    if (url.origin !== window.location.origin) return;
+    // Preserve the existing from, fragment and unrelated query fields.
+    applyBreadcrumbRowSort(url, linkState);
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+}
+
+export function refreshBreadcrumbColumns(changedLogicalPath = '', { headersOnly = false } = {}) {
     const wrappers = document.querySelectorAll('.page-shell > [data-breadcrumb-column]');
     const columns = readBreadcrumbColumns();
     const lineageLogicalPath = visibleLineage(columns);
     const changedIndex = columns.findIndex(column => column.key === changedLogicalPath);
     wrappers.forEach((wrapper, index) => {
-        if (changedLogicalPath && index < changedIndex) return;
         const column = columns.find(item => item.key === wrapper.dataset.breadcrumbColumnPath);
         const payload = column?.payload;
         if (!payload) return;
+        // 表头保留整条路径的排序，行链接只继承本列和上级的排序。
+        if (headersOnly || (changedIndex >= 0 && index !== changedIndex)) {
+            const toggle = wrapper.querySelector('[data-breadcrumb-sort-toggle]');
+            if (toggle) toggle.href = buildBreadcrumbSortToggleHref(payload, window.location.href, lineageLogicalPath);
+            if (!headersOnly && index > changedIndex) {
+                const state = readRequestedSortState(payload, payload.sortVariant, payload.defaultSort);
+                wrapper.querySelectorAll(collectionRowSelector).forEach(link => refreshEntryHref(link, state));
+            }
+            return;
+        }
         if (wrapper.hasAttribute('data-breadcrumb-failed')) {
             let selectedPathname = '';
             try { selectedPathname = normalizePathname(new URL(column.selected, window.location.origin).pathname); } catch (_) { }
@@ -57,17 +77,20 @@ export function refreshBreadcrumbColumns(changedLogicalPath = '') {
         if (rowElements.length !== links.length || rowElements.some(row => !row)) return;
         rows.forEach((row, i) => {
             const link = rowElements[i];
-            const url = new URL(link.href);
-            // Preserve the existing from, fragment and unrelated query fields.
-            applyBreadcrumbRowSort(url, linkState);
-            const href = `${url.pathname}${url.search}${url.hash}`;
-            if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+            refreshEntryHref(link, linkState);
             setCurrent(link, pathname(row.href) === pathname(column.selected));
         });
         reorderCollectionRows(wrapper, links, rowElements);
         if (state) updateBreadcrumbColumnHeader(header, payload, state, lineageLogicalPath);
     });
+    if (headersOnly) return;
     refreshBreadcrumbParentLinks();
+    const wall = document.querySelector('[data-wall]');
+    if (wall) {
+        // 图片墙顺序固定，只将上级排序带到栏目和文章。
+        const state = readRequestedSortState(readPageCollectionSource(wall), '');
+        wall.querySelectorAll('a.wall-cover[href], .wall-info h2 a[href]').forEach(link => refreshEntryHref(link, state));
+    }
 }
 
 export function initBreadcrumbSort() {

@@ -37,4 +37,7 @@
   {{- $columns = merge $columns (dict $logicalPath $hash) -}}
 {{- end -}}
 {{- $home := $ctx.Site.Home -}}
-{{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns "default" $default "error" (i18n "navigation_load_failed")) -}}
+{{- /* A default column may intentionally omit the current page. Only expect
+       a row for listed articles in a physical parent, never for a section. */ -}}
+{{- $listed := and $ctx.IsPage (ne $default "") (not $ctx.Parent.Params.aggregate) (ne (index ($ctx.Params.build | default dict) "list") "never") -}}
+{{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns "default" $default "listed" $listed "error" (i18n "navigation_load_failed")) -}}

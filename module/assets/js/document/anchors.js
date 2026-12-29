@@ -7,6 +7,7 @@ export function initDocumentAnchors() {
         if (link.origin !== location.origin || link.pathname !== location.pathname
             || link.search !== location.search || !link.hash) return;
         // Only chapter links inherit the current view; source/sort links own their state.
+        if (link.matches('[data-breadcrumb-sort-toggle], [data-sort-control]')) return;
         if (link.hash.includes('=') && !link.dataset.chapterAnchor) return;
         const anchor = readAnchor(link.hash);
         if (!anchor || !document.getElementById(anchor)) return;
