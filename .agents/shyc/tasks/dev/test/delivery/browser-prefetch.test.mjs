@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {browserProcessTimeout} from '../fixtures/browser-tools.mjs';
 import {createHash} from 'node:crypto';
-import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,writeDelivery,fixtureDelivery,serviceWorkerPolicy,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {readBindings} from '../../../_shared/tools/bindings.mjs';
 import {command as rulesCommand} from '../../../check/browser/prefetch/rules/options.mjs';
@@ -85,8 +85,7 @@ before(()=>{
     const prefix=language==='en'?'':'/'+language,suffix=language==='en'?'':'.'+language;
     write(path.join(content,'prefetch-probe/index'+suffix+'.md'),'---\ntitle: Prefetch probe\nurl: '+prefix+probePage+'\nlayout: page-prefetch-probe\n---\n');
   }
-  const diagnostic=fs.readFileSync(path.join(root,'content/powered-by/index.md'),'utf8');
-  write(path.join(content,'diagnostics/index.md'),diagnostic.replace(/^url:.*$/m,'url: '+debugPage));
+  write(path.join(content,'diagnostics/index.md'),panelPage(debugPage));
   const layout=fs.readFileSync(path.join(root,'module/layouts/page-powered-by.html'),'utf8');
   write(path.join(layouts,'page-powered-by.html'),layout.replace(/{{ end }}\s*$/,'{{ if eq .RelPermalink "'+debugPage+'" }}'+anchors+'{{ end }}{{ end }}'));
   for(const name of ['folder','tag','product','file','dynamic'])write(path.join(content,'probe-'+name+'/index.md'),

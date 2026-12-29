@@ -7,7 +7,7 @@ import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
-import {fixtureEnvironment,directoryPage,fixtureSiteFiles,fixtureSitePages,setRefs} from '../fixtures/site.mjs';
+import {fixtureEnvironment,directoryPage,fixtureSiteFiles,fixtureSitePages,setRefs,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {inspect as inspectSitemap} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
@@ -305,8 +305,7 @@ test('shortcodes load their scripts once per action and each retry reloads its c
   const directory=path.join(source,'content/shortcodes'),destination=path.join(work,'shortcodes');
   let server,browser;
   try {
-    const panel=fs.readFileSync(path.join(repository,'content/powered-by/index.md'),'utf8')
-      .replace(/^url:.*$/m,'url: p/shortcodes/');
+    const panel=panelPage('p/shortcodes/');
     const retry='\n{{< page-actions left_href="/wrong-retry-target/" left_label="Retry" left_action="reload" >}}\n';
     const back='\n{{< page-actions left_href="/p/item/" left_label="Back" left_action="back" >}}\n';
     write(path.join(directory,'_index.md'),directoryPage('Actions'));

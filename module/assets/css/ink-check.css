@@ -1,0 +1,131 @@
+.ink-probe {
+    position: fixed;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.ink-probe span {
+    display: inline-block;
+    width: 0;
+    height: 0;
+}
+
+:root {
+    --ink-inset: max(10px, env(safe-area-inset-bottom, 0px));
+}
+
+@media screen and (scripting: enabled) {
+    /* 滚到文末时，工具栏上方仍保留正文原有的页尾留白。 */
+    .page-content {
+        --ink-reserve: calc(var(--ink-tools-height, 0px) + var(--ink-inset));
+        padding-block-end: calc(var(--page-edge-block-end) + var(--ink-reserve));
+        scroll-padding-block-end: var(--ink-reserve);
+    }
+}
+
+.ink-tools {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    position: fixed;
+    transform: translate(-50%, calc(-100% - var(--ink-inset)));
+    width: max-content;
+    box-sizing: border-box;
+    white-space: nowrap;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px #0001;
+    z-index: 1000;
+    font-size: calc(13rem / 15);
+    line-height: 1.5;
+}
+
+.ink-tools button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 5px 9px;
+}
+
+.ink-tools button[aria-pressed=true] {
+    background: var(--fg);
+    color: var(--bg);
+}
+
+.ink-tools button:hover:not([aria-pressed=true]) {
+    background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+}
+
+.ink-note {
+    padding-inline: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.ink-note:empty {
+    display: none;
+}
+
+.ink-overlay {
+    position: fixed;
+    z-index: 800;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+    --ink-accent: #117668;
+    --ink-tint: #1686770e;
+    --ink-chip: #e2f3ed;
+}
+
+:root[data-theme="dark"] .ink-overlay {
+    --ink-accent: #83ddc6;
+    --ink-tint: #65e2bf12;
+    --ink-chip: #173d36;
+}
+
+.ink-overlay > div {
+    position: absolute;
+    inset: 0;
+}
+
+.ink-overlay > div > div {
+    position: absolute;
+    inset-inline-end: 0;
+    box-sizing: border-box;
+    background: var(--ink-tint);
+    border-inline-end: 1px solid var(--ink-accent);
+}
+
+.ink-overlay span {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    direction: ltr;
+    font: 11px/14px ui-monospace, Consolas, monospace;
+    color: var(--ink-accent);
+    background: var(--ink-chip);
+    padding-inline: 4px;
+    border-radius: 3px;
+}
+
+:root[dir="rtl"] .ink-overlay span {
+    right: auto;
+    left: 2px;
+}
+
+@media (max-width: 560px) {
+    .ink-tools button { padding: 6px 8px; }
+}
+
+@media print {
+    .ink-overlay, .ink-tools { display: none; }
+}

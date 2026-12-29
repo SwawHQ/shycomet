@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {verifyCspOutput} from '../../../check/csp/verify.mjs';
 
@@ -28,8 +28,7 @@ before(()=>{
   const content=path.join(work,'content'),assets=path.join(work,'assets'),config=path.join(work,'fixture.toml');
   for(const lang of ['en','zh','ar']) {
     const prefix=lang==='en'?'':'/'+lang,suffix=lang==='en'?'':'.'+lang;
-    write(path.join(content,'powered-by/index'+suffix+'.md'),fs.readFileSync(path.join(root,'content/powered-by/index'+suffix+'.md'),'utf8')
-      .replace(/^url:.*$/m,'url: '+prefix+panel+'\n'));
+    write(path.join(content,'panel/index'+suffix+'.md'),panelPage(prefix+panel,suffix));
     write(path.join(content,'content-start/index'+suffix+'.md'),`---\ntitle: Independent content source\nurl: ${prefix}${from}\nlayout: page-article-norss\nweight: 87\nbuild:\n  list: local\nparams:\n  icon: code\n---\n\nIndependent content source.`);
   }
   const mounts=[['content',content],['content','content'],['assets','assets'],['assets',assets]]

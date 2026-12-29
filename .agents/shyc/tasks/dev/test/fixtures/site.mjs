@@ -21,6 +21,13 @@ export function fixtureSitePages(directory,names) {
     fs.cpSync(new URL('../../../../../../content/'+name+'/',import.meta.url),path.join(directory,'content',name),{recursive:true});
 }
 
+// A standalone diagnostics page can have a custom URL and no child sample.
+export function panelPage(url,suffix='') {
+  return fs.readFileSync(new URL('../../../../../../content/powered-by/_index'+suffix+'.md',import.meta.url),'utf8')
+    .replace(/^outputs:.*$/m,'url: '+url)
+    .replace(/^\[.*\]\(ink\/\)$/m,'');
+}
+
 export function setRefs(file,refs) {
   const {format,header,body}=splitFrontMatter(fs.readFileSync(file,'utf8'));
   if(format!=='yaml')throw new Error('Expected YAML front matter in '+file);

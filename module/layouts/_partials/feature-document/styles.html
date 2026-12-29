@@ -1,3 +1,9 @@
 {{ $options := dict "targetPath" (cond hugo.IsServer "css/prose.css" "css/prose.min.css") "minify" (not hugo.IsServer) }}
 {{ $bundle := resources.Get "css/prose.css" | css.Build $options | fingerprint }}
 <link rel="stylesheet" href="{{ $bundle.RelPermalink }}">
+{{- if .HasShortcode "ink-check" -}}
+  {{- with partial "system-assets/process-css.html" (dict "resource" (resources.Get "css/ink-check.css")) }}
+<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
+  {{- end }}
+  {{- partial "system-assets/script.html" (dict "path" "js/ink-check/page.js") -}}
+{{- end -}}

@@ -1,7 +1,7 @@
 ---
 title: Powered by
 description: "The technology behind this site, build information, PWA and prefetch status."
-url: powered-by/ #Keep this route when renaming the content directory.
+outputs: [HTML]
 layout: page-powered-by
 weight: 100
 
@@ -65,3 +65,5 @@ params:
 ---
 
 **ShyComet** {{< asset src="site/shycomet.svg" alt="ShyComet" class="icon icon--image md-inline-image" width="16" height="16" >}}: {{< new-tab href="https://github.com/SwawHQ/shycomet" >}}{{< theme-version local="Local development" >}}{{< /new-tab >}}
+
+[Typography and spacing](ink/)

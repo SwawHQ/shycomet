@@ -173,14 +173,14 @@ try {
             assert.ok(extractTagAttribute(tag,'href').startsWith('/base/'+(prefix?prefix+'/':'')),'Diagnostics retain the current language with a non-English default');
     }
 
-    const diagnosticSource=read(path.join(siteRoot,'content/powered-by/index.md'));
+    const diagnosticSource=read(path.join(siteRoot,'content/powered-by/_index.md'));
     for(const [name,source,error] of [
         ['missing-labels',diagnosticSource.replace(/^      backend:.*$/m,''),'requires prefetch_debug.labels.backend.'],
         ['missing-heading',diagnosticSource.replace(/^    heading:.*$/m,''),'requires diagnostics.heading.']
     ]) {
         const content=path.join(work,name+'-content');
         fs.mkdirSync(path.join(content,'powered-by'),{recursive:true});
-        fs.writeFileSync(path.join(content,'powered-by/index.md'),source);
+        fs.writeFileSync(path.join(content,'powered-by/_index.md'),source);
         build(name,enabledConfig,undefined,error,
             '[[module.mounts]]\nsource = '+JSON.stringify(content.replaceAll('\\','/'))+'\ntarget = "content"\n'+
             '[[module.mounts]]\nsource = "content"\ntarget = "content"\n');

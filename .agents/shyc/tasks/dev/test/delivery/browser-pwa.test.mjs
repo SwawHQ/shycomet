@@ -7,7 +7,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
+import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy,panelPage} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {panelCommand} from '../../../check/browser/pwa/panel/options.mjs';
 import {offlineCommand} from '../../../check/browser/pwa/offline/options.mjs';
@@ -44,12 +44,11 @@ before(()=>{
   const content=path.join(work,'content'),config=path.join(work,'fixture.toml');
   for(const lang of ['en','zh','ar']) {
     const prefix=lang==='en'?'':'/'+lang,suffix=lang==='en'?'':'.'+lang;
-    let text=fs.readFileSync(path.join(root,'content/powered-by/index'+suffix+'.md'),'utf8')
-      .replace(/^url:.*$/m,'url: '+prefix+panel+'\n');
+    let text=panelPage(prefix+panel,suffix);
     for(const [key,value] of Object.entries({status:lang+' · status',unavailable:lang+' · unavailable',check:lang+' · check',check_failed:lang+' · failed'})) {
       text=text.replace(new RegExp('^    '+key+':.*$','m'),'    '+key+': '+JSON.stringify(value));
     }
-    write(path.join(content,'powered-by/index'+suffix+'.md'),text);
+    write(path.join(content,'panel/index'+suffix+'.md'),text);
     write(path.join(content,'fixture-start/index'+suffix+'.md'),
       `---\ntitle: Independent panel source\nlayout: page-article-norss\nurl: ${prefix}${from}\nweight: 84\nbuild:\n  list: local\nparams:\n  icon: code\n---\n\nIndependent panel navigation source.`);
   }

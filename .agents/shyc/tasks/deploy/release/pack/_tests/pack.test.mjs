@@ -103,6 +103,7 @@ test('the project manifest prepares the starter with the SW off and other deploy
   assert.equal(config.services.rss.limit,100);
   assert.equal(expected.pagefind.max_fragments,0);
   assert.ok(manifest.include.includes('content/search/'));
+  assert.ok(manifest.include.includes('content/powered-by/'));
   const search=parseFrontMatter(fs.readFileSync(path.join(root,'module/archetypes/page-search.md'),'utf8'));
   assert.deepEqual(search.params.index,{source:{layout:'page-article-rss'},selector:'.page-content'});
   for(const name of searches)assert.deepEqual(parseFrontMatter(read(name)).params.index,search.params.index,name);

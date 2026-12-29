@@ -35,7 +35,8 @@ test('script controllers follow declared page capabilities and stay out of share
     write(directory,'index.html',page);
     return directory;
   }
-  const cases=[['preferences/language-page','<div data-language-settings></div>'],
+  const cases=[['ink-check/page','<template data-ink-check></template>'],
+    ['preferences/language-page','<div data-language-settings></div>'],
     ['pages/back','<p data-page-actions><a data-page-action=back href=/>Back</a></p>'],['site-status/page',updatePanel],
     ['pages/reload','<p data-page-actions><a data-page-action=reload href=/>Retry</a></p>']];
   for(const [family,marker] of cases) {
@@ -51,6 +52,7 @@ test('script controllers follow declared page capabilities and stay out of share
     checked(directory,/Controller loading boundary.*expected 0/);
   }
   const plain=output('plain-links',html.replace('</body>','<p data-page-actions><a href="/">Home</a></p>'+
+    '<!-- <template data-ink-check></template> --><p data-ink-check></p>'+
     '<!-- <a data-page-action="back">Back</a> --><script>const sample=\'<a data-page-action="reload">Retry</a>\';</script></body>'));
   assert.equal(run(plain).status,0,'Plain links need no action scripts.');
   const combined=output('combined-controllers',html.replace('</body>',cases.map(([family,marker])=>

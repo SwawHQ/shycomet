@@ -71,7 +71,9 @@ disableLanguages = ["ar"]
 
 ## 站点状态页
 
-编辑各语言的 `content/powered-by/index*.md`。正文是本站介绍，`page-powered-by` 布局在介绍后显示版本、SW 状态和预取诊断。
+编辑各语言的 `content/powered-by/_index*.md`。正文是本站介绍，`page-powered-by` 布局在介绍后显示版本、SW 状态和预取诊断。
+
+[排版与留白检查](/zh/powered-by/ink/)收录了五篇样张。在面包屑列切换样张，在辅助列跳转章节。用正文底部的「留白」估算字形间的空白，用「元素」查看元素边缘之间的距离。若不需要样张，可同时移除 `content/powered-by/ink/` 和状态页中的链接。
 
 页面内的 `params.diagnostics` 提供标题、行名和说明，`params.site_status.labels` 与 `params.prefetch_debug.labels` 提供交互文案。检查按钮分别刷新服务器版本和 SW 状态。预取诊断见[预取配置](/zh/p/prefetch-rules/#诊断)。
 

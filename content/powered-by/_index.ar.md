@@ -1,7 +1,7 @@
 ---
 title: تقنيات الموقع
 description: تقنيات هذا الموقع ومعلومات البناء وحالة العمل دون اتصال والتحميل المسبق.
-url: powered-by/
+outputs: [HTML]
 layout: page-powered-by
 weight: 100
 
@@ -65,3 +65,5 @@ params:
 ---
 
 **ShyComet** {{< asset src="site/shycomet.svg" alt="ShyComet" class="icon icon--image md-inline-image" width="16" height="16" >}}: {{< new-tab href="https://github.com/SwawHQ/shycomet" >}}{{< theme-version local="تطوير محلي" >}}{{< /new-tab >}}
+
+[فحص التنسيق والمسافات](ink/)

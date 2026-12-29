@@ -1,6 +1,7 @@
 import {isFile,insideOutput,localReference} from '../../../_shared/output.mjs';
 import {readPages,pageState,publishedURL} from '../../../_shared/html/read.mjs';
-import {normalizeCssAssetFamilyKey,hasClassToken,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
+import {stripRawText} from '../../../_shared/html/blocks.mjs';
+import {normalizeCssAssetFamilyKey,hasClassToken,hasInkCheck,extractStartTags,extractTagAttribute} from '../../../_shared/html/markup.mjs';
 
 function inspectStylesheetContract(rows) {
     const issues = [];
@@ -26,11 +27,13 @@ function inspectStylesheetContract(rows) {
         const refsFor = (family) => entries.filter((entry) => entry.family === family);
         const pageEntries = refsFor('/css/page.css');
         const proseEntries = refsFor('/css/prose.css');
+        const inkEntries = refsFor('/css/ink-check.css');
         const allowedFamilies = new Set(['/css/page.css']);
         if (row.isSearch) allowedFamilies.add('/css/search.css');
         if (row.hasProse) {
             allowedFamilies.add('/css/prose.css');
         }
+        if (row.hasInkCheck) allowedFamilies.add('/css/ink-check.css');
         const unexpectedEntries = entries.filter(entry => !allowedFamilies.has(entry.family)
             && !(entry.art && row.arts.has(entry.art)));
         if (new Set(row.stylesheetRefs).size !== row.stylesheetRefs.length) {
@@ -54,6 +57,10 @@ function inspectStylesheetContract(rows) {
             proseStyleRefs.add(entry.ref);
         }
 
+        const expectedInkCount = row.hasInkCheck ? 1 : 0;
+        if (inkEntries.length !== expectedInkCount) {
+            issues.push(`${row.relativePath}: data-ink-check=${row.hasInkCheck} requires ${expectedInkCount} ink-check.css reference, got ${inkEntries.length}.`);
+        }
     }
 
     // Each configured palette has its own Concat target and one content fingerprint.
@@ -83,17 +90,19 @@ function inspectStylesheetContract(rows) {
 export async function inspect(directory) {
   const {root,pages} = await readPages(directory), siteURL = await publishedURL(root);
   const rows = await Promise.all(pages.map(async page => {
-    const stylesheets = extractStartTags(page.text,'link').filter(tag => extractTagAttribute(tag,'rel').toLowerCase().split(/\s+/).includes('stylesheet'))
+    const html = stripRawText(page.text);
+    const stylesheets = extractStartTags(html,'link').filter(tag => extractTagAttribute(tag,'rel').toLowerCase().split(/\s+/).includes('stylesheet'))
       .map(tag => ({ref:localReference(extractTagAttribute(tag,'href').trim(),{siteURL,page:page.relativePath}),art:extractTagAttribute(tag,'data-art-style')}))
       .filter(sheet => sheet.ref);
     const refs = stylesheets.map(sheet => '/' + sheet.ref);
-    const arts = new Set(extractStartTags(page.text,'section').map(tag => extractTagAttribute(tag,'data-art')).filter(Boolean));
+    const arts = new Set(extractStartTags(html,'section').map(tag => extractTagAttribute(tag,'data-art')).filter(Boolean));
     const missing = [];
     for (const ref of refs) if (!await isFile(insideOutput(root,ref.slice(1)))) missing.push(ref);
     return {...pageState(page),stylesheetRefs:refs,stylesheetFamilyKeys:refs.map(normalizeCssAssetFamilyKey),
       stylesheetArts:stylesheets.map(sheet => sheet.art),arts,
-      isSearch:hasClassToken(page.text,'search-page'),hasProse:hasClassToken(page.text,'prose'),
-      isPrefetchDebug:extractStartTags(page.text,'body').some(tag => /(?:^|\s)data-prefetch-debug(?:\s|=|>)/i.test(tag)),
+      isSearch:hasClassToken(html,'search-page'),hasProse:hasClassToken(html,'prose'),
+      hasInkCheck:hasInkCheck(html),
+      isPrefetchDebug:extractStartTags(html,'body').some(tag => /(?:^|\s)data-prefetch-debug(?:\s|=|>)/i.test(tag)),
       missingStylesheetRefs:missing};
   }));
   return inspectStylesheetContract(rows);
