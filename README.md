@@ -2,132 +2,83 @@
 
 English · [简体中文](README.zh-CN.md)
 
-**A Finder-style Hugo site template for organizing knowledge bases, docs, and catalogs with Miller columns and multi-dimensional categories.**
+**ShyComet is a Hugo site template that lets readers browse tens of thousands of docs column by column, like folders in Finder.**
 
-A single article can appear in multiple categories while keeping one canonical URL — with zero frontend frameworks, pure static output, and a bundled AI Agent toolchain.
+[Live demo](https://shycomet.com/) · [Showcase (swaw.com)](https://swaw.com/) · [Download starter](https://github.com/SwawHQ/shycomet/releases/latest) · [Quick start](#quick-start)
 
-[Reference site & docs (shycomet.com)](https://shycomet.com/) ·
-[Live showcase (swaw.com)](https://swaw.com/)
+Try opening the ShyComet article from [Product information](https://shycomet.com/p/shycomet/) and from [Website themes](https://shycomet.com/p/shycomet/#from=products/themes), and watch the columns to the left of the article. Whichever section a reader enters from, the navigation reflects that path — while the article itself is written once and keeps a single canonical URL.
 
-## Key Features
+![ShyComet multi-column interface browsing the v0.3.0 release notes](./.github/readme/canvas.en.png)
 
-### 1. Multi-Dimensional Structure & Views
-- **Multi-dimensional categories**: Organize content with nested sections and `params.refs` references so one canonical article appears across multiple categories while preserving navigation lineage and per-column sorting.
-- **Multiple views**: Built-in Finder-style Miller column navigation, article lists, product lists, time-range aggregate lists, and image walls (grid, masonry, and equal-height layouts with horizontal or vertical scrolling).
-- **Multilingual & customizable**: Built-in multilingual and RTL support, light/dark modes, swappable color palettes, and a wind scene shortcode for page content.
+## Navigation built for large doc sets
 
-### 2. Delivery-Grade Static Engineering
-- **Lean & fast**: Hugo-generated static HTML with zero frontend frameworks, zero web fonts, and built-in Pagefind full-text search.
-- **Caching, offline & prefetch**: Select platforms, Service Worker mode and prefetch in `assets/deploy/settings.toml`. The Module supplies cache routes and prefetch profiles.
-- **Security & dual-platform output**: Build-time SHA-256 CSP hashes for inline scripts, SRI integrity, and generated configs for both Cloudflare Pages (`_headers`, `_redirects`) and Tencent Cloud EdgeOne Makers (`edgeone.json`).
-- **Human & AI discovery**: Built-in RSS, JSON-LD structured data, social share images, sitemap, `robots.txt`, and `llms.txt`.
+Each page’s HTML keeps the root navigation alongside the current list or article body. Every section along the way has its own small JSON file, loaded only when a reader opens that column. Opening an article directly shows the text right away without waiting for navigation columns to load. Pages use zero frontend frameworks and zero web fonts.
 
-### 3. AI Agent-Ready Operations
-- **Self-bootstrapping toolchain**: Root `shyc` / `shyc.cmd` launchers verify and prepare pinned local tools on demand across Windows x64, Linux x64, and macOS x64/ARM64 without manual Hugo, Go, Node, or Pagefind setup.
-- **Bundled Skill**: Includes the `shycomet-helper` Skill for preview, builds, CSP/delivery checks, browser regression tests, and upgrades, with optional [Swaw Clouds](https://github.com/SwawHQ/swaw-clouds) integration for cloud deployment.
+To make an article in “Product information” also appear under “Website themes”, reference it in the [Website themes section file](content/products/themes/_index.md):
 
-ShyComet focuses on static publishing and edge delivery. Backend features such as accounts, payments, and comments require separate integration.
-
-## Quick Start (AI Agent Friendly)
-
-1. Download the `shycomet-starter-vX.Y.Z.zip` attachment from the [latest stable release](https://github.com/SwawHQ/shycomet/releases/latest) and extract it as your site directory.
-
-2. Start a local preview from the site root (supports Windows x64, Linux x64, and macOS x64/ARM64):
-
-   Windows (PowerShell):
-   ```powershell
-   .\shyc.cmd server      #Preview drafts and build the search index
-   .\shyc.cmd server/lan  #Preview on local network devices
-   .\shyc.cmd build       #Build production site and search index
-   ```
-
-   Linux and macOS:
-   ```sh
-   sh ./shyc server      #Preview drafts and build the search index
-   sh ./shyc server/lan  #Preview on local network devices
-   sh ./shyc build       #Build production site and search index
-   ```
-
-   The root launchers prepare required local tools on demand. Open the URL shown in the terminal, and restart `server` after content edits to refresh the search index. Linux requires `sh`, standard system utilities, `curl`, `tar`, and `sha256sum`; macOS uses built-in utilities. See [Getting started (Chinese)](content/articles/docs-start/getting-started/index.zh.md) for details.
-
-3. Customize for your own site:
-
-   Keep these core files and directories:
-   ```text
-   hugo.toml                    #Site configuration
-   go.mod and go.sum            #Pinned ShyComet theme version and checksums
-   shyc and shyc.cmd          #Site command launchers
-   .agents/shyc/                    #ShyComet command tools
-   .agents/skills/shycomet-helper/  #Bundled ShyComet Skill
-   assets/deploy/               #Deployment settings, redirects and external resource declarations
-   assets/site/                 #Brand assets
-   i18n/                        #Interface dictionaries
-   content/                     #Site pages
-   ```
-
-   Set your domain in `hugo.toml` and your module name in `go.mod`. Update the site title, icons and welcome page.
-
-4. Deploy:
-
-   - **Linux / macOS or manual deploy**: Follow [Deploying (Chinese)](content/articles/docs-publish/deploying/index.zh.md) to use Git-connected builds or upload build output.
-   - **Windows x64 (AI Agent assisted)**: Install the [Swaw Clouds](https://github.com/SwawHQ/swaw-clouds) Skill from the site root:
-
-     ```powershell
-     .\shyc.cmd base/node/npx --yes skills add SwawHQ/swaw-clouds --skill swaw-clouds -y  #Install deployment Skill
-     ```
-
-     Open the site root in your AI Agent and run one of the prompts below:
-
-     Cloudflare Pages:
-     ```text
-     Use .agents/skills/shycomet-helper to build and check the site locally, then use .agents/skills/swaw-clouds to deploy it to Cloudflare Pages.
-     When authorization is needed, run .\.agents\skills\swaw-clouds\swcl.cmd auth/setup and ask me to enter credentials in the authorization interface.
-     ```
-
-     Tencent Cloud EdgeOne Makers:
-     ```text
-     Use .agents/skills/shycomet-helper to build and check the site locally, then use edgeone/cli in .agents/skills/swaw-clouds to deploy it to EdgeOne Makers.
-     When authorization is needed, run .\.agents\skills\swaw-clouds\swcl.cmd edgeone/cli login and guide me through the official login process.
-     ```
-
-     You can also ask your Agent to purchase domains, configure DNS, or combine Cloudflare and EdgeOne Makers with DNS-ECS routing for mainland China traffic. To open the authorization UI manually:
-
-     ```powershell
-     .\.agents\skills\swaw-clouds\swcl.cmd auth/setup  #Open cloud authorization UI
-     ```
-
-## Upgrade an Existing Site
-
-1. Extract the target `shycomet-starter-vX.Y.Z.zip` outside the existing repository (preferably under `<temp>/swaw/shycomet/upgrade/starter-vX.Y.Z/`).
-2. From the starter root, run `shyc help upgrade` or `shyc upgrade/guide`, report the starter and fetched `module/` paths, then start with `shyc upgrade/step00_preflight "<site>"`. Use the starter’s ShyComet Skill and follow `step00` through `step18` on an upgrade branch in the existing site, reviewing each changed stage before committing it.
-
-## Develop the ShyComet Theme
-
-Keep `module/` and `hugo.work` in your checkout. For commands shown as `shyc`, use `.\shyc.cmd` in Windows PowerShell or `sh ./shyc` on Linux and macOS. See the [local development guide (Chinese)](content/articles/docs-dev/local-development/index.zh.md) for more examples.
-
-```text
-shyc dev        #Preview local theme source changes
-shyc dev/build  #Build with local theme source
-shyc server     #Preview with the version pinned in go.mod
-shyc build      #Build with the version pinned in go.mod
+```yaml
+params:
+  refs:
+    - /articles/product-info/shycomet
 ```
 
-Use `shyc dev/build` to verify changes before release. The release process updates the theme version in `go.mod`.
+See [Multi-section article references (Chinese)](https://shycomet.com/zh/p/article-references/) for details.
 
-## Documentation
+## Fast builds as the site grows
 
-- [Project glossary (Chinese)](content/articles/docs-reference/glossary/index.zh.md)
-- [Getting started (Chinese)](content/articles/docs-start/getting-started/index.zh.md)
-- [Site configuration (Chinese)](https://shycomet.com/zh/p/site-configuration/)
-- [Lists and products (Chinese)](https://shycomet.com/zh/p/collection-lists/)
-- [Page regions (Chinese)](https://shycomet.com/zh/p/layout-slots/)
-- [Delivery and caching (Chinese)](https://shycomet.com/zh/p/delivery/)
-- [Security policies and CSP (Chinese)](https://shycomet.com/zh/p/security-csp/)
-- [Site discovery and source links (Chinese)](https://shycomet.com/zh/p/discovery/)
-- [Web App Manifest and icons (Chinese)](https://shycomet.com/zh/p/web-app/)
-- [Development and release guide (Chinese)](https://shycomet.com/zh/articles/docs-dev/)
+With 10,000 short English articles added to the trilingual reference site, a full Hugo build took **7.72 s** — or **12.74 s** including the Pagefind full-text search index.
+
+| Added English articles | Full Hugo build | Total with search index | Body-only edit in preview (Hugo) |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 1.34 s | 2.50 s | 0.19 s |
+| 10,000 | 7.72 s | 12.74 s | 1.88 s |
+| 30,000 | 23.24 s | 37.30 s | 5.69 s |
+
+Each scale ran one full build with `--minify`. The last column is the median Hugo time across three edits and three undos of a single article’s body, excluding file watching and search reindexing. Across every scale in this test, editing only the body rendered 16 outputs as reported by Hugo. Editing `lastmod` or section references renders far more outputs.
+
+Tested on Windows x64 (Ryzen 9 7950X3D) with Hugo 0.173.2 and Pagefind 1.6.0. `shyc dev/bench` in the source checkout caps added articles at 10,000; all five runs here called the underlying function directly. See [Measurement methods and data](.github/readme/measurements.md).
+
+## How much does reading a few pages load?
+
+Using the Chinese pages on shycomet.com as an example, summing the individually gzipped sizes of the HTML and its directly linked CSS and scripts comes to about 12.6 KiB for the [root page](https://shycomet.com/zh/), 16.2 KiB for the [wind-animated welcome page](https://shycomet.com/zh/home/), and 29.8 KiB for [Configure your site](https://shycomet.com/zh/p/site-configuration/). The two navigation columns along that guide’s path add 0.9 and 0.7 KiB.
+
+Continuing to [Write your first article](https://shycomet.com/zh/p/first-article/) reuses the stylesheets, scripts, and both navigation columns, adding about 9.1 KiB of HTML. These figures measure [compressed file sizes](.github/readme/measurements.md#page-sizes); actual wire transfer also depends on encoding, caching, and other requests.
+
+With [offline access (Chinese)](https://shycomet.com/zh/p/offline-access/) enabled, previously visited and cached pages remain readable offline.
+
+Below is a Chrome DevTools Lighthouse run on [this VS Code article on swaw.com](https://swaw.com/p/vscode-shared-env/), scoring 100 across all four categories.
+
+![Lighthouse report for the article scoring 100 in Performance, Accessibility, Best Practices, and SEO](./.github/readme/lighthouse.jpg)
+
+## More than documentation
+
+Within the same site, you can also publish product lists with prices, time-range aggregate article lists, and image walls. Multilingual sites, right-to-left (RTL) layouts, dark mode, and palette switching are built in. RSS, sitemaps, structured data, and `llms.txt` are generated automatically during the build.
+
+ShyComet focuses on static publishing; accounts, payments, comments, and other backend features require separate integration.
+
+## Quick start
+
+Download `shycomet-starter-vX.Y.Z.zip` from the [latest release page](https://github.com/SwawHQ/shycomet/releases/latest), extract it completely including the hidden `.agents/` directory, and open a terminal in the folder containing `hugo.toml`. Stay online on the first run so the launcher can prepare Hugo, Node.js, Pagefind, and other tools on demand.
+
+| Platform | Local preview | Build site and search index |
+| --- | --- | --- |
+| Windows x64 (PowerShell) | `.\shyc.cmd server` | `.\shyc.cmd build` |
+| Linux x64, macOS x64/ARM64 | `sh ./shyc server` | `sh ./shyc build` |
+
+Open the URL printed in the terminal to view the site. Try editing `content/home/index.md`, save it, and open `/home/` to see the updated welcome page. Restart the preview server whenever you want to refresh the search index.
+
+[Run the site locally](https://shycomet.com/p/getting-started/) · [Configure your site (Chinese)](https://shycomet.com/zh/p/site-configuration/) · [Write your first article (Chinese)](https://shycomet.com/zh/p/first-article/) · [Publish the site (Chinese)](https://shycomet.com/zh/p/deploying/) · [Upgrade ShyComet (Chinese)](https://shycomet.com/zh/p/upgrading/) · [Full documentation (Chinese)](https://shycomet.com/zh/articles/docs-start/)
+
+### Deploy with an AI Agent
+
+The bundled `shycomet-helper` Skill helps preview, build, and check your site. On Windows x64, once you install [Swaw Clouds](https://github.com/SwawHQ/swaw-clouds) via the bundled toolchain (`.\shyc.cmd base/node/npx --yes skills add SwawHQ/swaw-clouds --skill swaw-clouds -y`), an Agent can also deploy to Cloudflare Pages or Tencent Cloud EdgeOne Makers. Open your Agent in the site root and try saying:
+
+> Use shycomet-helper to build the site and check the pages and Content Security Policy. Let me verify the target Cloudflare Pages project first, and once I confirm, deploy it with Swaw Clouds. When authorization is needed, open the authorization UI for me.
+
+## Local development
+
+The starter uses the published theme version pinned in `go.mod`. To edit the theme source, clone this repository, keep `module/` and `hugo.work`, preview with `shyc dev`, and verify builds with `shyc dev/build` using your platform’s launcher above. See [Local development (Chinese)](https://shycomet.com/zh/p/local-development/) for details.
 
 ## License
 
-[MIT License](LICENSE)  
-Copyright (c) 2026 WY Swaw LLC (https://swaw.com)
+[MIT](LICENSE) · Copyright (c) 2026 WY Swaw LLC
