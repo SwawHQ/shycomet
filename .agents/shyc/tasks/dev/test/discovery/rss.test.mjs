@@ -114,6 +114,18 @@ test('RSS item limits apply to home, parent and nested category feeds',()=>{
   }
 });
 
+test('a local article can fill a section feed without displacing the homepage selection',()=>{
+  const file=path.join(source,'content/posts/nested/local.md');
+  try {
+    write(file,'---\ntitle: Local\nurl: p/local/\ndate: 2026-04-01\nbuild: {list: local}\n---\nArticle.\n');
+    const destination=build('local-limit',limitOne,rssSources);
+    for(const feed of ['posts/index.xml','posts/nested/index.xml'])
+      assert.deepEqual(urls(read(destination,'',feed)),['https://example.test/base/p/local/'],feed);
+    assert.deepEqual(urls(read(destination,'','index.xml')),['https://example.test/base/p/beta/']);
+    assert.deepEqual(searchGroups(destination)['/base/'].urls,['/base/p/beta/']);
+  } finally {fs.rmSync(file,{force:true});}
+});
+
 test('limited feeds skip hidden articles and keep the order and dates of selected entries',()=>{
   const refs=path.join(source,'content/category/_index.md'),original=fs.readFileSync(refs);
   const post=name=>path.join(source,'content/posts',name+'.md');
