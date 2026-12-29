@@ -151,6 +151,13 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const base=`http://127.0.0.1:${port}`, target=path.join(content,'sitemap-local/index.md');
   const preview=path.join(work,'preview'),added=path.join(content,'sitemap-added.md');
+  // Keep the home page from inheriting the date of a non-rendering child.
+  const home=path.join(content,'_index.zh.md'),isolated=path.join(content,'sitemap-isolated.zh.md');
+  write(home,'---\ntitle: Sitemap home\ndescription: Sitemap fixture.\nlayout: page-root-navigation\n'+
+    'date: 2019-01-01\nlastmod: 2019-01-01\n---\n');
+  const standalone=(day,render='always')=>page('isolated',
+    `build: {list: never, render: ${render}}\ndate: 2020-01-01\nlastmod: ${day}`);
+  write(isolated,standalone('2020-01-01'));
   const server=spawn(toolExecutable('hugo'),['server',...args(preview),'--renderToMemory=false',
     '--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--disableLiveReload','--disableFastRender'],
     {cwd:root,env:referenceSiteEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -196,6 +203,15 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
     const latest={...initial,en:Date.parse('2099-01-02')};
     write(added,dated('added','2099-01-02'));
     await waitFor(['/sitemap-added/'],[],'en','Sitemap added',latest);
+    // The English edit can reuse the Chinese maximum. Promote an unrelated
+    // Chinese page, then remove that maximum without another HTML post.
+    const both=['/zh/sitemap-local/','/zh/sitemap-isolated/'];
+    write(isolated,standalone('2100-01-01'));
+    await waitFor(both,[],'zh','',{...latest,zh:Date.parse('2100-01-01')});
+    write(isolated,standalone('2100-01-01','never'));
+    await waitFor(['/zh/sitemap-local/'],['/zh/sitemap-isolated/'],'zh','',latest);
+    write(isolated,standalone('2020-01-01'));
+    await waitFor(both,[],'zh','',latest);
     write(added,dated('edited','2099-01-01'));
     await waitFor(['/sitemap-added/'],[],'en','Sitemap edited',{...initial,en:Date.parse('2099-01-01')});
     write(added,page('added',unlisted+'\nparams: {robots: noindex}'));
@@ -238,6 +254,8 @@ test('full preview rebuilds remove disabled, unrendered, renamed and deleted pag
       server.kill();await exited;
     }
     fs.rmSync(added,{force:true});
+    fs.rmSync(isolated,{force:true});
+    fs.rmSync(home,{force:true});
     write(target,page('local',cases.local));
     write(path.join(content,'sitemap-local/index.zh.md'),page('local',cases.local));
   }

@@ -1,6 +1,9 @@
 {{- /* Called only by rendered HTML. Writers own one path in this language.
        Read the maps only after all languages have finished rendering. */ -}}
 {{- $store := .Site.Store -}}
+{{- /* All HTML posts precede the deferred sitemap index. Invalidate only
+       this language, including when a page is about to leave the sitemap. */ -}}
+{{- if hugo.IsServer -}}{{- $store.Delete "shycomet.sitemap.maximum" -}}{{- end -}}
 {{- /* The live server observes edits through Page objects. A full build
        only needs the identity check for pages created by content adapters. */ -}}
 {{- if or hugo.IsServer (and .File .File.IsContentAdapter) -}}

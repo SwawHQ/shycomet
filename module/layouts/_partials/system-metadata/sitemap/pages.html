@@ -1,6 +1,7 @@
 {{- $site := . -}}
 {{- $entries := .Store.Get "shycomet.metadata.entries" | default dict -}}
 {{- $latest := time.AsTime "0001-01-01T00:00:00Z" -}}
+{{- $latestPath := "" -}}
 {{- if hugo.IsServer -}}
   {{- /* Store writes do not invalidate Hugo outputs. Also observe excluded
          pages so a later edit can restore them. A normal server may still
@@ -15,7 +16,10 @@
       {{- continue -}}
     {{- end -}}
     {{- $stamp := $page.Lastmod -}}
-    {{- if and ($stamp.After $latest) (isset $entries $path) -}}{{- $latest = $stamp -}}{{- end -}}
+    {{- if and ($stamp.After $latest) (isset $entries $path) -}}
+      {{- $latest = $stamp -}}
+      {{- $latestPath = $path -}}
+    {{- end -}}
   {{- end -}}
   {{- $entries = $current.Get "valid" -}}
 {{- else -}}
@@ -35,4 +39,4 @@
     {{- .Store.Set "shycomet.sitemap.sorted" (dict "byPath" $entries "pages" $pages) -}}
   {{- end -}}
 {{- end -}}
-{{- return (dict "pages" $pages "byPath" $entries "lastmod" $latest) -}}
+{{- return (dict "pages" $pages "byPath" $entries "lastmod" $latest "latestPath" $latestPath) -}}

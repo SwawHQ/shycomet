@@ -5,7 +5,19 @@
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML -}}
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   {{- range . -}}
-    {{- $sitemap := partialCached "system-metadata/sitemap/pages.html" . .Language.Lang -}}
+    {{- /* A removed page or one that stopped rendering HTML cannot post.
+           Verify the source of a cached date before reusing it. */ -}}
+    {{- $sitemap := and hugo.IsServer (.Store.Get "shycomet.sitemap.maximum") -}}
+    {{- if or (not $sitemap) (ne (.GetPage $sitemap.latestPath) (index (.Store.Get "shycomet.sitemap.pages") $sitemap.latestPath)) -}}
+      {{- $sitemap = partialCached "system-metadata/sitemap/pages.html" . .Language.Lang -}}
+      {{- if hugo.IsServer -}}
+        {{- if $sitemap.latestPath -}}
+          {{- .Store.Set "shycomet.sitemap.maximum" (dict "latestPath" $sitemap.latestPath "lastmod" $sitemap.lastmod) -}}
+        {{- else -}}
+          {{- .Store.Delete "shycomet.sitemap.maximum" -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     <sitemap><loc>{{ .SitemapAbsURL }}</loc>
       {{- if not $sitemap.lastmod.IsZero -}}
       <lastmod>{{ $sitemap.lastmod.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
