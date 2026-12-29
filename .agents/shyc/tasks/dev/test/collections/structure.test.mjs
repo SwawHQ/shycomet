@@ -237,6 +237,21 @@ test('a reference in a read-only column is a valid source for the target article
   } finally {fs.rmSync(file);}
 });
 
+test('a read-only column borrowing another directory links directly to its articles',()=>{
+  const file=content('plain/_index.md'),child=content('plain/child.md');
+  write(file,collection('page-article-norss').replace('slots: []','aggregate: /docs'));
+  try {
+    changed(child,article('Child').replace('slots: []','slots: [breadcrumb]'),result=>{
+      passed(result);
+      const read=route=>readBreadcrumbData(fs.readFileSync(path.join(output,'p',route,'index.html'),'utf8'));
+      const url=read('probe').columnURLs['/plain/'];
+      const fragment=readNavigationResource(fs.readFileSync(path.join(output,url.replace(/^\/base\//,'')),'utf8'));
+      assert.ok(!read('source').columnURLs['/plain/']);
+      assert.deepEqual(fragment.rows.map(row=>row.href),['/base/p/source/']);
+    });
+  } finally {fs.rmSync(file);}
+});
+
 test('visible descendants restore unlisted branches without exposing local-only articles to unrelated aggregates',()=>{
   const hidden=collection('page-collection-directory','build: {list: never}\n');
   const all=collection('page-collection-directory-all');

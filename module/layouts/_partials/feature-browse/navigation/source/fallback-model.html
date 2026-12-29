@@ -7,7 +7,9 @@
   {{- $decorated = $decorated | append (merge $row (dict "icon" $icon)) -}}
 {{- end -}}
 {{- $logicalPath := partial "feature-browse/collection/logical-path.html" (dict "ctx" $page "href" $page.RelPermalink) -}}
+{{- /* The reverse index only registers sortable aggregate views. */ -}}
 {{- $source := dict "provider" "collection"
+  "omitFrom" (ne ($page.Params.aggregate | default "") "")
   "logicalPath" $logicalPath
   "href" $page.RelPermalink "label" ($page.LinkTitle | default $page.Title)
   "sortVariant" "" "defaultSort" "" -}}
