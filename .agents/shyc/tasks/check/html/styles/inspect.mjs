@@ -28,8 +28,8 @@ function inspectStylesheetContract(rows) {
         const pageEntries = refsFor('/css/page.css');
         const proseEntries = refsFor('/css/prose.css');
         const allowedFamilies = new Set(['/css/page.css']);
-        if (row.isSearch) allowedFamilies.add('/css/search.css');
         for (const [marker, active, file] of [
+            ['search-page', row.isSearch, 'search.css'],
             ['prose', row.hasProse, 'prose.css'],
             ['data-ink-check', row.hasInkCheck, 'ink-check.css'],
             ['data-wall', row.hasWall, 'collection-wall.css'],
