@@ -3,7 +3,7 @@
   {{- range $page := .Pages -}}
     {{- /* Check collection declarations even on pages with no HTML layout. */ -}}
     {{- $collection := partial "feature-browse/collection/config.html" (dict "page" $page) -}}
-    {{- if or (isset $page.Params "icon") (isset $page.Params "list_icon_folder") (isset $page.Params "list_icon_file") -}}
+    {{- if or (isset $page.Params "icon") (isset $page.Params "list_icons") (isset $page.Params "list_icon_folder") (isset $page.Params "list_icon_file") -}}
       {{- partial "./assert-page-icons.html" $page -}}
     {{- end -}}
   {{- end -}}

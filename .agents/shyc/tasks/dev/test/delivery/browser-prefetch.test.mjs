@@ -93,7 +93,7 @@ before(()=>{
   for(const render of ['link','never'])write(path.join(content,'unpublished-'+render+'/index.md'),
     '---\ntitle: Unpublished '+render+'\nurl: /000-unpublished-'+render+'/\nlayout: page-article-norss\nbuild:\n  render: '+render+'\n---\n');
   for(const route of ['d/prefetch-scopes','d/prefetch-scopes/child','d/prefetch-scopes/sibling'])
-    write(path.join(content,route,'_index.md'),'---\ntitle: Scope collection\n---\n');
+    write(path.join(content,route,'_index.md'),'---\ntitle: Scope collection\nparams: {list_icons: true}\n---\n');
   for(const [index,name] of ['one','two'].entries())write(path.join(content,'d/prefetch-scopes/child',name+'.md'),
     '---\ntitle: '+name+'\nurl: /d/prefetch-scopes/child/'+name+'/\nlayout: page-article-norss\ndate: 2026-01-0'+(index+1)+'\n---\nScope article.');
   const mount=(directory,target)=>'[[module.mounts]]\nsource = '+JSON.stringify(directory.replaceAll('\\','/'))+'\ntarget = "'+target+'"\n';

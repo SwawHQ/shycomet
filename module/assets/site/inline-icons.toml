@@ -5,6 +5,10 @@ max_icon_bytes = 1024
 # 24px 线描图标使用 2 单位描边，在默认 15px 显示尺寸下约为 1.25px。
 # 其他 viewBox 按实际显示线宽调整，并为外缘描边保留空间。
 
+# 保留图标位置，透出条目当前的背景。
+[icons.blank]
+body = '<rect width="24" height="24" opacity="0"/>'
+
 [icons.home]
 viewBox = "0 0 24 24"
 fill = "none"

@@ -43,6 +43,8 @@ before(()=>{
     write(path.join(content,'d/language-fixture/_index.'+language+'.md'),directoryPage('Language fixture'));
   write(path.join(content,'language/_index.md'),fs.readFileSync(path.join(root,'content/language/_index.md'),'utf8')
     .replace(/^  language_icon:.*$/m,'  language_icon: { text: "AX" }'));
+  write(path.join(content,'language/_index.zh.md'),fs.readFileSync(path.join(root,'content/language/_index.zh.md'),'utf8')
+    .replace(/^  language_icon:.*$/m,'  list_icons: true\n  language_icon: false'));
   for(const lang of ['en','zh','ar'])for(const name of ['first','second']){
     const prefix=lang==='en'?'':'/'+lang;
     write(path.join(content,'d/language-fixture',name+'.'+lang+'.md'),
@@ -74,6 +76,8 @@ test('language options expose paths, target codes and source fragments',()=>{
 test('choices use real native links without JS and accessible translated settings',{timeout:45000},()=>{
   const state=report(cli('choices',['--page','/zh/language/','--trace','--out',path.join(work,'reports')]));
   assert.equal(state.browser,'chromium');assert.ok(state.browserVersion);
+  assert.equal(state.details.initial.choices.find(choice=>choice.code==='en').icon,'AX');
+  assert.equal(state.details.initial.choices.find(choice=>choice.code==='zh').icon,undefined);
   assert.deepEqual(state.details.staticCases.map(state=>state.language),['en','zh','ar']);
   assert.deepEqual(state.details.runtimeCases.map(state=>state.language),['en','zh','ar']);
   assert.equal(fs.existsSync(path.join(work,'node_modules')),false);

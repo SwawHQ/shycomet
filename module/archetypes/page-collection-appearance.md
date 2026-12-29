@@ -5,6 +5,7 @@ outputs: [HTML] #Disable this section's RSS feed.
 weight: 80
 
 params:
+  # list_icons: true # Show option icons. The navigation icon is independent.
   labels: #Translate values for this language; keep the keys.
     auto: "Follow system"
     light: "Light"

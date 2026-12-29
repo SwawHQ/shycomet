@@ -1,13 +1,19 @@
 {{- $page := . -}}
-{{- range $field := slice "icon" "list_icon_folder" "list_icon_file" -}}
+{{- range $field := slice "icon" "list_icons" "list_icon_folder" "list_icon_file" -}}
   {{- if not (isset $page.Params $field) -}}{{- continue -}}{{- end -}}
   {{- $name := $page.RelPermalink -}}
   {{- if not $name -}}
     {{- $name = $page.Path -}}
     {{- with $page.File -}}{{- $name = .Path -}}{{- end -}}
   {{- end -}}
+  {{- $value := index $page.Params $field -}}
+  {{- if eq $field "list_icons" -}}
+    {{- /* A site-wide cascade can also reach regular pages. */ -}}
+    {{- if ne (printf "%T" $value) "bool" -}}{{- errorf "Build failed: %s params.list_icons must be a boolean." $name -}}{{- end -}}
+    {{- continue -}}
+  {{- end -}}
   {{- if and $page.IsPage (ne $field "icon") -}}
     {{- errorf "Build failed: %s declares %s, which is only supported on list pages; articles may declare icon." $name $field -}}
   {{- end -}}
-  {{- $validated := partial "system-ui/icon/page-value.html" (dict "value" (index $page.Params $field) "page" $page "context" (printf "%s %s" $name $field)) -}}
+  {{- $validated := partial "system-ui/icon/page-value.html" (dict "value" $value "page" $page "optional" (eq $field "icon") "context" (printf "%s %s" $name $field)) -}}
 {{- end -}}

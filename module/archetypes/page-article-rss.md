@@ -22,6 +22,8 @@ description: ""
 
   # List icon; omit to use the listing's default. Choose one form.
   # icon: file
+  # icon: false # Remove the icon and its space.
+  # icon: blank # Keep the space for alignment.
   # icon: {text: "N"}
   # icon: {image: "site/favicon.link.svg", monochrome: true}
 

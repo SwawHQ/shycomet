@@ -2,7 +2,9 @@
 {{- $config := .config -}}
 {{- if not $config -}}{{- $config = partial "./config.html" (dict "page" $page) -}}{{- end -}}
 {{- $flat := and (eq $config.provider "aggregate") (not $config.time_tree) -}}
-{{- $iconDefaults := partial "system-ui/list/icon-defaults.html" (dict "page" $page) -}}
+{{- $wall := eq $config.view "wall" -}}
+{{- $showIcons := ne $page.Params.list_icons false -}}
+{{- $iconDefaults := and (or $showIcons $wall) (partial "system-ui/list/icon-defaults.html" (dict "page" $page)) -}}
 {{- $rows := slice -}}
 {{- if $flat -}}
   {{- $members := partialCached "./members.html" $page $page.Language.Lang $page.Path -}}
@@ -13,11 +15,15 @@
 {{- $decorated := slice -}}
 {{- range $row := $rows -}}
   {{- $node := $row.node -}}
-  {{- if and (eq $config.view "wall") (eq $row.kind "page") -}}
+  {{- if and $wall (eq $row.kind "page") -}}
     {{- $row = merge $row (dict "sort_date" ($node.Date.Format "20060102150405") "date_text" ($node.Date.Format "2006-01-02")) -}}
   {{- end -}}
   {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" $node "defaults" $iconDefaults "kind" (cond (eq $row.kind "page") "file" "folder")) -}}
-  {{- $row = merge $row (dict "icon" $icon) -}}
+  {{- /* Wall cards share these rows with the breadcrumb but always mark folders. */ -}}
+  {{- if and $wall (eq $row.kind "section") -}}
+    {{- $row = merge $row (dict "folder_marker" (or $icon $iconDefaults.folder)) -}}
+  {{- end -}}
+  {{- $row = merge $row (dict "icon" (and $showIcons $icon)) -}}
   {{- if eq $config.view "products" -}}
     {{- $offer := partial "feature-browse/collection/products/offer.html" (dict "page" $node) -}}
     {{- $row = merge $row $offer -}}

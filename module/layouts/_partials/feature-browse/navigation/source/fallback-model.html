@@ -1,6 +1,6 @@
 {{- $page := . -}}
 {{- $rows := partial "feature-browse/collection/rows/section.html" (dict "page" $page) -}}
-{{- $defaults := partial "system-ui/list/icon-defaults.html" (dict "page" $page) -}}
+{{- $defaults := and (ne $page.Params.list_icons false) (partial "system-ui/list/icon-defaults.html" (dict "page" $page)) -}}
 {{- $decorated := slice -}}
 {{- range $row := $rows -}}
   {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" $row.node "defaults" $defaults "kind" (cond (eq $row.kind "page") "file" "folder")) -}}

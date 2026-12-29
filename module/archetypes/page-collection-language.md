@@ -5,6 +5,7 @@ outputs: [HTML] #Disable this section's RSS feed.
 weight: 70
 
 params:
+  # list_icons: true # Show option icons. The navigation icon is independent.
   labels: #Translate values for this language; keep the keys.
     missing_translation: "This page does not yet have a [{lang}] version.\nGo to the [{lang}] homepage?" #Keep {lang}; it is replaced with the selected language name.
   icon: language

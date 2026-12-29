@@ -131,8 +131,10 @@ Language and appearance settings use `content/language/_index.md` with
 `layout: page-collection-language` and `content/appearance/_index.md` with
 `layout: page-collection-appearance`. Both use `outputs: [HTML]`. Keep translated
 labels in `params.labels`; the layouts supply their choices and controls.
-Appearance pages define `params.appearance_icons.auto`, `.light` and `.dark`
-using SVG names, text or images; `params.icon` remains the navigation entry icon.
+Set `params.list_icons: true` to show option icons on a settings page.
+For visible appearance icons, define `params.appearance_icons.auto`, `.light` and `.dark`
+using SVG names, text or images. Use `false` to omit a single option icon or
+`blank` to reserve its space. `params.icon` sets the navigation entry icon.
 From root navigation, selecting a language opens the translation of the source page.
 A direct visit or a visit without JavaScript offers the language home pages.
 Choosing an appearance saves it and returns to the source page, or to the language home on a direct visit.

@@ -29,7 +29,7 @@ export async function assertChoices(page,baseUrl) {
   for(const choice of state.choices) {
     assert.ok(choice.code&&choice.tag==='A'&&choice.href&&!choice.disabled,'Each language must be an enabled native link.');
     assert.equal(new URL(choice.href,page.url()).origin,new URL(baseUrl).origin,'Language links must stay on the local site.');
-    assert.equal(choice.iconHidden,true,'Language icons must be decorative.');
+    if(choice.icon!==undefined)assert.equal(choice.iconHidden,true,'Language icons must be decorative.');
     assert.ok(choice.label,'Each language must have a visible name.');
     const link=page.locator('[data-language-choice='+JSON.stringify(choice.code)+']');
     assert.equal(await page.getByRole('link',{name:choice.label,exact:true}).and(link).count(),1,
@@ -37,8 +37,12 @@ export async function assertChoices(page,baseUrl) {
     assert.equal(choice.current,choice.code===state.language?'page':'','Current language must match the document language.');
     assert.equal(choice.selected,choice.code===state.language,'Visible language selection must match aria-current.');
   }
-  const positions=state.choices.map(choice=>choice.start);
-  assert.ok(positions.every(Number.isFinite)&&Math.max(...positions)-Math.min(...positions)<=1,'Language titles must share one aligned column.');
+  // SVG（包括 blank）没有文字，只有省略整段图标时 icon 才是 undefined。
+  for(const group of Map.groupBy(state.choices,choice=>choice.icon!==undefined).values()) {
+    const positions=group.map(choice=>choice.start);
+    assert.ok(positions.every(Number.isFinite)&&Math.max(...positions)-Math.min(...positions)<=1,
+      'Language titles must share one aligned column within each icon group.');
+  }
   return state;
 }
 

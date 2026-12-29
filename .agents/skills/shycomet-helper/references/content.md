@@ -225,6 +225,12 @@ articles in their range; direct articles show their sizes. The section's RSS
 includes the whole range, including articles in child sections. Article links
 retain this browsing path through `#from`; article URLs stay unchanged.
 
+The reference home cascade sets `params.list_icons: false` for sections.
+Set `params.list_icons: true` in a section to show icons in its list and
+breadcrumb column. Without a setting the Module shows icons. In an enabled
+list, omit the item's `params.icon` for the list default, use `false` to
+remove the space, or `blank` to reserve it.
+
 ## Product collections
 
 Products use the same directories and `params.refs` references as articles.

@@ -25,7 +25,7 @@
   {{- partialCached "entry-baseof/audit-content-icons.html" . "audit-content-icons" -}}
   {{- partialCached "entry-baseof/audit-column-urls.html" .Site .Site.Language.Lang -}}
 {{- end -}}
-{{- if or (isset .Params "icon") (isset .Params "list_icon_folder") (isset .Params "list_icon_file") -}}
+{{- if or (isset .Params "icon") (isset .Params "list_icons") (isset .Params "list_icon_folder") (isset .Params "list_icon_file") -}}
   {{- /* Site.Pages can omit local and unlisted HTML even in full builds. */ -}}
   {{- $unlisted := in (slice "local" "never") (index (.Params.build | default dict) "list") -}}
   {{- if or $unlisted hugo.IsServer -}}

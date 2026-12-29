@@ -4,14 +4,15 @@
   {{- $translated = merge $translated (dict .Language.Lang .) -}}
 {{- end -}}
 {{- $options := slice -}}
+{{- $showIcons := ne $ctx.Params.list_icons false -}}
 {{- range sort hugo.Sites "Language.Weight" -}}
   {{- $code := .Language.Lang -}}
   {{- $href := .Home.RelPermalink -}}
-  {{- $icon := "language" -}}
+  {{- $icon := cond $showIcons "language" false -}}
   {{- with index $translated $code -}}
-    {{- $value := "language" -}}
-    {{- if isset .Params "language_icon" -}}{{- $value = .Params.language_icon -}}{{- end -}}
-    {{- $icon = partial "system-ui/icon/page-value.html" (dict "value" $value "page" . "context" "params.language_icon") | default "language" -}}
+    {{- if and $showIcons (isset .Params "language_icon") -}}
+      {{- $icon = partial "system-ui/icon/page-value.html" (dict "value" .Params.language_icon "page" . "optional" true "context" "params.language_icon") | default "language" -}}
+    {{- end -}}
   {{- end -}}
   {{- $options = $options | append (dict "code" $code "icon" $icon
     "name" (.Language.Label | default $code)

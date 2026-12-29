@@ -51,6 +51,8 @@ try {
         ['blank', '']
     ];
     for (const lang of langs) {
+        // Exercise the Module defaults independently of the reference site's icon cascade.
+        write(path.join(overlay, `_index${lang}.md`), '---\ntitle: Collection fixture\ndescription: Collection tests.\nlayout: page-root-navigation\ncascade:\n  - target: {kind: page}\n    layout: page-article-rss\n---\n');
         write(path.join(overlay, `d/contract-inherit/_index${lang}.md`), '---\ntitle: Inherited list fixture\n---\n');
         write(path.join(overlay, `d/contract-inherit/note${lang}.md`), '---\ntitle: Inherited list article\nurl: p/contract-inherited-list/\n---\nSynthetic article.\n');
         for (const [name, fields] of [['default', ''], ['local', 'build: {list: local}'], ['hidden', 'build: {list: never}'], ['link', 'build: {render: link}'], ['never', 'build: {render: never}']]) {

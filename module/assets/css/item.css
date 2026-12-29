@@ -65,6 +65,11 @@ button.item-control {
     align-items: baseline;
 }
 
+/* 纯文字条目沿用名称表头的起点。 */
+.item-control[data-list-entry]:not(:has(> .item-icon)) {
+    padding-inline-start: 0.3rem;
+}
+
 .item-control--wrap .item-title {
     overflow: visible;
     white-space: normal;

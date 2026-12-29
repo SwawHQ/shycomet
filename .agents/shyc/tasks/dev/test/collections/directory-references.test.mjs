@@ -109,6 +109,8 @@ test('collection layouts bind their sources and reject conflicting front matter'
       ...['page-collection-directory-name-only','page-collection-directory','page-collection-products','page-collection-language','page-collection-appearance']
         .map(layout=>[layout,'aggregate: /library',/does not accept aggregate/]),
       ['page-collection-directory','list: directory',/remove params\.list/],
+      ['page-collection-directory','list_icons: "false"',/params\.list_icons must be a boolean/],
+      ['page-collection-directory','icon: true',/icon must be an SVG name or an object/],
       ['page-collection-language','',/needs outputs: \[HTML\]/,''],
       ['page-collection-appearance','',/needs outputs: \[HTML\]/,'']
     ]) {
@@ -275,6 +277,35 @@ test('name-only categories keep equally named merchants in URL order when one ad
     assert.deepEqual(after.items,['/p/catalog-a2/','/p/catalog-a1/']);
     assert.equal(after.sibling,before.sibling);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('list icons follow the source column and item overrides survive aggregation',()=>{
+  const directory=path.join(source,'content/library/quiet'),destination=path.join(work,'list-icons');
+  try {
+    write(path.join(directory,'_index.md'),'---\ntitle: Quiet\nparams: {icon: false, list_icons: false}\ncascade: {params: {list_icons: false}}\n---\n');
+    write(path.join(directory,'child/_index.md'),'---\ntitle: Inherited\nparams: {icon: info}\n---\n');
+    write(path.join(directory,'child/visible/_index.md'),'---\ntitle: Visible\nparams: {list_icons: true}\n---\n');
+    for(const [name,icon] of [['hidden',false],['spacer','blank'],['ordinary','file']])
+      write(path.join(directory,'child/visible',name+'.md'),article(name,'params: {icon: '+icon+'}'));
+    passed(build(source,destination));
+    const data=readBreadcrumbData(read('p/hidden','index.html',destination),{directory:destination});
+    assert.equal(data.error,'');
+    const markup=route=>[extractBlocks(read(route,'index.html',destination),'main')[0].inner,
+      JSON.parse(read(data.columnURLs[route],'',destination))];
+    for(const route of ['/library/quiet/','/library/quiet/child/'])for(const html of markup(route)) {
+      assert.match(html,/data-list-entry/);
+      assert.doesNotMatch(html,/\bitem-icon\b|<symbol\b/);
+    }
+    for(const [route,target] of [['/library/','/library/quiet/'],['/library/quiet/child/visible/','/p/hidden/'],['/all/','/p/hidden/']])
+      for(const html of markup(route)) {
+        const entry=href=>extractBlocks(html,'a',tag=>extractTagAttribute(tag,'href').split('#')[0]===href)[0].inner;
+        assert.doesNotMatch(entry(target),/\bitem-icon\b/);
+        if(route!=='/library/') {
+          assert.match(entry('/p/spacer/'),/#icon-blank\b/);
+          assert.match(entry('/p/ordinary/'),/#icon-file\b/);
+        }
+      }
+  } finally {fs.rmSync(directory,{recursive:true,force:true});}
 });
 
 test('non-sortable ancestors publish shared path rows without inline sibling lists',()=>{

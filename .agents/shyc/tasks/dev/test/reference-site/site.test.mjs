@@ -145,6 +145,7 @@ test('the reference site owns its delivery data and interface translations',()=>
     }
     for(const route of ['articles','articles/product-info','articles-all','products/themes','products-all']) {
       const page=fs.readFileSync(path.join(output,prefixes[languages.indexOf(language)],route,'index.html'),'utf8');
+      assert.doesNotMatch(extractBlocks(page,'main')[0].inner,/\bitem-icon\b/,language+' '+route);
       const shared=JSON.parse(extractTagAttribute(extractStartTags(page,'body')[0],'data-collection-sort-copy'));
       assert.deepEqual(shared,copy,'Main and breadcrumb columns share one translated copy, including root collections.');
       const controls=extractStartTags(page,'a').filter(tag=>extractTagAttribute(tag,'data-sort-control')==='true');
@@ -176,6 +177,8 @@ test('the reference site owns its columns and links to its local documentation',
   assert.equal(fs.existsSync(path.join(root,'content/changelog')),false);
   for(const prefix of prefixes) {
     const home=fs.readFileSync(path.join(output,prefix,'index.html'),'utf8');
+    const entry=extractBlocks(home,'a',tag=>extractTagAttribute(tag,'data-root-href')==='/'+prefix+'language/')[0];
+    assert.match(entry.inner,/#icon-language\b/,'The site keeps its root navigation icons.');
     const rootLinks=extractStartTags(home,'a').filter(tag=>extractTagAttribute(tag,'data-root-href'));
     const roots=rootLinks.map(tag=>extractTagAttribute(tag,'data-root-href'));
     for(const name of ['articles','articles-all','products','products-all','about']) {
@@ -407,6 +410,7 @@ test('settings sections use choice controls without article collection capabilit
     assert.equal(extractCanonicalHref(html),origin+pathname);
     assert.equal(fs.existsSync(path.join(output,prefix,name,'index.xml')),false,'Settings publish HTML without RSS.');
     assert.equal(extractTagAttribute(extractStartTags(main,'main')[0],'data-list-view'),'choice');
+    assert.doesNotMatch(main,/\bitem-icon\b/,pathname+' inherits the site list icon setting.');
     assert.doesNotMatch(main,/\bdata-sortable\b/,'Choices keep their declared order.');
     assert.doesNotMatch(html,/\/js\/browse\/collection-sort\./,'Choices do not load article sorting.');
     assert.equal(extractTagAttribute(body,'data-collection-path'),'');

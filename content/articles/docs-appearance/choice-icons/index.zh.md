@@ -1,7 +1,7 @@
 ---
 title: 09 语言和外观图标怎么改？
 date: 2026-11-17
-lastmod: 2026-11-17
+lastmod: 2026-12-29
 url: p/choice-icons/
 description: 设置语言与外观选项的图标。
 ---
@@ -10,13 +10,16 @@ description: 设置语言与外观选项的图标。
 
 语言和外观页面使用 `_index.<lang>.md`，分别声明 `page-collection-language`、`page-collection-appearance` 和 `outputs: [HTML]`。这两种布局提供固定选项，不提供列表排序。
 
-语言选项按配置 `weight` 排列；外观选项依次为“跟随系统、浅色、深色”。
+参考站默认隐藏选项图标。要显示图标，在对应设置页的 `params` 中写入 `list_icons: true`。单个选项也可以用 `false` 收回图标位置，或用 `blank` 留出空位。详见[栏目和文章图标](/zh/p/item-icons/)。
+
+语言选项按配置 `weight` 排列，外观选项依次为“跟随系统、浅色、深色”。
 
 在外观设置页的 `params.appearance_icons` 中指定三个选项的图标。可选用 Module 的 `assets/site/inline-icons.toml` 中的图形、文字或图片。第一列入口继续使用页面声明的 `params.icon`。
 
 ```yaml
 params:
   icon: theme
+  list_icons: true
   appearance_icons:
     auto: appearance-auto
     light: appearance-light
@@ -29,6 +32,7 @@ params:
 # content/language/_index.md
 params:
   icon: language
+  list_icons: true
   language_icon: { text: "EN" }
 ```
 

@@ -51,11 +51,11 @@
     </span>
   {{- end -}}
   {{- if eq $kind "video" }}<span class="wall-video" role="img" aria-label="{{ i18n "wall_video" }}"></span>{{ end -}}
-  {{- if and $folder (ne $config.details "title") }}<span class="wall-folder-marker">{{ partial "system-ui/icon/render.html" (dict "name" $row.icon "label" (i18n "wall_folder")) }}</span>{{ end -}}
+  {{- if and $folder (ne $config.details "title") }}<span class="wall-folder-marker">{{ partial "system-ui/icon/render.html" (dict "name" $row.folder_marker "label" (i18n "wall_folder")) }}</span>{{ end -}}
   </a>
   <button class="wall-detail" type="button" popovertarget="{{ $id }}" aria-controls="{{ $id }}" aria-expanded="false" aria-label="{{ i18n "wall_details" }}: {{ $item.Title }}">
     {{- if eq $config.details "title" -}}
-    {{- if $folder }}{{ partial "system-ui/icon/render.html" (dict "name" $row.icon "label" (i18n "wall_folder")) }}{{ end -}}
+    {{- if $folder }}{{ partial "system-ui/icon/render.html" (dict "name" $row.folder_marker "label" (i18n "wall_folder")) }}{{ end -}}
     <span class="wall-card-title">{{ $item.Title }}</span>
     {{- else -}}<span class="wall-dots" aria-hidden="true"></span>{{- end -}}
   </button>

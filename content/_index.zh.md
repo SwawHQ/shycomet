@@ -6,6 +6,9 @@ layout: page-root-navigation
 cascade:
   - target: {kind: page}
     layout: page-article-rss
+  - target: {kind: section}
+    params:
+      list_icons: false
 
 params:
   # aggregate: /articles #来源栏目：包含下级文章及引用，同一篇只显示一次。

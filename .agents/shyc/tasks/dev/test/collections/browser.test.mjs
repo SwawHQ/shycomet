@@ -35,9 +35,10 @@ before(()=>{
   installBrowserFixture(skill);
   const content=path.join(work,'content'),config=path.join(work,'fixture.toml');
   fixtureContentDirectory(content);
-  write(path.join(content,'d/collection-fixture/_index.md'),'---\ntitle: Independent Collection\n---\n');
+  write(path.join(content,'d/collection-fixture/_index.md'),'---\ntitle: Independent Collection\nparams: {list_icons: true}\n---\n');
   for(const [index,name] of ['one','two','three','four'].entries())write(path.join(content,'d/collection-fixture',name+'.md'),
-    `---\ntitle: ${name==='three'?'Long name 测试 '+('collection title '.repeat(12)):name}\nurl: /d/collection-fixture/${name}/\ndate: "2026-01-0${index+1}T00:00:00+08:00"\n---\n\n## Chapter\n\n`+'Independent collection text.\n\n'.repeat(20));
+    `---\ntitle: ${name==='three'?'Long name 测试 '+('collection title '.repeat(12)):name}\nurl: /d/collection-fixture/${name}/\ndate: "2026-01-0${index+1}T00:00:00+08:00"\n`+
+    (name==='four'?'params: {icon: false}\n':name==='three'?'params: {icon: blank}\n':'')+'---\n\n## Chapter\n\n'+'Independent collection text.\n\n'.repeat(20));
   for(const suffix of ['.zh','.ar'])for(const name of ['translated-one','translated-two'])write(path.join(content,'d',name+suffix+'.md'),
     `---\ntitle: ${name}\nurl: d/${name}/\ndate: 2026-01-01\n---\n\n独立翻译内容。`);
   for(const suffix of ['','.zh','.ar']) {
@@ -102,6 +103,21 @@ test('layout checks directory, flat, reference and product lists at narrow and w
       'Products and aggregate lists must share every column width and gap.');
   }
   assert.equal(fs.existsSync(path.join(work,'node_modules')),false);
+});
+
+test('mixed rows omit disabled icons and preserve the width of blank icons in both columns',()=>{
+  const args=['--page','/d/collection-fixture/','--article',article.split('#')[0]];
+  const state=report(cli('layout',[...args,'--widths','390,1440','--out',path.join(work,'reports')]));
+  for(const {main,breadcrumb} of state.details.cases)for(const {rows} of [main,breadcrumb]) {
+    assert.equal(rows[0].iconX,null);
+    const blank=rows.find(row=>row.path.endsWith('/three/')),file=rows.find(row=>row.path.endsWith('/one/'));
+    assert.ok(blank.titleX>rows[0].titleX);
+    assert.equal(blank.titleX,file.titleX);
+  }
+  const padded=fixture('icon-padding');
+  css(padded,'d/collection-fixture/one','.item-list--breadcrumb-column .item-control:has(.item-icon){padding-inline-start:12px!important}');
+  const result=cli('layout',[...args,'--widths','390'],padded);
+  assert.equal(result.status,1);assert.match(result.stderr,/Row icons must begin/);
 });
 
 test('navigation lists fit native scrollbar space while main fields keep their widths',{timeout:15000},async()=>{
@@ -185,7 +201,7 @@ test('layout rejects narrowed names, changed headers, moved rows, padding and ov
   const offset=fixture('offset');css(offset,'d/collection-fixture/one','.item-list--breadcrumb-column .item-control{transform:translateX(12px)!important}');
   const moved=cli('layout',['--page','/all/','--article',article,'--widths','390'],offset);assert.equal(moved.status,1);assert.match(moved.stderr,/column start/);
   const padding=fixture('padding');css(padding,'d/collection-fixture/one','.item-list--breadcrumb-column .item-control{padding-inline-start:12px!important}');
-  const padded=cli('layout',['--page','/all/','--article',article,'--widths','390'],padding);assert.equal(padded.status,1);assert.match(padded.stderr,/Row icons must begin/);
+  const padded=cli('layout',['--page','/all/','--article',article,'--widths','390'],padding);assert.equal(padded.status,1);assert.match(padded.stderr,/Text-only titles must align/);
   const overlap=fixture('overlap');css(overlap,'all','.item-list--all > [data-list-item]{transform:translateY(-10px)}');
   const overlapping=cli('layout',['--page','/all/','--widths','390'],overlap);assert.equal(overlapping.status,1);assert.match(overlapping.stderr,/below the header/);
 });

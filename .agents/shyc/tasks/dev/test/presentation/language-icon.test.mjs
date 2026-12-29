@@ -15,9 +15,10 @@ const repository=fileURLToPath(new URL('../../../../../../',import.meta.url)),pa
 const toml=loadDependency('@iarna/toml');
 let work,site,configuration,sequence=0;
 const write=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-function settings(label,icon) {
+function settings(label,icon,listIcons=true) {
   return '---\ntitle: Language '+label+'\ntranslationKey: language-settings\nlayout: page-collection-language\noutputs: [HTML]\nweight: 30\n'+
-    'params:\n  icon: language\n'+(icon===undefined?'':'  language_icon: '+JSON.stringify(icon)+'\n')+
+    'params:\n  icon: language\n'+(listIcons?'':'  list_icons: false\n')+
+    (icon===undefined?'':'  language_icon: '+JSON.stringify(icon)+'\n')+
     '  labels:\n    back: Back\n    missing_translation: Missing {lang}\n---\n';
 }
 function build() {
@@ -40,7 +41,7 @@ before(()=>{
   write(path.join(site,'go.mod'),'module fixture.invalid/language-icon\n\ngo 1.18\n\nrequire github.com/SwawHQ/shycomet/module v0.0.0\n\n'+
     'replace github.com/SwawHQ/shycomet/module => '+JSON.stringify(path.join(repository,'module').replaceAll('\\','/'))+'\n');
   writeDelivery(path.join(site,'assets'),fixtureDelivery('[sw]\nmode="off"\ncontent_check_interval=5\n'));
-  for(const suffix of ['', '.zh'])write(path.join(site,'content/_index'+suffix+'.md'),'---\ntitle: Icon fixture\ndescription: Language icon fixture.\nlayout: page-root-navigation\n---\nHome.\n');
+  for(const suffix of ['', '.zh'])write(path.join(site,'content/_index'+suffix+'.md'),'---\ntitle: Icon fixture\ndescription: Language icon fixture.\nlayout: page-root-navigation\nparams: {list_icons: false}\n---\nHome.\n');
   write(path.join(site,'content/language/_index.md'),settings('English',{text:'EN'}));
   write(path.join(site,'content/language/_index.zh.md'),settings('中文',{text:'简'}));
 });
@@ -70,10 +71,25 @@ test('omitted choice icons and missing optional setting translations use the gen
   } finally {write(file,settings('中文',{text:'简'}));}
 });
 
+test('the current page controls the language list and each target controls its own icon',()=>{
+  const en=path.join(site,'content/language/_index.md'),zh=path.join(site,'content/language/_index.zh.md');
+  try {
+    write(en,settings('English',{text:'EN'},false));
+    write(zh,settings('中文',false).replace('icon: language','icon: false'));
+    const output=build(),hidden=choices(read(output)),mixed=choices(read(output,'zh'));
+    assert.equal(hidden.size,2);
+    for(const option of hidden.values())assert.doesNotMatch(option.inner,/\bitem-icon\b/);
+    assert.equal(textIcon(mixed.get('en').inner),'EN');
+    assert.doesNotMatch(mixed.get('zh').inner,/\bitem-icon\b/);
+    const entry=extractBlocks(read(output,'zh',''),'a',tag=>attr(tag,'data-root-href')==='/zh/language/')[0];
+    assert.doesNotMatch(entry.inner,/\bitem-icon\b/,'An entry can opt out of its own root navigation icon.');
+  } finally {write(en,settings('English',{text:'EN'}));write(zh,settings('中文',{text:'简'}));}
+});
+
 test('invalid choice icon values fail rather than silently using the generic icon',()=>{
   const file=path.join(site,'content/language/_index.zh.md');
   try {
-    for(const value of [false,0,[],{}]) {
+    for(const value of [true,0,[],{}]) {
       write(file,settings('中文',value));
       assert.throws(()=>build(),/params\.language_icon must be an SVG name or an object/);
     }

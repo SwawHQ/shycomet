@@ -1,4 +1,5 @@
 {{- /* Resolve bundle/global images before inheritance or projection into another list. */ -}}
+{{- if and .optional (eq .value false) -}}{{- return false -}}{{- end -}}
 {{- $value := partial "./resolve.html" . -}}
 {{- if and (reflect.IsMap $value) (isset $value "image") -}}
   {{- $owner := .page -}}

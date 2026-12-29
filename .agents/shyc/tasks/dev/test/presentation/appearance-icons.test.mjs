@@ -17,9 +17,10 @@ const icons={en:{auto:'appearance-auto',light:{text:'Day'},dark:{image:'./night.
 const image='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>\n';
 let work,site,sequence=0;
 const write=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-function settings(label,value) {
+function settings(label,value,listIcons=true) {
   return '---\ntitle: Appearance '+label+'\nlayout: page-collection-appearance\noutputs: [HTML]\nweight: 40\n'+
-    'params:\n  icon: theme\n'+(value===undefined?'':'  appearance_icons: '+JSON.stringify(value)+'\n')+
+    'params:\n  icon: theme\n'+(listIcons?'':'  list_icons: false\n')+
+    (value===undefined?'':'  appearance_icons: '+JSON.stringify(value)+'\n')+
     '  labels:\n    back: Back\n    auto: Auto\n    light: Light\n    dark: Dark\n---\n';
 }
 function build() {
@@ -67,7 +68,20 @@ test('appearance pages select localized SVG, text and bundle image icons without
   }
 });
 
-test('appearance pages require an icon map and an explicit icon for every functional state',()=>{
+test('appearance icons can be disabled for all choices or for one state',()=>{
+  const en=path.join(site,'content/appearance/_index.md'),zh=path.join(site,'content/appearance/_index.zh.md');
+  try {
+    write(en,settings('English',undefined,false));
+    write(zh,settings('中文',{...icons.zh,light:false}));
+    const output=build(),hidden=choices(read(output)),mixed=choices(read(output,'zh'));
+    assert.deepEqual([...hidden.keys()],modes);
+    for(const option of hidden.values())assert.doesNotMatch(option.inner,/\bitem-icon\b/);
+    assert.doesNotMatch(mixed.get('light').inner,/\bitem-icon\b/);
+    assert.deepEqual(uses(mixed.get('dark').inner),['#icon-appearance-light']);
+  } finally {write(en,settings('English',icons.en));write(zh,settings('中文',icons.zh));}
+});
+
+test('enabled appearance icons require a map and an explicit value for every functional state',()=>{
   const file=path.join(site,'content/appearance/_index.zh.md');
   try {
     for(const value of [undefined,false,0,[],{}, {auto:'appearance-auto',dark:'appearance-dark'}]) {
@@ -79,7 +93,7 @@ test('appearance pages require an icon map and an explicit icon for every functi
 test('appearance icon values retain the shared icon type validation',()=>{
   const file=path.join(site,'content/appearance/_index.zh.md');
   try {
-    for(const value of [false,0,[],{}]) {
+    for(const value of [true,0,[],{}]) {
       write(file,settings('中文',{...icons.zh,light:value}));
       assert.throws(()=>build(),/params\.appearance_icons\.light.*must be an SVG name or an object/);
     }

@@ -1,8 +1,7 @@
+{{- if not .defaults -}}{{- return false -}}{{- end -}}
 {{- $icon := index .defaults .kind -}}
-{{- with .page -}}
-  {{- if isset .Params "icon" -}}
-    {{- $own := partial "system-ui/icon/page-value.html" (dict "value" .Params.icon "page" .) -}}
-    {{- if $own -}}{{- $icon = $own -}}{{- end -}}
-  {{- end -}}
+{{- if isset .page.Params "icon" -}}
+  {{- $own := partial "system-ui/icon/page-value.html" (dict "value" .page.Params.icon "page" .page "optional" true) -}}
+  {{- if ne $own "" -}}{{- $icon = $own -}}{{- end -}}
 {{- end -}}
 {{- return $icon -}}

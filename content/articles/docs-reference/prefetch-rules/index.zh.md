@@ -1,7 +1,7 @@
 ---
 title: 预取配置
 date: 2026-11-17
-lastmod: 2026-11-17
+lastmod: 2026-12-29
 url: p/prefetch-rules/
 description: 查阅图标、列范围、触发档位和预取诊断。
 ---
@@ -13,7 +13,7 @@ description: 查阅图标、列范围、触发档位和预取诊断。
 `folder` 表示集合入口策略，`file` 表示内容页面策略。
 这些名称是预取提示；更换条目图标也会改变策略。
 只匹配条目的主 SVG 图标，正文装饰图标不参与图标分类。
-未配置图标、文字、图片和其他页面链接使用 `default`。
+没有匹配规则的链接使用 `default`，包括文字图标、图片图标，以及通过 [`list_icons: false` 或 `icon: false`](/zh/p/item-icons/) 隐藏图标的条目。
 
 | 范围 | 含义 |
 | --- | --- |

@@ -6,6 +6,9 @@ layout: page-root-navigation
 cascade:
   - target: {kind: page}
     layout: page-article-rss
+  - target: {kind: section}
+    params:
+      list_icons: false
 
 params:
   # aggregate: /articles #Source section; include descendants and references, without duplicates.
