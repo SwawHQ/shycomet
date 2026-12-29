@@ -10,6 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
 import {fixtureEnvironment,fixtureSiteFiles,fixtureSitePages,directoryPage,setSearchSource,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
+import {readBreadcrumbData} from '../../../_shared/html/breadcrumb.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
 import {extractTagAttribute as attr,extractStartTags} from '../../../_shared/html/markup.mjs';
 
@@ -327,6 +328,44 @@ test('content adapters contribute only rendered articles to feeds and search',()
         assert.deepEqual(urls(read(destination,'',route)).map(url=>new URL(url).pathname).sort(),expected);
     }
     assert.equal(fs.readFileSync(stale,'utf8'),'Earlier article');
+  } finally {fs.rmSync(adapter);}
+});
+
+test('sharing the adapter build map keeps directory counts, breadcrumbs and language links in sync',()=>{
+  const adapter=path.join(source,'content/posts/nested/_content.gotmpl');
+  write(adapter,`{{ .EnableAllLanguages }}
+  {{ $lang := .Site.Language.Lang }}
+  {{ range slice "always" "link" "never" "translated" }}
+    {{ $name := printf "adapter-%s" . }}
+    {{ $url := printf "p/%s/" $name }}
+    {{ $mode := . }}
+    {{ if eq . "translated" }}{{ $mode = cond (eq $lang "zh") "always" "link" }}{{ end }}
+    {{ $build := dict "render" $mode "list" "always" }}
+    {{ $params := dict "url" $url "build" $build "slots" (slice "breadcrumb" "meta") }}
+    {{ $.AddPage (dict "path" $name "title" $name "url" $url "params" $params "date" "2026-06-01"
+       "layout" "page-article-rss" "build" $build) }}
+  {{ end }}`);
+  try {
+    const directory=build('adapter-navigation');
+    for(const prefix of ['','zh/']) {
+      const base='/base/'+prefix;
+      const expected=[base+'p/adapter-always/',base+'p/beta/'];
+      if(prefix==='zh/')expected.push(base+'p/adapter-translated/');
+      expected.sort();
+      const rows=extractStartTags(read(directory,prefix,'posts/nested/index.html'),'a')
+        .filter(tag=>tag.includes('data-list-entry')).map(tag=>attr(tag,'href')).filter(href=>href.startsWith(base+'p/'));
+      assert.deepEqual(rows.sort(),expected);
+      const entry=extractBlocks(read(directory,prefix,'posts/index.html'),'div',tag=>attr(tag,'data-kind')==='section')
+        .find(row=>row.inner.includes(base+'posts/nested/'));
+      assert.equal(attr(entry.open,'data-sort-count'),String(expected.length));
+      const pagePath=prefix+'p/adapter-always/index.html';
+      const {columns,error}=readBreadcrumbData(read(directory,'',pagePath),{directory,pagePath});
+      assert.equal(error,'');
+      assert.deepEqual(columns['/posts/nested/'].rows.map(row=>row.href).sort(),expected);
+    }
+    const links=extractStartTags(read(directory,'zh/','p/adapter-translated/index.html'),'link')
+      .filter(tag=>attr(tag,'hreflang')).map(tag=>[attr(tag,'hreflang'),new URL(attr(tag,'href')).pathname]);
+    assert.deepEqual(links,[['zh','/base/zh/p/adapter-translated/'],['x-default','/base/zh/p/adapter-translated/']]);
   } finally {fs.rmSync(adapter);}
 });
 

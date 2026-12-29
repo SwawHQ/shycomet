@@ -16,22 +16,57 @@ const checkReferences=`
 
 // Hugo renders the shared robots.txt for the first language by weight.
 // On multiple hosts, also run the site-wide checks only for that language.
+// Adapters with render: link can expose an HTML URL without rendering it.
+// Compare the targets only after all languages have finished writing HTML.
 export const siteChecks=marker=>`
 {{- if eq site.Language.Lang (index hugo.Sites 0).Language.Lang -}}
   {{- partial "entry-baseof/audit-content-icons.html" . -}}
   {{- range hugo.Sites -}}
     {{- partial "entry-baseof/audit-column-urls.html" . -}}
-    {{- $directory := partial "feature-browse/directory/index.html" . -}}
+    {{- $directory := partialCached "feature-browse/directory/index.html" . .Language.Lang -}}
     {{- range .Pages -}}
       {{- if partial "feature-browse/is-rendered-html.html" . -}}${checkReferences}{{- end -}}
     {{- end -}}
   {{- end -}}
-  ${marker}
+  {{- with (templates.Defer (dict "data" hugo.Sites)) -}}
+    {{- range . -}}
+      {{- range .Store.Get "shyc.structure.targets" -}}
+        {{- if not (.Store.Get "shyc.structure.html") -}}
+          {{- errorf "Content adapter %s: navigation or translation target %s (%s) has no HTML output. For render: link, pass the same build map as params.build in AddPage." .File.Path .Path .Language.Lang -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    ${marker}
+  {{- end -}}
 {{- end -}}`;
 
-// Check pages omitted from .Pages through the temporary HTML layouts. Leave
-// one byte per output so Hugo can detect duplicate target paths.
+// Temporary layouts record adapter outputs and check pages missing from .Pages.
+// Keep one byte per output so Hugo can detect duplicate target paths.
 export const pageChecks=`
+{{- if and .File .File.IsContentAdapter -}}{{- .Store.Set "shyc.structure.html" true -}}{{- end -}}
+{{- $targets := slice | append .Translations -}}
+{{- /* Articles can show the root menu even when the homepage only outputs RSS. */ -}}
+{{- if not (.Site.Store.Get "shyc.structure.menu") -}}
+  {{- if or (not .IsHome) (eq .Layout "page-root-navigation") (partial "entry-baseof/home-navigation.html" .) -}}
+    {{- $targets = $targets | append (partial "feature-browse/navigation/root/pages.html" .) -}}
+    {{- .Site.Store.Set "shyc.structure.menu" true -}}
+  {{- end -}}
+{{- end -}}
+{{- if or .IsSection .IsHome -}}
+  {{- $provider := (partial "feature-browse/collection/config.html" (dict "page" .)).provider -}}
+  {{- if eq $provider "aggregate" -}}
+    {{- $members := partial "feature-browse/collection/members.html" . -}}
+    {{- $targets = $targets | append $members.sections | append $members.direct -}}
+  {{- else if eq $provider "section" -}}
+    {{- $members := partial "feature-browse/directory/members.html" . -}}
+    {{- $targets = $targets | append .Sections | append $members.direct -}}
+  {{- end -}}
+{{- end -}}
+{{- range $targets -}}
+  {{- if and .File .File.IsContentAdapter (partial "feature-browse/is-rendered-html.html" .) -}}
+    {{- .Site.Store.SetInMap "shyc.structure.targets" .Path . -}}
+  {{- end -}}
+{{- end -}}
 {{- if in (slice "local" "never") (index (.Params.build | default dict) "list") -}}
   ${checkReferences}
   {{- partial "feature-browse/collection/assert-url.html" . -}}

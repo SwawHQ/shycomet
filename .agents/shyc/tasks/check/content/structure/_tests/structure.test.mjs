@@ -65,6 +65,69 @@ function fixture(t) {
   return {site,write,check};
 }
 
+function adapter(render,{list='always',mirror=false}={}) {
+  return `{{ .EnableAllLanguages }}
+{{ $build := dict "render" ${render} "list" "${list}" }}
+{{ $params := dict "url" "p/guide/"${mirror?' "build" $build':''} }}
+{{ .AddPage (dict "path" "guide" "title" "Guide" "date" "2025-02-01" "url" "p/guide/" "layout" "page-article-rss" "build" $build "params" $params) }}`;
+}
+
+test('structure checks adapter navigation targets against this render, including unlisted references',t=>{
+  const {write,check}=fixture(t);
+  const file='content/docs/_content.gotmpl';
+  write('content/_index.zh.md','---\ntitle: Home\nlayout: page-root-navigation\n---\n');
+  write('content/docs/_index.md',section+'---\n');
+  write('public/p/guide/index.html','stale');
+  write(file,adapter('"link"'));
+  check(/_content\.gotmpl.*\/docs\/guide \(en\) has no HTML output.*params\.build/,[],{GOMAXPROCS:'4'});
+  write(file,adapter('"link"',{mirror:true}));
+  check();
+  write(file,adapter('"never"'));
+  check();
+  write(file,adapter('"always"'));
+  check();
+  write(file,adapter('"link"',{list:'never'}));
+  check();
+  write('extra/_index.md',section+'params: {refs: ["/docs/guide"]}\n---\n');
+  check(/\/docs\/guide \(en\) has no HTML output/);
+});
+
+test('structure distinguishes adapter translations at the same path across languages',t=>{
+  const {site,write,check}=fixture(t);
+  const config=fs.readFileSync(path.join(site,'hugo.toml'),'utf8');
+  const hosts=config+'en.baseURL="https://en.test/"\nzh.baseURL="https://zh.test/"\n';
+  write('hosts.toml',hosts);
+  const file='content/_content.gotmpl';
+  const render='(cond (eq .Site.Language.Lang "en") "always" "link")';
+  write(file,adapter(render,{list:'never'}));
+  check(/\/guide \(zh\) has no HTML output/,[],{GOMAXPROCS:'4'});
+  check(/\/guide \(zh\) has no HTML output/,[],{HUGO_CONFIG:'hosts.toml'});
+  write(file,adapter(render,{list:'never',mirror:true}));
+  check();
+  check(null,[],{HUGO_CONFIG:'hosts.toml'});
+});
+
+test('structure checks adapter root links on articles even when the homepage only renders RSS',t=>{
+  const {write,check}=fixture(t);
+  write('content/story.zh.md',article+'---\n');
+  write('content/_content.gotmpl',adapter('(cond (eq .Site.Language.Lang "zh") "link" "never")'));
+  check(/\/guide \(zh\) has no HTML output/);
+});
+
+test('structure checks adapter targets selected by an aggregate, including its date range',t=>{
+  const {write,check}=fixture(t);
+  write('content/_index.zh.md','---\ntitle: Home\nlayout: page-root-navigation\n---\n');
+  for(const suffix of ['','.zh'])write('content/docs/_index'+suffix+'.md',section+'outputs: [RSS]\n---\n');
+  write('content/docs/_content.gotmpl',adapter('"link"'));
+  const aggregate=range=>write('content/all/_index.md',
+    section.replace('page-collection-directory','page-collection-directory-all')+
+    'params:\n  aggregate: /docs\n'+range+'---\n');
+  aggregate('  time_range: {start: 2024-01-01, end: 2025-01-01}\n');
+  check();
+  aggregate('');
+  check(/\/docs\/guide \(en\) has no HTML output/);
+});
+
 test('structure keeps custom shortcodes and checks mounted references without touching existing output',t=>{
   const {site,write,check}=fixture(t);
   write('config/_default/build.toml','[buildStats]\nenable=true\n');
