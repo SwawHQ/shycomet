@@ -22,7 +22,7 @@ url: powered-by/ink/mixed/
 
 ## كتل متجاورة {#blocks}
 
-{{< asset src="site/pwa-192.png" alt="أيقونة الموقع" width="96" height="96" >}}
+{{< asset src="site/apple-touch-icon.png" alt="أيقونة الموقع" width="96" height="96" >}}
 
 ```
 chapter = 4

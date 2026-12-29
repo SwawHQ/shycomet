@@ -16,7 +16,7 @@ status = "ready"
 1. 看代码之后的第一项。
 2. 看最后一项与下方图框的间距。
 
-{{< asset src="site/pwa-192.png" alt="列表与表格之间的图片" width="96" height="96" >}}
+{{< asset src="site/apple-touch-icon.png" alt="列表与表格之间的图片" width="96" height="96" >}}
 
 | 状态 | 说明 |
 | --- | --- |
@@ -52,7 +52,7 @@ status = "ready"
 
 相邻两块都量到外框。
 
-{{< asset src="site/pwa-192.png" alt="与代码相邻的图片" width="96" height="96" >}}
+{{< asset src="site/apple-touch-icon.png" alt="与代码相邻的图片" width="96" height="96" >}}
 
 ```toml
 draft = false
@@ -69,9 +69,9 @@ draft = false
 第二行
 ```
 
-[{{< asset src="site/pwa-192.png" alt="回到图注示例" width="192" height="192" >}}](../media/#caption)
+[{{< asset src="site/apple-touch-icon.png" alt="回到图注示例" width="192" height="192" >}}](../media/#caption)
 
-{{< asset src="site/pwa-192.png" alt="连续插入两张图片" width="96" height="96" >}}
+{{< asset src="site/apple-touch-icon.png" alt="连续插入两张图片" width="96" height="96" >}}
 
 {{< md-caption >}}图 4　图注之后直接接代码{{< /md-caption >}}
 

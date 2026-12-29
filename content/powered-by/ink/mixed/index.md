@@ -22,7 +22,7 @@ url: powered-by/ink/mixed/
 
 ## Adjacent blocks {#blocks}
 
-{{< asset src="site/pwa-192.png" alt="Site icon" width="96" height="96" >}}
+{{< asset src="site/apple-touch-icon.png" alt="Site icon" width="96" height="96" >}}
 
 ```
 chapter = 4
