@@ -82,6 +82,32 @@ export async function checkOrdering({seed,workspace,tools}){
     const body=before+'More body.\n';
     await backend.update(key,body);
     assert.deepEqual(metadata(),baseline);
+    // Replacing one reference can change LLMS groups without changing any sitemap entry.
+    const picked='content/picked/_index.md',refs=files.get(picked).bytes.toString();
+    const chinese=read('zh/llms.txt');
+    for(const name of ['oak','ash']){
+      await backend.update(picked,refs.replace(/\[.*\]/,'["/garden/trees/'+name+'"]'));
+      assert.deepEqual(metadata().slice(0,3),baseline.slice(0,3));
+      assert.equal(read('zh/llms.txt'),chinese);
+      const group=read('llms.txt').split(/^## /m).find(part=>/^picked\r?\n/.test(part));
+      assert.ok(group?.includes('/p/'+name+'/>)'));
+      assert.ok(!group.includes('/p/'+(name==='oak'?'ash':'oak')+'/>)'));
+    }
+    await backend.update(picked,refs);
+    assert.deepEqual(metadata(),baseline);
+    // An excluded ancestor can still contribute its title to a group heading.
+    const parent='content/garden/_index.md',garden=files.get(parent).bytes.toString();
+    const hidden=garden.replace('title:', 'sitemap: {disable: true}\ntitle:');
+    await backend.update(parent,hidden);
+    const withoutParent=metadata();
+    assert.ok(withoutParent[3].includes('## garden / garden/trees'));
+    await backend.update(parent,hidden.replace('title: garden','title: Grove'));
+    assert.deepEqual(metadata().slice(0,3),withoutParent.slice(0,3));
+    assert.ok(read('llms.txt').includes('## Grove / garden/trees'));
+    assert.equal(read('zh/llms.txt'),chinese);
+    await backend.update(parent,garden);
+    assert.deepEqual(metadata(),baseline);
+
     // A sitemap-only edit must refresh the sorted entry even when its URL and date stay put.
     await backend.update(key,body.replace('title:', 'sitemap: {changefreq: weekly}\ntitle:'));
     const oak=read('en/sitemap.xml').split('<url>').find(entry=>entry.includes('<loc>'+origin+'/p/oak/</loc>'));

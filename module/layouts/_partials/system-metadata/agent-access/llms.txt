@@ -18,17 +18,38 @@ Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language
 {{ end -}}
 {{ end -}}
 {{ end -}}
-{{- $groups := newScratch -}}
 {{- $incoming := (partialCached "feature-browse/directory/links.html" $site $site.Language.Lang).incoming -}}
 {{- $listing := partialCached "system-metadata/sitemap/pages.html" $site $site.Language.Lang -}}
-{{- range $listing.pages -}}
-  {{- $key := .path -}}
-  {{- $groups.Add .section (slice $key) -}}
-  {{- range index $incoming $key | default slice -}}
-    {{- if index $listing.byPath .Path -}}{{- $groups.Add .Path (slice $key) -}}{{- end -}}
+{{- /* References can change independently of sitemap metadata. Keep only paths
+      in the group index and read current section titles below on every render. */ -}}
+{{- $groups := false -}}
+{{- $refs := false -}}
+{{- if hugo.IsServer -}}
+  {{- $refs = newScratch -}}
+  {{- range $key, $owners := $incoming -}}
+    {{- range $owners -}}{{- $refs.Add $key (slice .Path) -}}{{- end -}}
+  {{- end -}}
+  {{- with $site.Store.Get "shycomet.llms.grouping" -}}
+    {{- if and (eq .pages $listing.pages) (eq .refs $refs.Values) -}}
+      {{- $groups = .groups -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- range $path, $pages := $groups.Values }}
+{{- if not $groups -}}
+  {{- $index := newScratch -}}
+  {{- range $listing.pages -}}
+    {{- $key := .path -}}
+    {{- $index.Add .section (slice $key) -}}
+    {{- range index $incoming $key | default slice -}}
+      {{- if index $listing.byPath .Path -}}{{- $index.Add .Path (slice $key) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $groups = $index.Values -}}
+  {{- if hugo.IsServer -}}
+    {{- $site.Store.Set "shycomet.llms.grouping" (dict "pages" $listing.pages "refs" $refs.Values "groups" $groups) -}}
+  {{- end -}}
+{{- end -}}
+{{- range $path, $pages := $groups }}
 {{- $section := $site.GetPage $path -}}
 
 {{- $labels := slice -}}
