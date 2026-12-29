@@ -736,8 +736,11 @@ try {
                 check(payload.logicalPath === unloaded.key, 'Expected a valid column: ' + name);
                 if (name === 'droppedAttribute') check(!payload.template.content.querySelector('path').hasAttribute('shape-rendering'),
                     'An unsupported attribute must not reach the page');
-                if (name === 'mixedSort') same([payload.rows[0].sort_variant, payload.rows[0].default_sort],
-                    ['products', 'price-asc'], 'Child sorting is independent of the parent column');
+                if (name === 'rowFields') {
+                    same([payload.sortVariant, payload.defaultSort], ['section', 'date-desc'], 'The column owns its sort policy');
+                    const fields = Object.entries(payload.rows[0]).filter(([key]) => key.startsWith('sort_') || key === 'default_sort');
+                    same(Object.fromEntries(fields), samples.sortValues, 'Only sort values belong to rows');
+                }
             }
 
             let invalidRequests = 0;loadColumn = async () => { invalidRequests++;throw new Error('Unexpected request'); };

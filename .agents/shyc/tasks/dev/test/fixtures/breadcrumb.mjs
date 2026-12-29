@@ -14,8 +14,9 @@ export function fragment({logicalPath='/shared/',href='/shared/',label='Shared',
 
 // Feed the same serialized column to the output checker and the browser loader.
 export function columnCases() {
+  const sortValues={sort_name:'2',sort_date:'3',sort_count:'0',sort_size:'17',sort_price:''};
   const column={logicalPath:'/discover/windows/',href:'/zh/discover/windows/',rows:[
-    {kind:'section',href:'/zh/one/',text:'One',title:'One data-prefetch-slot example'}
+    {kind:'section',href:'/zh/one/',text:'One',title:'One data-prefetch-slot example',...sortValues}
   ]};
   const html=fragment(column);
   const toggle=html.match(/<a class="breadcrumb-column-sort".*?<\/a>/)[0];
@@ -25,7 +26,7 @@ export function columnCases() {
     colors:html.replace('<path ','<path fill="rgb(255,0,0)" stroke="rgba(0,0,0,0.5)" vector-effect="non-scaling-stroke" '),
     droppedAttribute:html.replace('<path ','<path shape-rendering="auto" '),
     spriteFirst:html.replace(svg,'').replace(toggle,svg+toggle),
-    mixedSort:child('data-sort-variant="products" data-default-sort="price-asc"'),
+    rowFields:child('data-sort-extra="unused" data-sort-variant="products" data-default-sort="price-asc"'),
     readOnly:fragment({...column,sortVariant:'',defaultSort:''}),
     empty:fragment({...column,sortVariant:'',defaultSort:'',rows:[]}),
   };
@@ -33,9 +34,9 @@ export function columnCases() {
     missingBdi:html.replace('<bdi>One</bdi>','One'),
     nestedBdi:html.replace('<bdi>One</bdi>','<span><bdi>One</bdi></span>'),
     duplicateTitle:html.replace('</bdi>','</bdi></span><span class="item-title"><bdi>Two</bdi>'),
-    wrongField:child('data-sort-variant="name" data-default-sort="date-desc"'),
-    missingVariant:child('data-default-sort="name-asc"'),
-    unknownVariant:child('data-sort-variant="constructor" data-default-sort="name-asc"'),
+    wrongField:fragment({...column,sortVariant:'name',defaultSort:'date-desc'}),
+    missingVariant:fragment({...column,sortVariant:'',defaultSort:'name-asc'}),
+    unknownVariant:fragment({...column,sortVariant:'constructor',defaultSort:'name-asc'}),
     inheritedField:html.replace('date-desc','constructor-asc'),
     invalidKind:html.replace('data-kind="section"','data-kind="unknown"'),
     toggleOnRow:child('data-breadcrumb-sort-toggle="true"'),
@@ -59,5 +60,5 @@ export function columnCases() {
     externalPaint:html.replace('<path ','<path fill="url(https://outside.test/paint)" '),
   };
   for(const [key,sample] of Object.entries(reject))if(sample===html)throw new Error('Invalid fixture did not change the column: '+key);
-  return {accept,reject};
+  return {accept,reject,sortValues};
 }

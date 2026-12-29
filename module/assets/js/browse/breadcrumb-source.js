@@ -75,10 +75,9 @@ function readColumnFragment(text, logicalPath) {
             || !titles[0].querySelector(':scope > bdi:only-child')?.textContent.trim()
             || !isLocalLink(node.getAttribute('href'))) invalid();
         const row = { kind: node.dataset.kind, href: node.getAttribute('href'), _originalIndex: index };
-        if (!validSort(node.dataset.sortVariant, node.dataset.defaultSort)) invalid();
-        if (node.dataset.defaultSort) row.default_sort = node.dataset.defaultSort;
-        for (const [key, value] of Object.entries(node.dataset)) {
-            if (key.startsWith('sort')) row[key.replace(/([A-Z])/g, '_$1').toLowerCase()] = value;
+        for (const field of ['name', 'date', 'count', 'size', 'price']) {
+            const value = node.getAttribute('data-sort-' + field);
+            if (value !== null) row['sort_' + field] = value;
         }
         return row;
     });

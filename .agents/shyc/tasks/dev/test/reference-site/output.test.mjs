@@ -238,12 +238,13 @@ test('navigation fragments preserve literal entities in labels, rows, icons and 
 });
 
 test('navigation column samples match the browser loader',()=>{
-  const {accept,reject}=columnCases();
+  const {accept,reject,sortValues}=columnCases();
   for(const [name,html] of Object.entries(accept))assert.doesNotThrow(()=>readNavigationFragment(html),name);
   for(const [name,html] of Object.entries(reject))assert.throws(()=>readNavigationFragment(html),name);
-  const [child]=readNavigationFragment(accept.mixedSort).rows;
-  assert.equal(child.sort_variant,'products');
-  assert.equal(child.default_sort,'price-asc');
+  const {sortVariant,defaultSort,rows}=readNavigationFragment(accept.rowFields);
+  assert.deepEqual([sortVariant,defaultSort],['section','date-desc']);
+  assert.deepEqual(Object.fromEntries(Object.entries(rows[0]).filter(([key])=>key.startsWith('sort_')||key==='default_sort')),
+    sortValues);
 });
 
 test('navigation fragments reject malformed roots, active markup and unsafe links',()=>{

@@ -213,7 +213,7 @@ test('ancestor fragments change only when descendant counts or dates reorder the
     assert.equal(extractTagAttribute(row,'data-sort-count'),String(count));
     assert.equal(extractTagAttribute(row,'data-sort-date'),date+'000000');
     const url=data.columnURLs[column];
-    return {html,url,content:fs.readFileSync(path.join(directory,url),'utf8')};
+    return {html,main:main.html,url,content:fs.readFileSync(path.join(directory,url),'utf8')};
   };
   try {
     write(path.join(root,'_index.md'),directoryPage('Catalog','','default_sort: name-asc'));
@@ -232,6 +232,13 @@ test('ancestor fragments change only when descendant counts or dates reorder the
     assert.equal(changed.url,tie.url);
     assert.notEqual(changed.content,tie.content);
     assert.equal(changed.html,tie.html,'A column reorder must not change the HTML that references it.');
+    write(path.join(root,'a/_index.md'),directoryPage('a','','default_sort: name-asc'));
+    const sorted=snapshot('child-sort',3,'20260401','b');
+    assert.equal(sorted.main,changed.main,'A child default must not change the parent list.');
+    assert.equal(sorted.content,changed.content,'A child default must not change the parent fragment.');
+    const directory=path.join(work,'rank-child-sort');
+    const child=readBreadcrumbData(read('p/rank-a1','index.html',directory),{directory});
+    assert.equal(child.columns[column+'a/'].defaultSort,'name-asc');
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
 

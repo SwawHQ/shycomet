@@ -135,18 +135,23 @@ test('default path HTML contains prefix resources without routes or sibling rows
     'Disabled breadcrumb must not load the path controller.');
 });
 
-test('rendered default collection links omit sorting fragments and declare child defaults',()=>{
+test('each list declares its own defaults and child links omit sorting fragments',()=>{
   const html=fs.readFileSync(path.join(output,'plain/index.html'),'utf8');
   const main=extractBlocks(html,'main')[0].inner;
   const column=[...publishedColumns].find(([,logicalPath])=>logicalPath==='/plain/')[0];
   const resource=fs.readFileSync(path.join(output,column),'utf8');
   const fragment=JSON.parse(resource);
+  const child=fs.readFileSync(path.join(output,'plain/names/index.html'),'utf8');
+  const mainList=html=>extractStartTags(html).find(tag=>extractTagAttribute(tag,'data-sortable')==='true');
+  const sort=tag=>[extractTagAttribute(tag,'data-sort-variant'),extractTagAttribute(tag,'data-default-sort')];
+  assert.deepEqual(sort(mainList(html)),['section','date-desc']);
+  assert.deepEqual(sort(extractStartTags(fragment,'div')[0]),['section','date-desc']);
+  assert.deepEqual(sort(mainList(child)),['name','name-asc']);
   for(const markup of [main,fragment]){
     const rows=extractBlocks(markup,markup===fragment?'a':'div',tag=>/\sdata-list-item(?:\s|=|>)/.test(tag));
     const names=rows.find(row=>extractStartTags(row.html,'a').some(tag=>extractTagAttribute(tag,'href')==='/plain/names/'));
     assert.ok(names,'The rendered child URL must already be free of sorting fragments.');
-    assert.equal(extractTagAttribute(names.open,'data-sort-variant'),'name');
-    assert.equal(extractTagAttribute(names.open,'data-default-sort'),'name-asc');
+    for(const row of rows)assert.doesNotMatch(row.open,/\sdata-(?:sort-variant|default-sort)(?:\s|=|>)/);
     for(const row of rows)for(const tag of extractStartTags(row.html,'a')){
       const href=extractTagAttribute(tag,'href');
       assert.equal(new URL(href,'https://fixture.test').hash,'','Default fixture links must not contain even an empty #.');

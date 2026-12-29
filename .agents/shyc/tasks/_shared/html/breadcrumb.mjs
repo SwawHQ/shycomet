@@ -123,8 +123,6 @@ export function readNavigationFragment(text,{siteURL='https://output.invalid/'}=
     if(!text||!localLink(href,siteURL)||seen.has(href))throw new Error('Invalid or duplicate navigation fragment row link');
     seen.add(href);
     const row={kind,href,text};
-    const child=readSort(block.open);
-    if(child.sortVariant)Object.assign(row,{sort_variant:child.sortVariant,default_sort:child.defaultSort});
     for(const field of ['name','date','count','size','price'])
       if(new RegExp('\\sdata-sort-'+field+'(?:\\s|=|>)', 'i').test(block.open))row['sort_'+field]=extractTagAttribute(block.open,'data-sort-'+field);
     const title=extractTagAttribute(block.open,'title');if(title&&title!==text)row.title=title;
