@@ -2,8 +2,6 @@
 {{- $sections := slice -}}
 {{- if .IsSection -}}{{- $sections = $sections | append . -}}{{- end -}}
 {{- range partial "./children.html" . -}}
-  {{- range partial "./sections.html" . -}}
-    {{- $sections = $sections | append . -}}
-  {{- end -}}
+  {{- $sections = $sections | append (partial "./sections.html" .) -}}
 {{- end -}}
 {{- return $sections -}}
