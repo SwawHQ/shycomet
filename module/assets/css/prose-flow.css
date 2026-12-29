@@ -4,28 +4,16 @@
     --prose-compact-gap: calc(2 * var(--prose-step));
     --prose-paragraph-gap: calc(3 * var(--prose-step));
     --prose-section-gap: calc(4 * var(--prose-step));
-    --prose-h2-before: calc(44rem / 15);
-    --prose-h2-after: var(--prose-h2-before);
-    --prose-h3-before: var(--prose-section-gap);
-    --prose-h3-after: var(--prose-section-gap);
     --prose-edge-compensation: calc((var(--column-line-height) - 1) * 0.5rem);
     --prose-block-gap: calc(var(--prose-paragraph-gap) + var(--prose-edge-compensation));
 }
 
-.article.prose,
-.prose.preferences-body {
-    --prose-h2-before: var(--prose-section-gap);
-    --prose-h3-after: var(--prose-step);
+/* 列表和说明之间只留一个分节间距，扣除主题另设的条目间隙。 */
+.prose:is(.collection-body, .preferences-body) {
+    margin-block-start: calc(var(--prose-section-gap) - var(--item-row-gap, 0rem));
 }
 
-.prose.collection-body {
-    --prose-h2-before: 1.6rem;
-    --prose-h2-after: 0.55rem;
-    --prose-h3-before: 1.1rem;
-    --prose-h3-after: 0.4rem;
-}
-
-/* 通用正文按上下外距折叠。文章里的释义、短代码等普通容器也沿用这套间距。 */
+/* 释义、短代码等普通容器按上下外距折叠。 */
 .prose :is(p, ul, ol, li) {
     margin: 0 0 var(--prose-paragraph-gap);
 }
@@ -39,23 +27,14 @@
 }
 
 .prose.collection-body > h1.column-heading {
-    margin-block-end: 0.55rem;
+    margin-block-end: 0;
 }
 
 .prose h2 {
-    margin: var(--prose-h2-before) 0 var(--prose-h2-after);
+    margin: var(--prose-section-gap) 0;
 }
 
-.prose h3 {
-    margin: var(--prose-h3-before) 0 var(--prose-h3-after);
-}
-
-.prose h4 {
-    margin: var(--prose-section-gap) 0 calc(2rem / 15);
-}
-
-.prose:where(.article, .collection-body, .preferences-body) h4,
-.prose :is(h5, h6) {
+.prose :is(h3, h4, h5, h6) {
     margin: var(--prose-section-gap) 0 var(--prose-step);
 }
 
@@ -75,10 +54,6 @@
     margin: 0;
 }
 
-.prose blockquote p {
-    margin: 0 0 0.55rem;
-}
-
 .prose li:last-child,
 .prose > blockquote:last-child,
 .prose blockquote > :last-child {
@@ -87,20 +62,13 @@
 
 /* 无文字行框的一侧补半行留白。前一块用 :where() 匹配，不抬高当前块的权重。 */
 :is(blockquote, table, pre, .highlight, figure, p:where(:has(img:not(.md-inline-image)))) {
-    .prose :where(h2) + & {
-        margin-block-start: calc(var(--prose-h2-after) + var(--prose-edge-compensation));
+    .prose :where(h2) + &,
+    .prose :where(&) + :is(h2, h3, h4, h5, h6) {
+        margin-block-start: calc(var(--prose-section-gap) + var(--prose-edge-compensation));
     }
 
-    .prose :where(&) + h2 {
-        margin-block-start: calc(var(--prose-h2-before) + var(--prose-edge-compensation));
-    }
-
-    .prose :where(h3) + & {
-        margin-block-start: calc(var(--prose-h3-after) + var(--prose-edge-compensation));
-    }
-
-    .prose :where(&) + h3 {
-        margin-block-start: calc(var(--prose-h3-before) + var(--prose-edge-compensation));
+    .prose :where(h3, h4, h5, h6) + & {
+        margin-block-start: calc(var(--prose-step) + var(--prose-edge-compensation));
     }
 
     .prose :where(&) + & {
@@ -114,24 +82,23 @@
     margin-block: calc(var(--caption-gap) - var(--prose-block-gap)) var(--prose-paragraph-gap);
 }
 
-.prose .md-spacer {
-    margin-block: calc(0rem - var(--prose-block-gap) - var(--prose-edge-compensation)) var(--prose-paragraph-gap);
-}
-
-/* 文章只在后一块留间距。每层先重置，再按紧凑、标题后、分节的顺序取值。 */
-.article.prose,
-.article.prose :where(li, details, blockquote, .footnotes) {
-    > * {
+/* 正文只在后一块留间距。每层先重置，再按紧凑、标题后、分节的顺序取值。 */
+.prose,
+.prose :where(li, details, blockquote, .footnotes) {
+    /* 释义内的空白也不继承外层块的间距。 */
+    > *,
+    :where(.md-spacer) {
         --flow-gap: var(--prose-paragraph-gap);
         --flow-current-edge: 0rem;
         --flow-previous-edge: 0rem;
     }
 
-    > :where(p, h2, h3, h4, h5, h6, ul, ol, dl, img, figure, pre, .highlight, table, blockquote, hr, details, .footnotes) {
+    /* 用 :is 保证这些直接子块的间距优先于上面的折叠外距。 */
+    > :is(p, h2, h3, h4, h5, h6, ul, ol, dl, img, figure, pre, .highlight, table, blockquote, hr, details, .footnotes) {
         margin-block: calc(var(--flow-gap) + var(--flow-previous-edge) + var(--flow-current-edge)) 0;
     }
 
-    > :where(.article > :first-child, li > ul, li > ol, blockquote > * + *) {
+    > :where(.prose > :first-child, .column-heading + *, li > ul, li > ol, blockquote > * + *) {
         --flow-gap: var(--prose-compact-gap);
     }
 
@@ -145,8 +112,13 @@
     }
 }
 
+/* 设置说明没有独立标题，列表下方的间距已经由说明容器提供。 */
+.prose.preferences-body > :first-child {
+    --flow-gap: 0rem;
+}
+
 /* 独立块两侧分别补偿。释义内的空白短代码也要计入前一块的补偿。 */
-.article.prose :where(pre, .highlight, table, blockquote, img, figure, hr, .footnotes, p:has(img:not(.md-inline-image))) {
+.prose :where(pre, .highlight, table, blockquote, img, figure, hr, .footnotes, p:has(img:not(.md-inline-image))) {
     --flow-current-edge: var(--prose-edge-compensation);
 
     &:not(.footnotes) + * {
@@ -154,17 +126,17 @@
     }
 }
 
-.article.prose p.md-caption {
+.prose p.md-caption {
     margin-block-start: var(--caption-gap);
 }
 
 /* 空白短代码占一段的间隔，后一块仍按自身规则留白。 */
-.article.prose .md-spacer {
+.prose .md-spacer {
     margin-block: 0;
     block-size: calc(var(--flow-gap) + var(--flow-previous-edge));
 }
 
-.article.prose :is(ul, ol) {
+.prose :is(ul, ol) {
     > li {
         margin-block: 0;
     }
@@ -178,7 +150,7 @@
     }
 }
 
-.article.prose li > p:first-child,
-.article.prose :is(blockquote, .footnotes) > :first-child {
+.prose li > p:first-child,
+.prose :is(blockquote, .footnotes) > :first-child {
     margin-block-start: 0;
 }

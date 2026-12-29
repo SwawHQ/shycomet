@@ -25,7 +25,7 @@ const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`
   +'<blockquote>'+pre+table+'</blockquote>'
   +'<details open><summary>Details</summary><h3>Heading</h3>'+paragraph+'<h3>Heading</h3>'+pre+'</details>'
   +paragraph+spacer+paragraph+pre+spacer+paragraph
-  +'<dl><dt>Term</dt><dd>'+pre+spacer+paragraph+'</dd></dl>'
+  +'<h3>Definition</h3><dl><dt>Term</dt><dd>'+pre+spacer+paragraph+'</dd></dl>'
   +'<h3>Heading</h3><h4>Subheading</h4>'
   +'<ul><li>One</li><li>Two</li></ul>'
   +'<ol><li>'+paragraph+paragraph+'</li><li>'+paragraph+'</li></ol>';
@@ -46,7 +46,7 @@ function measureFlow(original,{kind,size,html,pairs}) {
       probe.style.paddingTop='var(--prose-'+name+')';
       return parseFloat(getComputedStyle(probe).paddingTop);
     };
-    const spacing={h2:length('h2-after'),h3:length('h3-after'),edge:length('edge-compensation'),
+    const spacing={step:length('step'),edge:length('edge-compensation'),
       paragraph:length('paragraph-gap'),section:length('section-gap'),compact:length('compact-gap')};
     const gap=(a,b=a.nextElementSibling)=>b.getBoundingClientRect().top-a.getBoundingClientRect().bottom;
     // 每对样本都是正文的直接子元素，不能用 section 隔开。
@@ -59,7 +59,26 @@ function measureFlow(original,{kind,size,html,pairs}) {
     const hr=prose.querySelector('hr'),caption=prose.querySelector('p.md-caption');
     const [spacer,codeSpacer,definitionSpacer]=prose.querySelectorAll('.md-spacer');
     const acrossSpacer=el=>gap(el.previousElementSibling,el.nextElementSibling);
-    const article=kind==='article'?{
+    const intro={};
+    if(kind==='collection-body'||kind==='preferences-body') {
+      const list=document.createElement('div');
+      list.className='item-list';
+      list.style.setProperty('--item-row-gap','3px');
+      list.innerHTML='<div>Last item</div><div class="prose '+kind+'"></div>';
+      const body=list.lastElementChild;
+      prose.after(list);
+      try {
+        const title=kind==='collection-body'?'<h1 class="column-heading">Column</h1>':'';
+        body.innerHTML=title+'<p>First paragraph</p>';
+        intro.list=gap(list.firstElementChild,body.firstElementChild);
+        if(title)intro.title=gap(body.firstElementChild);
+        else {
+          body.innerHTML='<h2>Heading</h2>';
+          intro.heading=gap(list.firstElementChild,body.firstElementChild);
+        }
+      } finally {list.remove();}
+    }
+    const common={
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
       quote:gap(prose.querySelector('blockquote > pre')),
       detailsText:gap(prose.querySelector('details > h3')),
@@ -69,8 +88,8 @@ function measureFlow(original,{kind,size,html,pairs}) {
       headings:gap(prose.querySelector('h4').previousElementSibling),
       tightItems:gap(prose.querySelector('ul > li')),
       looseItems:gap(prose.querySelector('ol > li'))
-    }:null;
-    return {kind,size,spacing,gaps,adjacent,article,captionGap:gap(caption.previousElementSibling),
+    };
+    return {kind,size,spacing,gaps,adjacent,common,intro,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
         margin:getComputedStyle(image).marginBlock,
         offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
@@ -87,7 +106,7 @@ export async function checkFlow(page) {
   for(const kind of ['article','collection-body','preferences-body','plain']) {
     for(const size of [15,20]) {
       const state=await page.locator('.prose').evaluate(measureFlow,{kind,size,html,pairs});
-      const {spacing,article}=state;
+      const {spacing,common,intro}=state;
       const {edge,paragraph,section,compact}=spacing;
       for(const image of state.images)assert.deepEqual(image,state.images[0],
         'Responsive and ordinary images must share their paragraph spacing.');
@@ -97,7 +116,7 @@ export async function checkFlow(page) {
       for(const gap of state.gaps) {
         const [heading,name]=gap.sample.split('-');
         const text=name==='paragraph'||name==='inline';
-        const expected=spacing[heading]+(text?0:edge);
+        const expected=(heading==='h2'?section:spacing.step)+(text?0:edge);
         const extra=gap.actual-state.gaps.find(item=>item.sample===heading+'-paragraph').actual;
         assert.ok(Math.abs(gap.actual-expected)<1&&(text?Math.abs(extra)<1:extra>=size*.25&&extra<=size*.5),
           'Heading spacing must compensate for text line boxes next to blocks: '+JSON.stringify({...gap,expected,extra,kind,size}));
@@ -107,14 +126,14 @@ export async function checkFlow(page) {
         assert.ok(Math.abs(pair.gap-expected)<1,
           'Paragraph and block spacing must match equivalent pairs: '+JSON.stringify({...pair,expected,kind,size}));
       }
-      if(article) {
-        const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
-          detailsText:spacing.h3,detailsCode:spacing.h3+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
-          // 释义按通用外距排版，代码块的下外距和空白短代码各补一侧。
-          definitionSpacer:2*(paragraph+edge),headings:section,tightItems:compact,looseItems:paragraph};
-        for(const [sample,actual] of Object.entries(article))assert.ok(Math.abs(actual-expected[sample])<1,
-          'Article spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],size}));
-      }
+      const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
+        detailsText:spacing.step,detailsCode:spacing.step+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
+        // 释义按通用外距排版，代码块的下外距和空白短代码各补一侧。
+        definitionSpacer:2*(paragraph+edge),headings:section,tightItems:compact,looseItems:paragraph};
+      for(const [sample,actual] of Object.entries(common))assert.ok(Math.abs(actual-expected[sample])<1,
+        'Prose spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],kind,size}));
+      for(const [sample,actual] of Object.entries(intro))assert.ok(Math.abs(actual-(sample==='title'?compact:section))<1,
+        'List explanations must leave one section gap and a compact title gap: '+JSON.stringify({sample,actual,kind,size}));
       results.push(state);
     }
     const [small,large]=results.filter(result=>result.kind===kind);

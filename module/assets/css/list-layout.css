@@ -53,7 +53,9 @@
     white-space: nowrap;
 }
 
-.list-header :is([data-sort-control], .breadcrumb-column-sort),
+/* 只缩小表头文字，避免按 ch 计量的整行宽度随字号缩小。 */
+h1.list-header,
+.list-header > .item-field,
 .list-item:not(.list-header) > .item-field:not(.item-field--name) {
     font-size: 0.875rem;
     line-height: calc(1rem * var(--column-line-height));
@@ -88,15 +90,17 @@
 }
 
 .list-header {
+    margin: 0;
     color: var(--muted);
-    font-size: 1rem;
-    line-height: var(--column-line-height);
+    font-weight: 400;
     border-bottom: var(--list-header-border, none);
 }
 
+h1.list-header,
 .list-header > .item-field--name {
+    box-sizing: border-box;
     display: block;
-    padding-inline-start: 0.3em;
+    padding-inline-start: 0.3rem;
 }
 
 .list-header a {
@@ -110,12 +114,6 @@
     display: inline-block;
     min-width: 1.5ch;
     text-align: center;
-}
-
-h1.list-header {
-    margin: 0;
-    color: var(--fg);
-    font-weight: 600;
 }
 
 .list-header a[data-sort-active="true"] {

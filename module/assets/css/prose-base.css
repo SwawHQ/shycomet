@@ -74,12 +74,7 @@
     clear: both;
 }
 
-.prose.preferences-body {
-    margin-block-start: calc(1.5rem - var(--item-row-gap, 0px));
-}
-
 .prose.collection-body {
     box-sizing: border-box;
-    margin-block-start: calc(1.2rem - var(--item-row-gap, 0px));
     padding-inline: 0.3em;
 }
