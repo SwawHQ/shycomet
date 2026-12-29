@@ -89,6 +89,15 @@ test('language choices replace settings with the translated source or the chosen
   }
 });
 
+test('language return rejects a successful text response advertised as a translation',()=>{
+  const directory=fixture('text-translation');
+  write(path.join(directory,'zh/page.txt'),'Text only');
+  change(directory,'d/language-fixture/first',html=>html.replaceAll('/zh/d/language-fixture/first/','/zh/page.txt'));
+  const result=cli('return',['--from',article,'--to','zh','--out',path.join(work,'reports')],directory);
+  assert.notEqual(result.status,0);
+  assert.match(result.stdout+result.stderr,/Language target must return HTML/);
+});
+
 test('browser Back restores the original language, and Forward reopens the translation',{timeout:30000},()=>{
   const result=report(cli('bfcache',['--from',article,'--to','zh','--next','ar','--out',path.join(work,'reports')]));
   assert.equal(result.details.returned,'/ar'+article);

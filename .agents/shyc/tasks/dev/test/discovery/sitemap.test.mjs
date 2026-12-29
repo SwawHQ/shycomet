@@ -11,7 +11,7 @@ import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {referenceSiteEnvironment,fixtureSiteMounts,setRefs} from '../fixtures/site.mjs';
 import {inspect} from '../../../check/sitemap/inspect.mjs';
 import {inspect as inspectLlms} from '../../../check/llms/inspect.mjs';
-import {decodeHtmlAttribute} from '../../../_shared/html/markup.mjs';
+import {decodeHtmlAttribute,extractStartTags,extractTagAttribute as attr} from '../../../_shared/html/markup.mjs';
 import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
 
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)), parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/llms-sitemap-tests');
@@ -62,6 +62,8 @@ before(()=>{
     for(const [name,fields] of Object.entries(cases)) write(path.join(content,`sitemap-${name}/index${suffix}.md`),page(name,fields));
     const mixed=suffix==='.zh'?'sitemap: {disable: true}':suffix?'params: {robots: noindex}':'';
     write(path.join(content,`sitemap-mixed/index${suffix}.md`),page('mixed',mixed));
+    const partial=suffix==='.zh'?cases.text:suffix?'':cases.link;
+    write(path.join(content,`sitemap-partial/index${suffix}.md`),page('partial',partial));
     write(path.join(content,`sitemap-cascade/_index${suffix}.md`),page('cascade','cascade: {sitemap: {disable: true}}',''));
     write(path.join(content,`sitemap-cascade/child${suffix}.md`),page('child','','sitemap-cascade/sitemap-child/'));
     write(path.join(content,`sitemap-tree/_index${suffix}.md`),page('tree','',''));
@@ -93,6 +95,19 @@ test('sitemap and grouped LLMS share rendered HTML pages, exclusions and metadat
     {cwd:root,env:referenceSiteEnvironment(work),encoding:'utf8',timeout:30000,windowsHide:true});
   assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);
   sitemapDates(output);
+  const mixed={en:'',zh:'/zh',ar:'/ar','x-default':''};
+  for(const [name,source,targets,locales] of [
+    ['mixed','',mixed,[]],
+    ['mixed','ar',mixed,['en_US']],
+    ['partial','ar',{ar:'/ar','x-default':'/ar'},[]]
+  ]) {
+    const html=fs.readFileSync(path.join(output,source,'sitemap-'+name,'index.html'),'utf8');
+    const links=extractStartTags(html,'link').filter(tag=>attr(tag,'rel')==='alternate'&&attr(tag,'hreflang'));
+    assert.deepEqual(links.map(tag=>[attr(tag,'hreflang'),attr(tag,'href')]).sort(),
+      Object.entries(targets).map(([lang,prefix])=>[lang,'https://example.test'+prefix+'/sitemap-'+name+'/']).sort(),name);
+    const alternates=extractStartTags(html,'meta').filter(tag=>attr(tag,'property')==='og:locale:alternate');
+    assert.deepEqual(alternates.map(tag=>attr(tag,'content')),locales,name);
+  }
   for(const [,prefix] of languages) {
     const xml=fs.readFileSync(path.join(output,prefix||'/en','sitemap.xml'),'utf8'), locs=urls(xml);
     assert.equal(new Set(locs).size,locs.length,'Duplicate sitemap loc');

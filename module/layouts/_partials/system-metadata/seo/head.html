@@ -3,7 +3,7 @@
   - description 优先级：.Description > .Site.Home.Description
   - OpenGraph / Twitter 卡片
   - og:locale：有明确地区时输出 language_TERRITORY；无地区时省略
-  - hreflang：当前语言 + .AllTranslations + x-default（指向默认语言版本）
+  - hreflang：可访问的 HTML 译页，x-default 优先指向默认语言，缺失时指向当前页
   - RSS 暴露
 */}}
 
@@ -12,16 +12,6 @@
 {{- $ogLocale := partial "./locale.html" . -}}
 
 {{- $pageUrl := .Permalink -}}
-{{- $defaultSite := hugo.Sites.Default -}}
-{{- $defaultLang := $defaultSite.Language.Lang -}}
-{{- $xDefault := $pageUrl -}}
-{{- if ne .Language.Lang $defaultLang -}}
-  {{- range .AllTranslations -}}
-    {{- if eq .Language.Lang $defaultLang -}}
-      {{- $xDefault = .Permalink -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
 
 <meta property="og:title" content="{{ .Title }}">
 <meta property="og:description" content="{{ $desc }}">
@@ -30,14 +20,6 @@
 {{- with $ogLocale }}
 <meta property="og:locale" content="{{ . }}">
 {{- end }}
-{{- range .AllTranslations -}}
-  {{- if ne .Language.Lang $.Language.Lang -}}
-    {{- $altOgLocale := partial "./locale.html" . -}}
-    {{- if and $altOgLocale (ne $altOgLocale $ogLocale) }}
-<meta property="og:locale:alternate" content="{{ $altOgLocale }}">
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
 {{- $img := partial "system-metadata/seo/share-image/resolve.html" . -}}
 {{- with $img -}}<meta property="og:image" content="{{ . }}">{{ end }}
 <meta name="twitter:card" content="summary_large_image">
@@ -46,9 +28,15 @@
 {{ with $img }}<meta name="twitter:image" content="{{ . }}">{{ end }}
 
 <link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ $pageUrl }}">
-{{- range .AllTranslations -}}
-  {{- if ne .Language.Lang $.Language.Lang -}}
-  <link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
+{{- $xDefault := $pageUrl -}}
+{{- range .Translations -}}
+  {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
+  {{- $url := (.OutputFormats.Get "HTML").Permalink -}}
+  {{- if eq .Language.Lang hugo.Sites.Default.Language.Lang -}}{{- $xDefault = $url -}}{{- end -}}
+  <link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ $url }}">
+  {{- $altOgLocale := partial "./locale.html" . -}}
+  {{- if and $altOgLocale (ne $altOgLocale $ogLocale) }}
+  <meta property="og:locale:alternate" content="{{ $altOgLocale }}">
   {{- end -}}
 {{- end -}}
 <link rel="alternate" hreflang="x-default" href="{{ $xDefault }}">

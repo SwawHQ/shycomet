@@ -22,7 +22,9 @@ export async function check({page,baseUrl,options}) {
     assert.equal(page.url(),settings.href);
     page.once('dialog',dialog=>dialog.accept());
   }
-  await Promise.all([page.waitForNavigation({waitUntil:'load'}),link.click()]);
+  const [response]=await Promise.all([page.waitForNavigation({waitUntil:'load'}),link.click()]);
+  assert.ok(response?.ok(),'Language target failed with HTTP '+response?.status()+': '+expected.pathname);
+  assert.match(response.headers()['content-type']||'',/^text\/html\b/i,'Language target must return HTML.');
   assert.equal(page.url(),expected.href);
   assert.equal(await page.evaluate(()=>history.length),length);
   return {from:options.from,to:options.to,returned:expected.pathname+expected.search+expected.hash,missingTranslation:!alternate};
