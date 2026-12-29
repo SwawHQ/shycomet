@@ -52,12 +52,26 @@ export const pageChecks=`
     {{- .Site.Store.Set "shyc.structure.menu" true -}}
   {{- end -}}
 {{- end -}}
-{{- if or .IsSection .IsHome -}}
-  {{- $provider := (partial "feature-browse/collection/config.html" (dict "page" .)).provider -}}
-  {{- if eq $provider "aggregate" -}}
+{{- /* Read-only columns are only published for a breadcrumb or an article source. */ -}}
+{{- $columns := slice -}}
+{{- if .IsPage -}}
+  {{- $columns = partial "feature-browse/navigation/source/for-article.html" . -}}
+{{- else if and (or .IsSection .IsHome) (partial "feature-browse/collection/config.html" (dict "page" .)).sortable -}}
+  {{- $columns = slice . -}}
+{{- end -}}
+{{- if in (.Params.slots | default slice) "breadcrumb" -}}
+  {{- range ($columns | append .) -}}
+    {{- $columns = $columns | append (where .Ancestors "Kind" "section") -}}
+  {{- end -}}
+{{- end -}}
+{{- range $columns -}}
+  {{- if .Store.Get "shyc.structure.column" -}}{{- continue -}}{{- end -}}
+  {{- .Store.Set "shyc.structure.column" true -}}
+  {{- if .Params.aggregate -}}
     {{- $members := partial "feature-browse/collection/members.html" . -}}
-    {{- $targets = $targets | append $members.sections | append $members.direct -}}
-  {{- else if eq $provider "section" -}}
+    {{- $sections := cond (isset $members "sections") $members.sections .Sections -}}
+    {{- $targets = $targets | append $sections | append $members.direct -}}
+  {{- else -}}
     {{- $members := partial "feature-browse/directory/members.html" . -}}
     {{- $targets = $targets | append .Sections | append $members.direct -}}
   {{- end -}}

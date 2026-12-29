@@ -5,7 +5,14 @@
 {{- $pageColumn := dict -}}
 {{- $sources := slice -}}
 {{- if $ctx.IsPage -}}
-  {{- $sources = partial "./for-article.html" $ctx -}}
+  {{- range $view := sort (partial "./for-article.html" $ctx) "RelPermalink" -}}
+    {{- $column := partialCached "./link.html" $view $view.Language.Lang $view.Path -}}
+    {{- $columns := slice -}}
+    {{- range where $view.Ancestors.Reverse "Kind" "section" -}}
+      {{- $columns = $columns | append (partialCached "./link.html" . .Language.Lang .Path) -}}
+    {{- end -}}
+    {{- $sources = $sources | append (dict "logicalPath" $column.source.logicalPath "columns" $columns "currentColumn" $column) -}}
+  {{- end -}}
 {{- end -}}
 {{- if .config.sortable -}}
   {{- /* Only the owner renders rows. Its main list reuses them even when

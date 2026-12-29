@@ -92,6 +92,26 @@ test('structure checks adapter navigation targets against this render, including
   check(/\/docs\/guide \(en\) has no HTML output/);
 });
 
+test('structure checks adapter rows only when a read-only breadcrumb column is used',t=>{
+  const {write,check}=fixture(t);
+  const file='content/docs/_content.gotmpl';
+  const plain=section.replace('page-collection-directory','page-article-norss');
+  write('content/_index.zh.md','---\ntitle: Home\nlayout: page-root-navigation\n---\n');
+  write('content/docs/_index.zh.md',plain+'params: {refs: []}\n---\n');
+  write('content/docs/_index.md',plain+'---\n');
+  write(file,adapter('"link"'));
+  const child=article.replace('p/article/','p/story/');
+  write('content/docs/story.md',child+'---\n');
+  check();
+  write('content/docs/story.md',child+'params: {slots: [breadcrumb]}\n---\n');
+  check(/\/docs\/guide \(en\) has no HTML output/);
+  write('content/docs/story.md',child+'---\n');
+  write('content/docs/_index.md',plain+'params: {refs: ["/child"]}\n---\n');
+  check(/\/docs\/guide \(en\) has no HTML output/);
+  write(file,adapter('"link"',{mirror:true}));
+  check();
+});
+
 test('structure distinguishes adapter translations at the same path across languages',t=>{
   const {site,write,check}=fixture(t);
   const config=fs.readFileSync(path.join(site,'hugo.toml'),'utf8');

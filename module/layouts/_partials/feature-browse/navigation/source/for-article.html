@@ -5,7 +5,7 @@
   {{- $owners = $owners | append .Parent -}}
 {{- end -}}
 {{- $selected := slice -}}
-{{- $covered := newScratch -}}
+{{- $covered := slice -}}
 {{- range $owner := $owners -}}
   {{- if and (not $owner.Params.aggregate) (partial "feature-browse/is-rendered-html.html" $owner) -}}
     {{- $config := partial "feature-browse/collection/config.html" (dict "page" $owner) -}}
@@ -21,21 +21,13 @@
         {{- /* collection/members validates that nested ranges partition the
                same source. A child takes its rows out of the parent list. */ -}}
         {{- with $view.page.Parent -}}
-          {{- if eq .Layout "page-collection-directory-all" -}}{{- $covered.Set .Path true -}}{{- end -}}
+          {{- if eq .Layout "page-collection-directory-all" -}}{{- $covered = $covered | append .Path -}}{{- end -}}
         {{- end -}}
       {{- end -}}
       {{- $selected = $selected | append $view.page -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $sources := slice -}}
-{{- range $view := sort (uniq $selected) "RelPermalink" -}}
-  {{- if $covered.Get $view.Path -}}{{- continue -}}{{- end -}}
-  {{- $column := partialCached "./link.html" $view $view.Language.Lang $view.Path -}}
-  {{- $columns := slice -}}
-  {{- range where $view.Ancestors.Reverse "Kind" "section" -}}
-    {{- $columns = $columns | append (partialCached "./link.html" . .Language.Lang .Path) -}}
-  {{- end -}}
-  {{- $sources = $sources | append (dict "logicalPath" $column.source.logicalPath "columns" $columns "currentColumn" $column) -}}
-{{- end -}}
-{{- return $sources -}}
+{{- $views := uniq $selected -}}
+{{- if $covered -}}{{- $views = where $views "Path" "not in" $covered -}}{{- end -}}
+{{- return $views -}}
