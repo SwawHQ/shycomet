@@ -1,7 +1,7 @@
 {{- $site := . -}}
 {{- $tree := partialCached "./tree.html" $site $site.Language.Lang -}}
 {{- range $site.Pages -}}
-  {{- if and (isset .Params "refs") (not (isset $tree.groups .Path)) -}}
+  {{- if and (isset .Params "refs") (not (isset $tree.paths .Path)) -}}
     {{- $checked := partial "./refs.html" . -}}
   {{- end -}}
 {{- end -}}
@@ -10,10 +10,14 @@
 {{- /* Direct members are posted to all physical ancestors, including mapped
        articles. Only an aggregate below a section can add a different tree. */ -}}
 {{- $hasAggregate := newScratch -}}
-{{- range $tree.sections -}}
+{{- $groups := newScratch -}}
+{{- range $section := $tree.sections -}}
   {{- $direct.Set .Path (partial "./direct.html" .) -}}
+  {{- range (slice $section | append $section.Ancestors) -}}
+    {{- if .IsSection -}}{{- $groups.Add .Path (slice $section) -}}{{- end -}}
+  {{- end -}}
 {{- end -}}
-{{- range $path, $sections := $tree.groups -}}
+{{- range $path, $sections := $groups.Values -}}
   {{- $members := slice -}}
   {{- range $sections -}}
     {{- if and .Params.aggregate (ne .Path $path) -}}{{- $hasAggregate.Set $path true -}}{{- end -}}

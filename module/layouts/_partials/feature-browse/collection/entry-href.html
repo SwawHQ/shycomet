@@ -1,6 +1,6 @@
 {{- $row := .row -}}
 {{- $href := $row.href -}}
-{{- if and (eq $row.kind "page") .source.logicalPath -}}
+{{- if and (eq $row.kind "page") .source.logicalPath (not .source.omitFrom) -}}
   {{- $default := "" -}}
   {{- with $row.node.Parent -}}
     {{- if eq .Kind "section" -}}

@@ -356,6 +356,23 @@ test('a Lastmod edit removes the old source and an old from value restores the d
   }finally{write(file,original);try{if(browser)await browser.close();}finally{if(server)await server.stop();}}
 });
 
+test('a hidden intermediate section keeps public descendant aggregates in counts and feeds',()=>{
+  const directory=path.join(source,'content/visible'),destination=path.join(work,'hidden-branch');
+  try{
+    for(const [suffix] of locales){
+      for(const sub of ['','top'])write(path.join(directory,sub,'_index'+suffix+'.md'),directoryPage('Visible'));
+      write(path.join(directory,'top/hub/_index'+suffix+'.md'),directoryPage('Hidden','build: {list: never}'));
+    }
+    fs.cpSync(path.join(source,'content/archive'),path.join(directory,'top/hub/archive'),{recursive:true});
+    passed(build(destination));
+    for(const [,prefix] of locales){
+      assert.deepEqual(mainRows('visible/top',prefix,destination),[],'A hidden section stays out of the main list.');
+      assertFolderCount(mainRows('visible',prefix,destination),rows('visible',prefix,destination).rows,prefix+'/visible/top/',articles.length);
+      assert.equal((read('visible/top',prefix,destination,'index.xml').match(/<item>/g)||[]).length,articles.length);
+    }
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});
+
 test('ordinary ancestors include a nested time tree in counts and feeds without changing physical aggregate sources',()=>{
   const directory=path.join(source,'content/top'),probe=path.join(source,'content/physical-probe');
   const destination=path.join(work,'ordinary-ancestors');

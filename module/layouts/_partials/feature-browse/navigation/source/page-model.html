@@ -5,6 +5,14 @@
 {{- $config := partial "feature-browse/collection/config.html" (dict "page" $page) -}}
 {{- $rows := partial "feature-browse/collection/rows.html" (dict "page" $page "config" $config) -}}
 {{- $source := partial "feature-browse/collection/source.html" (dict "page" $page "config" $config) -}}
+{{- /* The reverse index can restore a route only if it sees both the
+       aggregate and its source. Otherwise link to the article directly. */ -}}
+{{- with $page.Params.aggregate -}}
+  {{- if not (and (partial "feature-browse/directory/discoverable.html" $page)
+                  (partial "feature-browse/directory/discoverable.html" ($page.Site.GetPage .))) -}}
+    {{- $source = merge $source (dict "omitFrom" true) -}}
+  {{- end -}}
+{{- end -}}
 {{- $logicalPath := $source.logicalPath | default "" -}}
 {{- if eq $logicalPath "" -}}
   {{- errorf "Build failed: entry source page %q is missing logicalPath." ($page.File.Path | default (printf "%s %s" $page.Kind $page.RelPermalink)) -}}

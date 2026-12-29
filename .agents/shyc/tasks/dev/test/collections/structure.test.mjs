@@ -224,10 +224,26 @@ test('full builds check icons on HTML articles omitted from site-wide lists',()=
   }
 });
 
+test('a reference in a read-only column is a valid source for the target article',()=>{
+  const file=content('plain/_index.md');
+  write(file,collection('page-article-norss').replace('slots: []','slots: [breadcrumb]\n  refs: [/docs/item]'));
+  try {
+    passed(build());
+    const data=readBreadcrumbData(fs.readFileSync(path.join(output,'p/source/index.html'),'utf8'));
+    const url=data.columnURLs['/plain/'];
+    assert.ok(url,'The referenced article accepts the read-only column.');
+    const fragment=readNavigationResource(fs.readFileSync(path.join(output,url.replace(/^\/base\//,'')),'utf8'));
+    assert.ok(fragment.rows.some(row=>row.href==='/base/p/source/#from=plain'));
+  } finally {fs.rmSync(file);}
+});
+
 test('visible descendants restore unlisted branches without exposing local-only articles to unrelated aggregates',()=>{
   const hidden=collection('page-collection-directory','build: {list: never}\n');
   const all=collection('page-collection-directory-all');
   const fixtures=[
+    ['local-source/_index.md',all.replace('aggregate: /docs','aggregate: /docs/hidden')],
+    ['unlisted/_index.md',collection('page-collection-directory-all','build: {list: never}\n')],
+    ['local-view/_index.md',collection('page-collection-directory-all','build: {list: local}\n')],
     ['private/_index.md',hidden],['private/all/_index.md',all],['public/_index.md',all],
     ['docs/hidden/_index.md',hidden],['docs/hidden/local.md',article('Local').replace('params:', 'build: {list: local}\nparams:').replace('p/probe/','p/local/')]
   ];
@@ -237,9 +253,15 @@ test('visible descendants restore unlisted branches without exposing local-only 
     passed(build());
     assert.match(read('private/all'),/p\/source\/#from=private\/all/);
     const links=readBreadcrumbData(read('p/source')).columnURLs;
+    assert.match(read('local-view'),/p\/source\/#from=local-view/);
+    assert.ok(links['/local-view/']);
+    assert.match(read('unlisted'),/href=["']?\/base\/p\/source\/(?:["' >])/);
+    assert.ok(!links['/unlisted/']);
     assert.ok(links['/private/all/'],'The article accepts the route that links to it.');
     assert.doesNotMatch(read('public'),/p\/local\//);
     assert.ok(!readBreadcrumbData(read('p/local')).columnURLs['/public/']);
+    assert.match(read('local-source'),/href=["']?\/base\/p\/local\/(?:["' >])/);
+    assert.ok(!readBreadcrumbData(read('p/local')).columnURLs['/local-source/']);
   } finally {
     for(const [key] of fixtures)fs.rmSync(content(key));
   }

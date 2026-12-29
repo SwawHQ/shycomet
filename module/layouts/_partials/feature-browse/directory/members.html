@@ -9,15 +9,7 @@
 {{- $recursiveComplete := false -}}
 {{- $unique := false -}}
 {{- if hugo.IsServer -}}
-  {{- /* A local-only subtree behind a hidden ancestor is outside the index.
-         Check the same edges as the full walk, then read only this branch. */ -}}
-  {{- $found = true -}}
-  {{- range (slice $page | append $page.Ancestors) -}}
-    {{- if and .IsSection (not (in (partial "./children.html" .Parent) .)) -}}
-      {{- $found = false -}}
-      {{- break -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $found = partial "./discoverable.html" $page -}}
   {{- if $found -}}
     {{- $recursiveComplete = true -}}
     {{- $branches := newScratch -}}

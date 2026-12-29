@@ -69,7 +69,9 @@
     {{- $result = dict "direct" $direct "recursive" $scope "sections" $sections -}}
   {{- else if not $result.recursiveComplete -}}
     {{- $recursive := $result.recursive -}}
-    {{- range $child := $page.Sections -}}
+    {{- /* Follow the same recovered branches as the directory index. Only
+           visible children belong in the main list, but descendants can add feeds. */ -}}
+    {{- range $child := partial "feature-browse/directory/children.html" $page -}}
       {{- if not (partial "feature-browse/is-rendered-html.html" $child) -}}{{- continue -}}{{- end -}}
       {{- $members := partialCached "./members.html" $child $child.Language.Lang $child.Path -}}
       {{- $recursive = $recursive | append $members.recursive -}}

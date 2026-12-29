@@ -1,7 +1,7 @@
 {{- $page := . -}}
 {{- $links := partialCached "feature-browse/directory/links.html" .Site .Language.Lang -}}
 {{- $owners := index $links.incoming .Path | default slice -}}
-{{- if and .Parent (isset $links.groups .Parent.Path) (ne (index (.Params.build | default dict) "list") "never") -}}
+{{- if and .Parent (isset $links.paths .Parent.Path) (ne (index (.Params.build | default dict) "list") "never") -}}
   {{- $owners = $owners | append .Parent -}}
 {{- end -}}
 {{- $selected := slice -}}
@@ -9,7 +9,8 @@
 {{- range $owner := $owners -}}
   {{- if and (not $owner.Params.aggregate) (partial "feature-browse/is-rendered-html.html" $owner) -}}
     {{- $config := partial "feature-browse/collection/config.html" (dict "page" $owner) -}}
-    {{- if $config.sortable -}}{{- $selected = $selected | append $owner -}}{{- end -}}
+    {{- /* A reference can also originate in a read-only ancestor's fallback column. */ -}}
+    {{- if or $config.sortable (ne $owner $page.Parent) -}}{{- $selected = $selected | append $owner -}}{{- end -}}
   {{- end -}}
   {{- /* A physical or referenced member also belongs to each aggregate
          of that branch. A time tree assigns it to just one direct list. */ -}}

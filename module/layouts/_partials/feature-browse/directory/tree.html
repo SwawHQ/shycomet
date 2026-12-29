@@ -1,8 +1,5 @@
 {{- $sections := sort (partial "./sections.html" .Home) "Path" -}}
-{{- $groups := newScratch -}}
-{{- range $section := $sections -}}
-  {{- range (slice $section | append $section.Ancestors) -}}
-    {{- if .IsSection -}}{{- $groups.Add .Path (slice $section) -}}{{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- return (dict "sections" $sections "groups" $groups.Values) -}}
+{{- /* Source lookup needs membership only. Group descendants in the full index. */ -}}
+{{- $paths := newScratch -}}
+{{- range $sections -}}{{- $paths.Set .Path true -}}{{- end -}}
+{{- return (dict "sections" $sections "paths" $paths.Values) -}}
