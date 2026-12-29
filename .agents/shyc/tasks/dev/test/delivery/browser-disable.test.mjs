@@ -10,20 +10,24 @@ import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {command} from '../../../check/browser/pwa/disable/options.mjs';
 import {parseArguments,helpFor} from '../../../_shared/arguments.mjs';
-import {isManagedCacheKey,shouldDeleteVersionedCache} from '../../../../../../module/assets/js/pwa/cache-names.js';
+import {cacheNames} from '../../../../../../module/assets/js/pwa/cache-names.js';
 
-test('cache cleanup keeps current and unrelated caches',()=>{
-  for(const key of ['nav-html-old','asset-versioned-old']) {
-    assert.equal(isManagedCacheKey(key),true);
-    assert.equal(shouldDeleteVersionedCache(key,'nav-html-current','asset-versioned-current'),true);
-  }
-  for(const key of ['nav-html-current','asset-versioned-current','asset-fingerprint','sw-content-state','sw-program-offline-probe']) {
-    assert.equal(isManagedCacheKey(key),true);
-    assert.equal(shouldDeleteVersionedCache(key,'nav-html-current','asset-versioned-current'),false);
-  }
-  for(const key of ['other-cache','asset-static-retired']) {
-    assert.equal(isManagedCacheKey(key),false);
-    assert.equal(shouldDeleteVersionedCache(key,'nav-html-current','asset-versioned-current'),false);
+test('cache cleanup distinguishes root, nested and encoded registration paths',()=>{
+  const sites=['/','/a/','/a/b/','/a/%3F/'].map(cacheNames);
+  for(const site of sites) {
+    for(const other of sites) {
+      for(const key of [other.navigation('v1'),other.assets('v1')]) {
+        assert.equal(site.isVersioned(key),site===other);
+        assert.equal(site.isManagedCacheKey(key),site===other);
+      }
+      for(const key of [other.fingerprint,other.state]) {
+        assert.equal(site.isVersioned(key),false);
+        assert.equal(site.isManagedCacheKey(key),site===other);
+      }
+    }
+    for(const key of ['other-cache','nav-html-old','asset-versioned-old','asset-fingerprint','sw-content-state']) {
+      assert.equal(site.isManagedCacheKey(key),false);
+    }
   }
 });
 
@@ -103,7 +107,7 @@ test('real disable worker and manager independently clean while preserving other
   for(const selected of [page,'/zh'+page+'?keep=yes','/']) {
     const state=report(cli(['--page',selected,'--trace','--out',path.join(work,'reports')]));
     assert.equal(state.details.after.controller,'');assert.equal(state.details.worker.registrations.some(registration=>new URL(registration.scope).pathname==='/'),true);
-    assert.equal(state.details.manager.cacheKeys.some(key=>key.startsWith('nav-html-')),false);
+    assert.equal(state.details.manager.cacheKeys.some(cacheNames('/').isManagedCacheKey),false);
     if(selected!=='/') {
       assert.equal(state.details.before.registrations.length,2);assert.equal(state.details.after.registrations.length,1);
       assert.ok(state.details.after.registrations[0].scope.endsWith('/unrelated-worker/'));

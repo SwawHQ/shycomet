@@ -24,8 +24,10 @@ export async function builds(options) {
 export async function visit(page,href,timeout=15000) {
   const response=await page.goto(href,{waitUntil:'load'});
   assert.ok(response?.ok(),'Update checks need a successful page response.');
-  await waitForBrowse(page);await afterPaint(page);await active(page,timeout);
+  await waitForBrowse(page);await afterPaint(page);
+  const registration=await active(page,timeout);
   assert.equal(page.url(),href,'The update visit must preserve its URL.');
+  return registration;
 }
 
 export async function update(page,timeout=15000) {

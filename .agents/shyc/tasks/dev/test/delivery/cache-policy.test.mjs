@@ -14,7 +14,9 @@ import {compilePath} from '../../../check/delivery/_shared/path.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
 import {extractTagAttribute,decodeHtmlAttribute} from '../../../_shared/html/markup.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
+import {cacheNames} from '../../../../../../module/assets/js/pwa/cache-names.js';
 
+const rootCaches=cacheNames('/');
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)),parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/cache-policy-tests');
 let work;
 function write(file,body) {fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);}
@@ -37,12 +39,13 @@ function worker(output,environment={}) {
     self:{location:new URL('https://example.test/sw.js'),
       registration:{active:null,installing:null,waiting:null,addEventListener(){}},clients:{async claim(){}},
       ...environment.self,addEventListener:(name,handler)=>{listeners[name]=handler;}}});
+  context.self.registration.scope='https://example.test/';
   vm.runInContext(fs.readFileSync(path.join(output,'sw.js'),'utf8'),context);
   return {probe:context.probe,listeners,context};
 }
 function cachedWorker(output,respond,environment={},stores=new Map()) {
   const requests=[],key=request=>typeof request==='string'?new URL(request,'https://example.test/').href:request.url;
-  if(!stores.has('sw-content-state'))stores.set('sw-content-state',new Map([
+  if(!stores.has(rootCaches.state))stores.set(rootCaches.state,new Map([
     ['https://example.test/sw-version.json',Response.json({version:'v-fixture',lastAttemptAt:environment.Date?.now()??Date.now()})]
   ]));
   const caches={async keys(){return [...stores.keys()];},async delete(name){return stores.delete(name);},async open(name) {
@@ -95,7 +98,7 @@ function fakeClock() {
 let contentOutput;
 function contentRuntime({clock=fakeClock(),stores=new Map(),respond}={}) {
   contentOutput??=passed(build('content-version'));
-  if(!stores.has('sw-content-state'))stores.set('sw-content-state',new Map([
+  if(!stores.has(rootCaches.state))stores.set(rootCaches.state,new Map([
     ['https://example.test/sw-version.json',Response.json({version:'v-one',lastAttemptAt:clock.Date.now()-300000})]
   ]));
   const registration=new EventTarget();
@@ -124,7 +127,7 @@ before(()=>{
   work=fs.mkdtempSync(path.join(parent,'shycomet-policy-'));
   const source=fs.readFileSync(path.join(root,'module/assets/js/pwa/worker-enable.js.tmpl'),'utf8');
   write(path.join(work,'assets/js/pwa/worker-enable.js.tmpl'),source+
-    '\nglobalThis.probe = {SW_ROUTES,matchesRoutePath,getMatchingRoute,getRequestPathname,isHtmlDocumentRequest,getCacheNameForRoute,warmNavigationUrl,'+
+    '\nglobalThis.probe = {SW_ROUTES,matchesRoutePath,getMatchingRoute,getRequestPathname,isHtmlDocumentRequest,warmNavigationUrl,'+
     'getCurrentGeneration,readContentState,scheduleContentVersionCheck,cancelContentVersionCheck,'+
     'get currentGeneration(){return currentGeneration;},get contentCheckTask(){return contentCheckTask;}};\n');
 });
@@ -444,7 +447,7 @@ test('bucket caching preserves query keys, validates versioned responses and war
   assert.equal(requests.find(request=>new URL(request.url).pathname==='/js/app.hash.js').cache,'default');
   assert.equal(requests.some(request=>['/unvisited/','/data.json','/sw.js'].includes(new URL(request.url).pathname)
     &&!new URL(request.url).search),false,'Page links, versioned assets and off rules must not become asset warmups.');
-  const navigationCache=stores.get(probe.getCacheNameForRoute(probe.getMatchingRoute('/about/'),true));
+  const navigationCache=stores.get(rootCaches.navigation('v-fixture'));
   assert.ok(navigationCache.has('https://example.test/about/?keep=1'));
   const beforeNavigation=requests.length;
   await dispatch(listeners,requestFor('/about/?keep=1',true));
@@ -561,7 +564,7 @@ test('visited navigation fragments stay offline in their own content version',as
   const route=runtime.probe.getMatchingRoute(urls['/articles/']);
   assert.equal(route.bucket,'versioned');
   for(const key of selected)assert.equal(runtime.requests.filter(request=>new URL(request.url).pathname===urls[key]).length,1);
-  const assetCache=runtime.stores.get(runtime.probe.getCacheNameForRoute(route));
+  const assetCache=runtime.stores.get(rootCaches.assets('v-fixture'));
   assert.ok(assetCache.has('https://example.test'+urls['/articles/']));
   assert.ok(assetCache.has('https://example.test'+urls['/articles/tools/']));
   assert.equal(assetCache.has('https://example.test'+urls['/articles-all/']),false);
@@ -573,7 +576,7 @@ test('visited navigation fragments stay offline in their own content version',as
   assert.equal(runtime.requests.length,count,'Offline reload must reuse both the page and its loaded column fragments.');
   await assert.rejects(dispatch(runtime.listeners,requestFor(urls['/articles-all/'])),/Network unavailable/,
     'An unvisited source must remain uncached.');
-  runtime.stores.get('sw-content-state').set('https://example.test/sw-version.json',
+  runtime.stores.get(rootCaches.state).set('https://example.test/sw-version.json',
     Response.json({version:'v-next',lastAttemptAt:Date.now()}));
   const reopened=cachedWorker(output,()=>Response.json('New version'),{},runtime.stores);
   for(const logicalPath of selected)
@@ -636,7 +639,7 @@ test('concurrent navigations return cached or network HTML without waiting for t
   let release;
   const runtime=contentRuntime({respond:request=>new URL(request.url).pathname==='/sw-version.json'?
     new Promise(resolve=>{release=()=>resolve(Response.json('v-two'));}):undefined});
-  runtime.stores.set('nav-html-v-one',new Map([['https://example.test/cached/',
+  runtime.stores.set(rootCaches.navigation('v-one'),new Map([['https://example.test/cached/',
     new Response('Cached page',{headers:{'Content-Type':'text/html'}})]]));
   const first=await navigation(runtime),second=await navigation(runtime,'/other/');
   assert.equal(await first.response.text(),'Cached page');
@@ -646,9 +649,9 @@ test('concurrent navigations return cached or network HTML without waiting for t
   assert.equal(runtime.probe.currentGeneration.version,'v-one');
   release();await Promise.all([first.done,second.done]);
   assert.equal(runtime.probe.currentGeneration.version,'v-two');
-  assert.ok(runtime.stores.has('asset-fingerprint'));
-  assert.deepEqual([...runtime.stores.keys()].filter(name=>/^(nav-html-|asset-versioned-)/.test(name)).sort(),
-    ['asset-versioned-v-two','nav-html-v-two']);
+  assert.ok(runtime.stores.has(rootCaches.fingerprint));
+  assert.deepEqual([...runtime.stores.keys()].filter(rootCaches.isVersioned).sort(),
+    [rootCaches.assets('v-two'),rootCaches.navigation('v-two')]);
   const state=await runtime.probe.readContentState();assert.equal(state.version,'v-two');
   assert.equal(state.lastAttemptAt,runtime.clock.Date.now());
   const third=await navigation(runtime);await third.done;await runtime.clock.tick(30000);
@@ -687,13 +690,13 @@ test('invalid version JSON keeps the old generation, releases the task and obeys
     const runtime=contentRuntime({respond:request=>{
       if(new URL(request.url).pathname==='/sw-version.json')return new Response(body,{headers:{'Content-Type':'application/json'}});
     }});
-    runtime.stores.set('nav-html-v-one',new Map([['https://example.test/cached/',
+    runtime.stores.set(rootCaches.navigation('v-one'),new Map([['https://example.test/cached/',
       new Response('Cached page',{headers:{'Content-Type':'text/html'}})]]));
     const job=await navigation(runtime);await job.done;
     assert.equal(await job.response.text(),'Cached page',body);
     assert.equal(runtime.probe.currentGeneration.version,'v-one',body);
     assert.equal(runtime.probe.contentCheckTask,null);
-    assert.equal(runtime.stores.has('nav-html-v-two'),false,'A failed candidate must not accumulate.');
+    assert.equal(runtime.stores.has(rootCaches.navigation('v-two')),false,'A failed candidate must not accumulate.');
     const again=await navigation(runtime);await again.done;assert.equal(versionRequests(runtime).length,1);
   }
 });
@@ -710,8 +713,8 @@ test('a slow HTML miss does not delay the version check or recreate deleted vers
   assert.equal(versionRequests(runtime).length,1);
   assert.equal(runtime.probe.currentGeneration.version,'v-two');
   release();assert.equal(await (await slow).text(),'Old response');await new Promise(setImmediate);
-  assert.equal(runtime.stores.has('nav-html-v-one'),false);
-  assert.equal(runtime.stores.has('asset-versioned-v-one'),false);
+  assert.equal(runtime.stores.has(rootCaches.navigation('v-one')),false);
+  assert.equal(runtime.stores.has(rootCaches.assets('v-one')),false);
 });
 
 test('program installation cancels in-flight checks and a waiting program permits content updates',async()=>{
@@ -738,26 +741,26 @@ test('program installation cancels in-flight checks and a waiting program permit
 
 test('program activation keeps the final content caches and resets the next background check across restart',async()=>{
   const runtime=contentRuntime(),url='https://example.test/sw-version.json';
-  runtime.stores.set('nav-html-v-one',new Map());
+  runtime.stores.set(rootCaches.navigation('v-one'),new Map());
   const pages=new Map([['https://example.test/cached/',new Response('Cached page',{headers:{'Content-Type':'text/html'}})]]);
   const assets=new Map();
-  runtime.stores.set('nav-html-v-two',pages);
-  runtime.stores.set('asset-versioned-v-two',assets);
+  runtime.stores.set(rootCaches.navigation('v-two'),pages);
+  runtime.stores.set(rootCaches.assets('v-two'),assets);
   const before=await runtime.probe.readContentState();
   let installed;runtime.listeners.install({waitUntil:task=>{installed=task;}});await installed;
   assert.deepEqual(await runtime.probe.readContentState(),before);
   assert.equal(runtime.probe.currentGeneration,null,'Installing must not load or clean content generations.');
   assert.equal(versionRequests(runtime).length,0);
-  assert.ok(runtime.stores.has('nav-html-v-two'),'An active candidate must survive program installation.');
-  runtime.stores.get('sw-content-state').set(url,Response.json({version:'v-two',lastAttemptAt:runtime.clock.Date.now()}));
-  runtime.stores.delete('nav-html-v-one');
+  assert.ok(runtime.stores.has(rootCaches.navigation('v-two')),'An active candidate must survive program installation.');
+  runtime.stores.get(rootCaches.state).set(url,Response.json({version:'v-two',lastAttemptAt:runtime.clock.Date.now()}));
+  runtime.stores.delete(rootCaches.navigation('v-one'));
   const restarted=contentRuntime({stores:runtime.stores,clock:runtime.clock});restarted.control.fail=true;
   let activated;restarted.listeners.activate({waitUntil:task=>{activated=task;}});await activated;
   assert.equal(restarted.requests.length,0,'Activation must not wait on the network.');
   assert.equal(restarted.probe.currentGeneration.version,'v-two');
   assert.deepEqual(await restarted.probe.readContentState(),{version:'v-two',lastAttemptAt:0});
-  assert.equal(runtime.stores.get('nav-html-v-two'),pages);
-  assert.equal(runtime.stores.get('asset-versioned-v-two'),assets);
+  assert.equal(runtime.stores.get(rootCaches.navigation('v-two')),pages);
+  assert.equal(runtime.stores.get(rootCaches.assets('v-two')),assets);
   let release;
   const resumed=contentRuntime({stores:runtime.stores,clock:runtime.clock,respond:request=>
     new URL(request.url).pathname==='/sw-version.json'?new Promise(resolve=>{release=()=>resolve(Response.json('v-three'));}):undefined});
@@ -776,7 +779,7 @@ test('program activation keeps the final content caches and resets the next back
 });
 
 test('re-enabling offline claims clients and recovers the content version on reconnection',async()=>{
-  const runtime=contentRuntime({stores:new Map([['sw-content-state',new Map()]])});
+  const runtime=contentRuntime({stores:new Map([[rootCaches.state,new Map()]])});
   runtime.control.fail=true;
   let claimed=false;
   runtime.context.self.clients.claim=async()=>{claimed=true;};
@@ -794,7 +797,7 @@ test('re-enabling offline claims clients and recovers the content version on rec
 });
 
 test('first installation and later content checks fetch only the version manifest',async()=>{
-  const runtime=contentRuntime({stores:new Map([['sw-content-state',new Map()]])});
+  const runtime=contentRuntime({stores:new Map([[rootCaches.state,new Map()]])});
   runtime.registration.active=null;
   let installation;
   runtime.listeners.install({waitUntil:task=>{installation=task;}});
@@ -810,7 +813,7 @@ test('first installation and later content checks fetch only the version manifes
 
 test('bootstrap JSON failures reject installation without committing a generation',async()=>{
   for(const fault of ['invalid','network','timeout']){
-    const runtime=contentRuntime({stores:new Map([['sw-content-state',new Map()]]),respond:request=>{
+    const runtime=contentRuntime({stores:new Map([[rootCaches.state,new Map()]]),respond:request=>{
       if(new URL(request.url).pathname!=='/sw-version.json')return;
       if(fault==='invalid')return Response.json('');
       if(fault==='network')throw new TypeError('Network unavailable');
@@ -822,7 +825,7 @@ test('bootstrap JSON failures reject installation without committing a generatio
     if(fault==='timeout'){await new Promise(setImmediate);await runtime.clock.tick(10000);}
     await rejected;
     assert.equal((await runtime.probe.readContentState()).version,'');
-    assert.ok(![...runtime.stores.keys()].some(name=>/^(nav-html-|asset-versioned-)/.test(name)));
+    assert.ok(![...runtime.stores.keys()].some(rootCaches.isVersioned));
   }
 });
 
@@ -834,7 +837,7 @@ test('metadata storage errors reject installation instead of treating unknown st
       fetch:async()=>{requests++;throw new Error('Unexpected fetch');},caches:{
       async delete(name){return stores.delete(name);},
       async open(name){
-        if(name==='sw-content-state'&&operation==='open')throw new Error('Storage failed');
+        if(name===rootCaches.state&&operation==='open')throw new Error('Storage failed');
         stores.add(name);return {async match(){throw new Error('Storage failed');}};
       }
     }});

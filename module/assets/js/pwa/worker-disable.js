@@ -1,4 +1,5 @@
-import { isManagedCacheKey } from './cache-names.js';
+import { cacheNames } from './cache-names.js';
+const { isManagedCacheKey } = cacheNames(new URL(self.registration.scope).pathname);
 
 self.addEventListener('install', () => {
     self.skipWaiting();

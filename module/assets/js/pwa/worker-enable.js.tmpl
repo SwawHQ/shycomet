@@ -1,10 +1,5 @@
-import {
-    FINGERPRINT_ASSET_CACHE,
-    CONTENT_STATE_CACHE,
-    NAVIGATION_CACHE_PREFIX,
-    VERSIONED_ASSET_CACHE_PREFIX,
-    shouldDeleteVersionedCache,
-} from './cache-names.js';
+import { cacheNames } from './cache-names.js';
+const names = cacheNames(new URL(self.registration.scope).pathname);
 const CONTENT_VERSION_URL = new URL({{ .version_url | jsonify }}, self.location.origin).href;
 const CONTENT_CHECK_INTERVAL_MS = {{ .content_check_interval_ms }};
 const CONTENT_CHECK_TIMEOUT_MS = 10000;
@@ -89,23 +84,13 @@ function shouldHandleRoute(route) {
     return route && (route.bucket === 'versioned' || route.bucket === 'fingerprinted');
 }
 
-function getCacheNameForRoute(route, navigation = false, version = currentGeneration?.version) {
-    if (!route) return '';
-    if (route.bucket === 'fingerprinted') return FINGERPRINT_ASSET_CACHE;
-    if (route.bucket === 'versioned') {
-        if (!isValidContentVersion(version)) return '';
-        return (navigation ? NAVIGATION_CACHE_PREFIX : VERSIONED_ASSET_CACHE_PREFIX) + version;
-    }
-    return '';
-}
-
 function isValidContentVersion(version) {
     return typeof version === 'string' && version.length > 0 && version.length <= 128
         && version.trim() === version && !/[\u0000-\u001f\u007f]/.test(version);
 }
 
 async function readContentState() {
-    const cache = await caches.open(CONTENT_STATE_CACHE);
+    const cache = await caches.open(names.state);
     const response = await cache.match(CONTENT_VERSION_URL);
     if (!response) return null;
     try {
@@ -117,7 +102,7 @@ async function readContentState() {
 }
 
 async function saveContentState(version, attemptedAt) {
-    const cache = await caches.open(CONTENT_STATE_CACHE);
+    const cache = await caches.open(names.state);
     await cache.put(CONTENT_VERSION_URL, new Response(JSON.stringify({
         version,
         lastAttemptAt: attemptedAt,
@@ -126,18 +111,17 @@ async function saveContentState(version, attemptedAt) {
 
 async function openGeneration(version) {
     const [navigationCache, assetCache] = await Promise.all([
-        caches.open(NAVIGATION_CACHE_PREFIX + version),
-        caches.open(VERSIONED_ASSET_CACHE_PREFIX + version),
+        caches.open(names.navigation(version)),
+        caches.open(names.assets(version)),
     ]);
     return { version, navigationCache, assetCache, warmupTasks: new Map(), pendingColumns: new Map() };
 }
 
 async function cleanupVersionedCaches(generation) {
+    const current = [names.navigation(generation.version), names.assets(generation.version)];
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => shouldDeleteVersionedCache(key,
-        NAVIGATION_CACHE_PREFIX + generation.version,
-        VERSIONED_ASSET_CACHE_PREFIX + generation.version
-    )).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter(key => names.isVersioned(key) && !current.includes(key))
+        .map(key => caches.delete(key)));
 }
 
 function getCurrentGeneration() {
@@ -161,7 +145,7 @@ function getCurrentGeneration() {
 }
 
 async function getCacheForRoute(route, generation, navigation = false) {
-    if (route.bucket === 'fingerprinted') return caches.open(FINGERPRINT_ASSET_CACHE);
+    if (route.bucket === 'fingerprinted') return caches.open(names.fingerprint);
     if (!generation) return null;
     return navigation ? generation.navigationCache : generation.assetCache;
 }
@@ -307,10 +291,7 @@ async function warmAssetUrl(urlValue, signal) {
     const route = getMatchingRoute(pathname);
     if (route?.bucket !== 'fingerprinted') return false;
 
-    const cacheName = getCacheNameForRoute(route);
-    if (!cacheName) return false;
-
-    const cache = await caches.open(cacheName);
+    const cache = await caches.open(names.fingerprint);
     const request = new Request(href, {
         credentials: 'same-origin'
     });
@@ -508,8 +489,8 @@ async function refreshContentVersion(signal) {
     } finally {
         if (!committed) {
             await Promise.all([
-                caches.delete(NAVIGATION_CACHE_PREFIX + version),
-                caches.delete(VERSIONED_ASSET_CACHE_PREFIX + version),
+                caches.delete(names.navigation(version)),
+                caches.delete(names.assets(version)),
             ]).catch(() => { });
         }
     }

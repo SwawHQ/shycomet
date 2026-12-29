@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {waiting} from '../_shared/state.mjs';
+import {cacheScope,waiting} from '../_shared/state.mjs';
 import {builds,visit,update,rootLink,panelState,version,naturallyActivate,observe,quiet,settled} from '../_shared/update.mjs';
 
 export async function check({page,context=page.context(),server,baseUrl,options}) {
@@ -17,13 +17,15 @@ export async function check({page,context=page.context(),server,baseUrl,options}
       const input=document.createElement('textarea');input.id='shyc-unsaved-draft';input.value='An unsaved draft';document.body.append(input);
     });
     const workers=context.serviceWorkers();
-    await server.setRoot(pair.next);await update(page,options.timeout);await settled(page);
+    await server.setRoot(pair.next);
+    const registration=await update(page,options.timeout);
+    await settled(page);
     const program=context.serviceWorkers().find(worker=>!workers.includes(worker));
     assert.ok(program,'The update must start a new worker program.');
-    const readContentState=()=>program.evaluate(async()=>{
-      const response=await(await caches.open('sw-content-state')).match(new URL('/sw-version.json',self.location.href));
+    const readContentState=()=>program.evaluate(async({state,versionURL})=>{
+      const response=await caches.match(versionURL,{cacheName:state});
       return response?.json();
-    });
+    },cacheScope(registration.scope));
     await panelState(reader,'ready');
     events.loads=0;events.navigationRequests=0;readerEvents.loads=0;
     await (await rootLink(page,target)).click();await page.waitForURL(target,{waitUntil:'load'});await waiting(page,options.timeout);

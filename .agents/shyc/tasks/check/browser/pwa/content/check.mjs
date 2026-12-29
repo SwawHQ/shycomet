@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import {waitForState,waiting} from '../_shared/state.mjs';
+import {cacheScope,waitForState,waiting} from '../_shared/state.mjs';
 import {visit,update,version,observe,quiet} from '../_shared/update.mjs';
 import {pageResources,missingResources} from '../_shared/resources.mjs';
 
@@ -22,16 +22,16 @@ async function contentBuilds(options) {
   return {old,next,versions};
 }
 
-async function cacheState(page,urls,resources=[]) {
-  const state=await page.evaluate(async urls=>{
-    const keys=await caches.keys(),navigation=keys.filter(key=>key.startsWith('nav-html-'));
-    const fingerprints=keys.includes('asset-fingerprint')
-      ?(await (await caches.open('asset-fingerprint')).keys()).map(request=>request.url):[];
+async function cacheState(page,names,urls,resources=[]) {
+  const state=await page.evaluate(async({names,urls})=>{
+    const keys=await caches.keys(),navigation=keys.filter(key=>key.startsWith(names.navigation));
+    const fingerprints=keys.includes(names.fingerprint)
+      ?(await (await caches.open(names.fingerprint)).keys()).map(request=>request.url):[];
     const pages=await Promise.all(navigation.map(async key=>({key,
-      cached:await Promise.all(urls.map(async url=>Boolean((await (await caches.open(key)).match(url))?.ok)))
+      cached:await Promise.all(urls.map(async url=>Boolean((await caches.match(url,{cacheName:key}))?.ok)))
     })));
     return {keys,fingerprints,pages};
-  },urls);
+  },{names,urls});
   return {...state,missing:await missingResources(page,resources)};
 }
 
@@ -39,13 +39,15 @@ export async function check({page,context=page.context(),server,baseUrl,options}
   const pair=await contentBuilds(options),target=new URL(options.page,baseUrl).href,from=new URL(options.from,baseUrl).href;
   assert.notEqual(from,target,'Content checks need two different page paths.');
   const timeout=options.timeout??15000,events=observe(page),extra=[];
-  let readerEvents,requests=0,programDirectory,releaseVersion;
+  let readerEvents,requests=0,programDirectory,releaseVersion,versionURL;
   const versionGate=new Promise(resolve=>{releaseVersion=resolve;});
   const holdVersion=async route=>{await versionGate;await route.continue();};
   const temporaryParent=path.join(os.tmpdir(),'swaw/shycomet/content-check');
-  const onRequest=request=>{if(request.serviceWorker()&&new URL(request.url()).pathname==='/sw-version.json')requests++;};
+  const onRequest=request=>{if(request.serviceWorker()&&request.url()===versionURL)requests++;};
   try {
-    await server.setRoot(pair.old);await visit(page,target,timeout);
+    await server.setRoot(pair.old);
+    const registration=await visit(page,target,timeout),names=cacheScope(registration.scope);
+    versionURL=names.versionURL;
     const before=await version(page);assert.equal(before,pair.versions[0],'The panel must show the initial content version.');
     await visit(page,from,timeout);
     const reader=await context.newPage();extra.push(reader);readerEvents=observe(reader);await visit(reader,target,timeout);
@@ -54,11 +56,11 @@ export async function check({page,context=page.context(),server,baseUrl,options}
       window.__shycContentDraft='preserved';
       const input=document.createElement('textarea');input.id='shyc-content-draft';input.value='An unsaved draft';document.body.append(input);
     });
-    const resources=await pageResources(page,baseUrl,pair.versions[0]);
+    const resources=await pageResources(page,names,pair.versions[0]);
     const cachesBefore=await waitForState(async()=>{
-      const value=await cacheState(page,[target,from],resources);
-      return value.pages.some(item=>item.key==='nav-html-'+pair.versions[0]&&item.cached.every(Boolean))
-        &&value.keys.includes('asset-versioned-'+pair.versions[0])&&!value.missing.length?value:null;
+      const value=await cacheState(page,names,[target,from],resources);
+      return value.pages.some(item=>item.key===names.navigation+before&&item.cached.every(Boolean))
+        &&value.keys.includes(names.versioned+before)&&!value.missing.length?value:null;
     },timeout,'The old content and resources must enter their configured caches.');
     const burst=await Promise.all([context.newPage(),context.newPage()]);extra.push(...burst);
     const workers=context.serviceWorkers();assert.equal(workers.length,1,'Content checks need one active SW program.');
@@ -71,7 +73,7 @@ export async function check({page,context=page.context(),server,baseUrl,options}
       // Clock rollback makes one check eligible without guessing the configured interval.
       const now=Date.now.bind(Date);Date.now=()=>now()-24*60*60*1000;
     });
-    await context.route('**/sw-version.json',holdVersion);
+    await context.route(versionURL,holdVersion);
     events.loads=0;readerEvents.loads=0;context.on('request',onRequest);
     await Promise.all([visit(page,from,timeout),visit(burst[0],target,timeout),visit(burst[1],target+'?shyc-content-miss=1',timeout)]);
     assert.equal(await version(burst[0]),before,'Pending content checks must retain the cached page.');
@@ -80,13 +82,12 @@ export async function check({page,context=page.context(),server,baseUrl,options}
     assert.equal(requests,1,'Navigations must finish while one shared version request remains pending.');
     releaseVersion();
     const cachesAfter=await waitForState(async()=>{
-      const value=await cacheState(page,[target,from]),current=pair.versions[1];
-      return value.keys.includes('nav-html-'+current)&&value.keys.includes('asset-versioned-'+current)
-        &&value.keys.filter(key=>key.startsWith('nav-html-')||key.startsWith('asset-versioned-'))
-          .every(key=>key==='nav-html-'+current||key==='asset-versioned-'+current)?value:null;
+      const value=await cacheState(page,names,[target,from]),current=pair.versions[1];
+      const keys=value.keys.filter(key=>key.startsWith(names.navigation)||key.startsWith(names.versioned));
+      return keys.length===2&&keys.includes(names.navigation+current)&&keys.includes(names.versioned+current)?value:null;
     },timeout,'The content check must switch both cache groups and delete old versions.');
     assert.equal(requests,1,'Concurrent navigations must issue only one content-version request.');
-    if(cachesBefore.fingerprints.length)assert.ok(cachesAfter.keys.includes('asset-fingerprint'),'Content changes must preserve the fingerprint cache.');
+    if(cachesBefore.fingerprints.length)assert.ok(cachesAfter.keys.includes(names.fingerprint),'Content changes must preserve the fingerprint cache.');
     for(const url of cachesBefore.fingerprints)assert.ok(cachesAfter.fingerprints.includes(url),'Content changes must retain cached fingerprinted resources.');
     assert.equal(await reader.evaluate(()=>navigator.serviceWorker.controller===window.__shycContentController),true,
       'Content changes must retain the active controller.');
@@ -105,7 +106,7 @@ export async function check({page,context=page.context(),server,baseUrl,options}
     return {page:options.page,from:options.from,before,after,requests,cachesBefore:cachesBefore.keys,cachesAfter:cachesAfter.keys,
       fingerprintedResources:cachesBefore.fingerprints.length,readerPreserved:true,controllerPreserved:true,waitingProgramContentUpdated:true};
   }finally{
-    releaseVersion();await context.unroute('**/sw-version.json',holdVersion);
+    releaseVersion();if(versionURL)await context.unroute(versionURL,holdVersion);
     context.off('request',onRequest);events.stop();readerEvents?.stop();
     await Promise.all(extra.map(tab=>tab.close()));
     if(programDirectory){

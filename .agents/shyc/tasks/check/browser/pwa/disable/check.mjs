@@ -5,16 +5,26 @@ import {insideOutput,localReference} from '../../../../_shared/output.mjs';
 import {readPages} from '../../../../_shared/html/read.mjs';
 import {countWorkerRegistrationScripts,extractExternalScriptSrcs} from '../../../../_shared/html/markup.mjs';
 import {siteLocation} from '../../_shared/location.mjs';
-import {waitForState} from '../_shared/state.mjs';
+import {cacheScope,waitForState} from '../_shared/state.mjs';
 import {visit,observe,quiet} from '../_shared/update.mjs';
 import {pageResources,missingResources} from '../_shared/resources.mjs';
 import {afterPaint,waitForBrowse} from '../../_shared/viewport.mjs';
 
-const managed=key=>['asset-fingerprint','sw-content-state'].includes(key)||['nav-html-','asset-versioned-','sw-program-offline-'].some(prefix=>key.startsWith(prefix));
-const probes=['shyc-unrelated-cache','asset-fingerprint-unrelated','nav-htmlish-unrelated','sw-program-offlineish-unrelated'];
 const storageKey='shyc-disable-probe';
 
-async function read(page) {
+function probeNames({navigation,versioned,fingerprint,state}) {
+  return [navigation+'shyc-probe',versioned+'shyc-probe',fingerprint,state];
+}
+
+function unrelatedProbes(names) {
+  const {scope,prefix,fingerprint,state}=names;
+  const others=[new URL('/',scope).href,new URL('shyc-other/',scope).href].filter(url=>url!==scope);
+  return ['shyc-unrelated-cache','nav-html-shyc-probe','asset-versioned-shyc-probe','asset-fingerprint','sw-content-state',
+    prefix+'nav-htmlish-unrelated',fingerprint+'-unrelated',state+'-unrelated',
+    ...others.flatMap(url=>probeNames(cacheScope(url)))];
+}
+
+async function read(page,probes) {
   return page.evaluate(async({probes,storageKey})=>({
     cacheKeys:await caches.keys(),controller:navigator.serviceWorker.controller?.scriptURL??'',
     registrations:(await navigator.serviceWorker.getRegistrations()).map(registration=>({
@@ -28,7 +38,7 @@ async function read(page) {
   }),{probes,storageKey});
 }
 
-function preserved(state,otherRegistrations,scope) {
+function preserved(state,otherRegistrations,scope,probes) {
   assert.deepEqual(state.probes,probes,'Cleanup must preserve unrelated cache contents and similar cache names.');
   assert.equal(state.local,'local preserved','Cleanup must preserve unrelated localStorage.');
   assert.equal(state.session,'session preserved','Cleanup must preserve unrelated sessionStorage.');
@@ -59,45 +69,49 @@ export async function check({page,server,baseUrl,options}) {
   assert.equal(old.basePath,next.basePath,'Both builds must use the same deployment path.');
   assert.equal(old.route,next.route,'Both builds must use the same page.');
   assert.ok(!old.worker.equals(next.worker),'Enable and disable builds must have different sw.js bytes.');
-  const timeout=options.timeout??15000,href=new URL(old.route,baseUrl).href,scope=baseUrl+old.basePath,events=observe(page);
+  const timeout=options.timeout??15000,href=new URL(old.route,baseUrl).href,events=observe(page);
   try {
-    await server.setRoot(old.root);await visit(page,href,timeout);
+    await server.setRoot(old.root);
+    const {scope}=await visit(page,href,timeout);
+    assert.equal(scope,new URL(old.basePath,baseUrl).href,'The enabled worker must use the deployment scope.');
+    const names=cacheScope(scope),probes=unrelatedProbes(names),managedProbes=probeNames(names);
+    const managed=key=>key===names.fingerprint||key===names.state||key.startsWith(names.navigation)||key.startsWith(names.versioned);
     const controlled=await page.reload({waitUntil:'load'});
     assert.ok(controlled?.ok()&&controlled.fromServiceWorker(),'The enabled worker must control a navigation before cleanup.');
     await waitForBrowse(page);await afterPaint(page);
     const contentVersion=JSON.parse(await fs.readFile(path.join(old.root,'sw-version.json'),'utf8'));
-    const resources=await pageResources(page,baseUrl,contentVersion);
+    const resources=await pageResources(page,names,contentVersion);
     await waitForState(async()=>{
-      const navigation=await page.evaluate(async()=>{
-        const keys=await caches.keys(),nav=keys.filter(key=>key.startsWith('nav-html-'));
-        const counts=await Promise.all(nav.map(async key=>(await (await caches.open(key)).keys()).length));
-        return counts.some(count=>count>0);
-      });
+      const navigation=await page.evaluate(async key=>Boolean((await caches.match(location.href,{cacheName:key}))?.ok),
+        names.navigation+contentVersion);
       return navigation&&!(await missingResources(page,resources)).length;
     },timeout,'The enabled worker must establish real navigation and configured asset caches.');
-    await page.evaluate(async({probes,storageKey})=>{
-      for(const key of ['asset-versioned-shyc-probe','sw-content-state','sw-program-offline-shyc-probe',...probes]) {
+    await page.evaluate(async({keys,storageKey})=>{
+      for(const key of keys) {
         await (await caches.open(key)).put(location.origin+'/shyc-cache-probe',new Response(key));
       }
       localStorage.setItem(storageKey,'local preserved');sessionStorage.setItem(storageKey,'session preserved');
       window.__shycDisableController=navigator.serviceWorker.controller;window.__shycDisableDocument='preserved';
-    },{probes,storageKey});
-    const before=await read(page),rootRegistrations=before.registrations.filter(registration=>registration.scope===scope);
+    },{keys:[...managedProbes,...probes],storageKey});
+    const before=await read(page,probes),rootRegistrations=before.registrations.filter(registration=>registration.scope===scope);
     assert.equal(rootRegistrations.length,1,'The enabled build must register one root-scoped worker.');
     const otherRegistrations=before.registrations.filter(registration=>registration.scope!==scope);
+    const checkPreserved=state=>preserved(state,otherRegistrations,scope,probes);
     events.loads=0;await server.setRoot(next.root);
     await page.evaluate(async scope=>{
       const registration=await navigator.serviceWorker.getRegistration(scope);
       if(!registration)throw new Error('No root worker to update.');await registration.update();
     },scope);
     // Validate the worker independently, before the new page manager can repair it.
-    await waitForState(()=>page.evaluate(async scope=>{
-      const registration=await navigator.serviceWorker.getRegistration(scope);
-      const keys=await caches.keys(),controller=navigator.serviceWorker.controller;
-      return registration?.active?.state==='activated'&&controller===registration.active&&controller!==window.__shycDisableController
-        &&!keys.some(key=>['asset-fingerprint','sw-content-state'].includes(key)||['nav-html-','asset-versioned-','sw-program-offline-'].some(prefix=>key.startsWith(prefix)));
-    },scope),timeout,'The disable worker must take control and remove managed caches before reload.');
-    const worker=await read(page);preserved(worker,otherRegistrations,scope);
+    await waitForState(async()=>{
+      const keys=await page.evaluate(async scope=>{
+        const registration=await navigator.serviceWorker.getRegistration(scope),controller=navigator.serviceWorker.controller;
+        return registration?.active?.state==='activated'&&controller===registration.active&&controller!==window.__shycDisableController
+          ?await caches.keys():null;
+      },scope);
+      return keys&&!keys.some(managed);
+    },timeout,'The disable worker must take control and remove managed caches before reload.');
+    const worker=await read(page,probes);checkPreserved(worker);
     assert.equal(await page.evaluate(()=>window.__shycDisableDocument),'preserved','Worker cleanup must keep the open document.');
     assert.equal(events.loads,0,'Worker cleanup must not reload the reading page.');
     assert.equal(page.url(),href,'Worker cleanup must preserve the reading URL.');
@@ -105,22 +119,22 @@ export async function check({page,server,baseUrl,options}) {
       'Worker cleanup must leave its registration for the page manager to unregister.');
 
     // Recreate managed caches: the manager must also clean without worker repair.
-    await page.evaluate(async()=>{
-      for(const key of ['nav-html-shyc-manager-probe','asset-versioned-shyc-manager-probe','asset-fingerprint','sw-content-state','sw-program-offline-shyc-manager-probe'])
+    await page.evaluate(async keys=>{
+      for(const key of keys)
         await (await caches.open(key)).put(location.origin+'/shyc-manager-probe',new Response('manager cleanup'));
-    });
+    },managedProbes);
     const response=await page.reload({waitUntil:'load'});
     assert.ok(response?.ok(),'The disable page must reload successfully.');
     assert.equal(response.fromServiceWorker(),false,'The disable worker must stop serving cached navigation.');
     await waitForBrowse(page);await afterPaint(page);
     assert.equal(await page.locator('script[src*="sw-manager.disable."]').count(),1,'The reloaded page must use the disable manager.');
     const manager=await waitForState(async()=>{
-      const state=await read(page);
+      const state=await read(page,probes);
       return !state.registrations.some(registration=>registration.scope===scope)&&!state.cacheKeys.some(managed)?state:null;
     },timeout,'The disable manager must unregister the root worker and clear managed caches.');
-    preserved(manager,otherRegistrations,scope);
+    checkPreserved(manager);
     await page.reload({waitUntil:'load'});await waitForBrowse(page);await afterPaint(page);
-    const after=await read(page);preserved(after,otherRegistrations,scope);
+    const after=await read(page,probes);checkPreserved(after);
     assert.equal(after.controller,'','A further reload must have no service worker controller.');
     assert.ok(!after.registrations.some(registration=>registration.scope===scope),'Disable mode must not re-register its root worker.');
     assert.ok(!after.cacheKeys.some(managed),'Disable mode must not recreate managed caches.');

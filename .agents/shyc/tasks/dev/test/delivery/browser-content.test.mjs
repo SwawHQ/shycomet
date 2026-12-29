@@ -60,8 +60,8 @@ test('content releases switch caches once while a program waits without replacin
   assert.equal(state.details.requests,1);assert.equal(state.details.readerPreserved,true);assert.equal(state.details.controllerPreserved,true);
   assert.equal(state.details.waitingProgramContentUpdated,true);
   assert.ok(state.details.fingerprintedResources>0);
-  assert.ok(state.details.cachesAfter.includes('nav-html-'+versions[1]));
-  assert.ok(!state.details.cachesAfter.includes('nav-html-'+versions[0]));
+  assert.ok(state.details.cachesAfter.includes('shycomet:/?nav-html-'+versions[1]));
+  assert.ok(!state.details.cachesAfter.includes('shycomet:/?nav-html-'+versions[0]));
 });
 
 test('content checks reject a program change instead of treating it as a content release',{timeout:15000},()=>{
@@ -79,8 +79,8 @@ test('HTTP immutable resources can use versioned SW caches for offline, content 
   assert.ok(reports.offline.offlineAssets>0);
   assert.ok(Object.values(reports.offline.assetBuckets).every(bucket=>bucket==='versioned'));
   assert.equal(reports.content.fingerprintedResources,0);
-  assert.ok(reports.content.cachesAfter.includes('asset-versioned-'+versions[1]));
-  assert.ok(!reports.content.cachesAfter.includes('asset-fingerprint'));
+  assert.ok(reports.content.cachesAfter.includes('shycomet:/?asset-versioned-'+versions[1]));
+  assert.ok(!reports.content.cachesAfter.includes('shycomet:/?asset-fingerprint'));
   assert.equal(reports.disable.after.controller,'');
 });
 

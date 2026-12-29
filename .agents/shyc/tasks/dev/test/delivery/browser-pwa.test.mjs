@@ -69,7 +69,7 @@ before(()=>{
   }
   const worker=fs.readFileSync(path.join(root,'module/assets/js/pwa/worker-enable.js.tmpl'),'utf8');
   for(const [name,search,replacement] of [
-    ['fixed-cache','NAVIGATION_CACHE_PREFIX +', "'nav-html-fixed-' +"],
+    ['fixed-cache','names.navigation(', "names.navigation('fixed-' + "],
     ['cached-worker','await self.clients.claim();',"const incorrect = await caches.open('incorrect-worker'); await incorrect.put(self.location.href+'?incorrect-cache-key', await fetch(self.location.href)); await self.clients.claim();"],
     ['enabled-preload','await self.registration.navigationPreload.disable();','await self.registration.navigationPreload.enable();'],
     ['network-only','async function handleNavigationRequest(request) {','async function handleNavigationRequest(request) { await fetch(request);']
@@ -180,7 +180,7 @@ test('real workers cache a controlled navigation and its assets before an offlin
     const state=report(offline(['--page',page,'--trace','--out',path.join(work,'reports')]));
     assert.equal(state.details.initialDocumentCached,false);assert.equal(state.details.controlledNavigation,true);
     assert.equal(state.details.offlineDocument,true);assert.equal(state.details.offlineAssets,state.details.assets.length);
-    assert.ok(state.details.assets.length>0);assert.match(state.details.navigationCache,/^nav-html-v\d{14}$/);
+    assert.ok(state.details.assets.length>0);assert.match(state.details.navigationCache,/^shycomet:\/\?nav-html-v\d{14}$/);
     assert.equal(state.details.registration.updateViaCache,'none');assert.equal(state.details.registration.preload.enabled,false);
     if(page!=='/')for(const type of ['css','js'])assert.ok(state.details.assets.some(url=>url.includes('/'+type+'/offline-fixture.')));
   }

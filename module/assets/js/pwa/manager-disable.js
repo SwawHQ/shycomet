@@ -1,7 +1,8 @@
-import { isManagedCacheKey } from './cache-names.js';
+import { cacheNames } from './cache-names.js';
 import { swScope } from '@params';
 
 const SW_SCOPE = swScope;
+const { isManagedCacheKey } = cacheNames(SW_SCOPE);
 
 function supportsServiceWorker() {
     return 'serviceWorker' in navigator;

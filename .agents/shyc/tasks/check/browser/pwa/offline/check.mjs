@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {afterPaint,waitForBrowse} from '../../_shared/viewport.mjs';
-import {waitForState} from '../_shared/state.mjs';
+import {cacheScope,waitForState} from '../_shared/state.mjs';
 import {pageResources,missingResources} from '../_shared/resources.mjs';
 
-async function cacheState(page,assets,worker) {
-  const state=await page.evaluate(async worker=>{
-    const keys=await caches.keys(),navigation=keys.filter(key=>key.startsWith('nav-html-'));
+async function cacheState(page,assets,worker,names) {
+  const state=await page.evaluate(async({worker,names})=>{
+    const keys=await caches.keys(),navigation=keys.filter(key=>key.startsWith(names.navigation));
     const pages=await Promise.all(navigation.map(async key=>({key,cached:Boolean((await (await caches.open(key)).match(location.href))?.ok)})));
     const cachedWorkers=[],cachedVersions=[],script=new URL(worker);
     for(const key of keys)for(const request of await (await caches.open(key)).keys()) {
       const url=new URL(request.url);
       if(url.origin===script.origin&&url.pathname===script.pathname)cachedWorkers.push(key);
-      if(key!=='sw-content-state'&&url.href===new URL('sw-version.json',script).href)cachedVersions.push(key);
+      if(key!==names.state&&url.href===names.versionURL)cachedVersions.push(key);
     }
     return {keys,pages,cachedWorkers,cachedVersions};
-  },worker);
+  },{worker,names});
   return {...state,missing:await missingResources(page,assets)};
 }
 
@@ -44,19 +44,20 @@ export async function check({page,baseUrl,options}) {
     assert.equal(new URL(registration.worker).origin,new URL(baseUrl).origin,'The worker must belong to the local site.');
     assert.equal(registration.updateViaCache,'none','Worker update checks must bypass the HTTP cache.');
     if(registration.preload)assert.equal(registration.preload.enabled,false,'Cache-first navigation must keep navigation preload disabled.');
-    const initialDocumentCached=(await cacheState(page,[],registration.worker)).pages.some(value=>value.cached);
+    const names=cacheScope(registration.scope),readCaches=assets=>cacheState(page,assets,registration.worker,names);
+    const initialDocumentCached=(await readCaches([])).pages.some(value=>value.cached);
     const controlled=await page.reload({waitUntil:'load'});
     assert.ok(controlled?.ok()&&controlled.fromServiceWorker(),'A controlled navigation must load through the worker.');
     await waitForBrowse(page);await afterPaint(page);
     const workerResponse=await context.request.get(registration.worker);
     assert.ok(workerResponse.ok(),'The active worker script must be available.');
     assert.equal(workerResponse.headers()['cache-control'],'no-cache, max-age=0, must-revalidate','The worker script must revalidate on every request.');
-    const versionResponse=await context.request.get(new URL('sw-version.json',registration.worker).href);
+    const versionResponse=await context.request.get(names.versionURL);
     assert.ok(versionResponse.ok(),'The content version JSON must be available.');
     assert.equal(versionResponse.headers()['cache-control'],'no-cache, max-age=0, must-revalidate','The content version JSON must revalidate on every request.');
     const contentVersion=await versionResponse.json();
     assert.ok(typeof contentVersion==='string'&&contentVersion.trim(),'The content version JSON must identify the current content.');
-    const resources=await pageResources(page,baseUrl,contentVersion);
+    const resources=await pageResources(page,names,contentVersion);
     assert.ok(resources.length>0,'The first page must load local CSS or JS.');
     assert.deepEqual(resources.filter(resource=>resource.bucket==='off').map(resource=>new URL(resource.url).pathname),[],
       'Full offline CSS/JS coverage requires SW caching; off resources are unavailable after clearing the HTTP cache.');
@@ -64,13 +65,13 @@ export async function check({page,baseUrl,options}) {
     let before;
     try {
       before=await waitForState(async()=>{
-        const state=await cacheState(page,resources,registration.worker);
+        const state=await readCaches(resources);
         return state.pages.length===1&&state.pages[0].cached&&!state.missing.length?state:null;
       },timeout,'The controlled page and its CSS/JS must enter their configured caches before going offline.');
     }catch(error){
-      error.details=await cacheState(page,resources,registration.worker);throw error;
+      error.details=await readCaches(resources);throw error;
     }
-    assert.equal(before.pages[0].key,'nav-html-'+contentVersion,'The navigation cache must carry the content version.');
+    assert.equal(before.pages[0].key,names.navigation+contentVersion,'The navigation cache must carry the content version.');
     assert.deepEqual(before.cachedWorkers,[],'The worker script must never enter Cache Storage.');
     assert.deepEqual(before.cachedVersions,[],'The content version JSON must not enter content caches.');
     // Remove HTTP cache as an alternative source of offline CSS/JS. Cache Storage stays intact.
@@ -90,7 +91,7 @@ export async function check({page,baseUrl,options}) {
     assert.ok(await page.getByRole('main').isVisible(),'The offline page must render its main content.');
     assert.deepEqual(failures,[],'Cached CSS/JS must not fail during offline reload.');
     for(const url of assets)assert.deepEqual(responses.get(url),{ok:true,worker:true},'Offline CSS/JS must come from the worker: '+new URL(url).pathname);
-    const after=await cacheState(page,resources,registration.worker);
+    const after=await readCaches(resources);
     assert.deepEqual(after.cachedWorkers,[],'Offline reload must not cache the worker script.');
     assert.deepEqual(after.cachedVersions,[],'Offline reload must not cache the content version JSON.');
     assert.deepEqual(errors,[],'The first visit and offline reload must not raise uncaught errors.');
