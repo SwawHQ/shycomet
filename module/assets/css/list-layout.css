@@ -16,8 +16,8 @@
 }
 
 .item-list {
-    --item-row-gap: 0.08rem;
-    row-gap: var(--item-row-gap);
+    /* 主题可在 :root 设置 --item-row-gap，默认只用条目自身的行高。 */
+    row-gap: var(--item-row-gap, 0rem);
 }
 
 /* 独立列表由条目撑开。页面列仍使用各自的列宽。 */

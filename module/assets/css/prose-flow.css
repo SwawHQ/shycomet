@@ -1,0 +1,170 @@
+.prose {
+    /* 在自然行间留白之上，每档增加 4/15 rem。 */
+    --prose-step: calc(4rem / 15);
+    --prose-compact-gap: calc(2 * var(--prose-step));
+    --prose-paragraph-gap: calc(3 * var(--prose-step));
+    --prose-section-gap: calc(4 * var(--prose-step));
+    --prose-h2-before: calc(44rem / 15);
+    --prose-h2-after: calc(44rem / 15);
+    --prose-h3-before: var(--prose-section-gap);
+    --prose-h3-after: var(--prose-section-gap);
+    --prose-edge-compensation: calc((var(--column-line-height) - 1) * 0.5rem);
+    --prose-block-gap: calc(var(--prose-paragraph-gap) + var(--prose-edge-compensation));
+}
+
+.article.prose,
+.prose.preferences-body {
+    --prose-h2-before: var(--prose-section-gap);
+    --prose-h2-after: var(--prose-section-gap);
+    --prose-h3-after: var(--prose-step);
+}
+
+.prose.collection-body {
+    --prose-h2-before: 1.6rem;
+    --prose-h2-after: 0.55rem;
+    --prose-h3-before: 1.1rem;
+    --prose-h3-after: 0.4rem;
+}
+
+.prose :is(p, ul, ol, li) {
+    margin: 0 0 var(--prose-paragraph-gap);
+}
+
+.prose :is(ul, ol) :is(ul, ol) {
+    margin-block-start: var(--prose-paragraph-gap);
+}
+
+.prose h1 {
+    margin: 0 0 calc(52rem / 15);
+}
+
+.prose.collection-body > h1.column-heading {
+    margin-block-end: 0.55rem;
+}
+
+.prose h2 {
+    margin: var(--prose-h2-before) 0 var(--prose-h2-after);
+}
+
+.prose h3 {
+    margin: var(--prose-h3-before) 0 var(--prose-h3-after);
+}
+
+.prose h4 {
+    margin: var(--prose-section-gap) 0 calc(2rem / 15);
+}
+
+.prose:is(.article, .collection-body, .preferences-body) h4,
+.prose :is(h5, h6) {
+    margin: var(--prose-section-gap) 0 var(--prose-step);
+}
+
+.prose hr {
+    margin: calc(var(--prose-section-gap) + var(--prose-edge-compensation)) 0;
+}
+
+.prose blockquote,
+.prose table:where(:not(.chroma, .chroma *)),
+.prose :is(pre, .highlight),
+.prose img:not(.md-inline-image),
+.prose p:where(:has(img:not(.md-inline-image))) {
+    margin: var(--prose-block-gap) 0;
+}
+
+/* 无文字行框的一侧补半行留白。图片判断不增加选择器权重。 */
+:is(blockquote, table, pre, .highlight, figure, p:where(:has(img:not(.md-inline-image)))) {
+    .prose h2 + & {
+        margin-block-start: calc(var(--prose-h2-after) + var(--prose-edge-compensation));
+    }
+
+    .prose & + h2 {
+        margin-block-start: calc(var(--prose-h2-before) + var(--prose-edge-compensation));
+    }
+
+    .prose h3 + & {
+        margin-block-start: calc(var(--prose-h3-after) + var(--prose-edge-compensation));
+    }
+
+    .prose & + h3 {
+        margin-block-start: calc(var(--prose-h3-before) + var(--prose-edge-compensation));
+    }
+
+    .prose & + & {
+        margin-block-start: calc(var(--prose-block-gap) + var(--prose-edge-compensation));
+    }
+}
+
+.prose .md-caption {
+    /* 抵消图片下外距，只补足小字号图注在行框内少留的部分。 */
+    --caption-gap: calc(var(--prose-edge-compensation) * (1 - var(--caption-scale)));
+    margin-block: calc(var(--caption-gap) - var(--prose-block-gap)) var(--prose-paragraph-gap);
+}
+
+.prose .md-spacer {
+    margin-block: calc(0rem - var(--prose-block-gap) - var(--prose-edge-compensation)) var(--prose-paragraph-gap);
+}
+
+/* 文章首块、子列表和引用内的相邻段落使用紧凑间距。 */
+.article.prose > :first-child,
+.article.prose li > :where(ul, ol),
+.article.prose blockquote > * + * {
+    --flow-gap: var(--prose-compact-gap);
+}
+
+/* 文章与嵌套正文只在后一块留间距，各层独立计算。 */
+.article.prose,
+.article.prose :where(li, details, blockquote, .footnotes) {
+    > * {
+        --flow-gap: var(--prose-paragraph-gap);
+        --flow-before: 0rem;
+        --flow-after: 0rem;
+    }
+
+    > :is(p, h2, h3, h4, h5, h6, ul, ol, dl, img, figure, pre, .highlight, table, blockquote, hr, details, .footnotes) {
+        margin-block: calc(var(--flow-gap) + var(--flow-before) + var(--flow-after)) 0;
+    }
+
+    > :is(h3, h4, h5, h6) + * {
+        --flow-gap: var(--prose-step);
+    }
+
+    > :is(h2, hr) + *,
+    > :is(h2, h3, h4, h5, h6, hr, .footnotes) {
+        --flow-gap: var(--prose-section-gap);
+    }
+}
+
+.article.prose :is(pre, .highlight, table, blockquote, img, figure, hr, .footnotes, p:where(:has(img:not(.md-inline-image)))) {
+    --flow-before: var(--prose-edge-compensation);
+
+    &:not(.footnotes) + * {
+        --flow-after: var(--prose-edge-compensation);
+    }
+}
+
+.article.prose p.md-caption {
+    margin-block-start: var(--caption-gap);
+}
+
+/* 空白短代码占一段的间隔，后一块仍按自身规则留白。 */
+.article.prose .md-spacer {
+    margin-block: 0;
+    block-size: calc(var(--flow-gap) + var(--flow-after));
+}
+
+.article.prose :is(ul, ol) > li {
+    margin-block: 0;
+}
+
+.article.prose li + li {
+    margin-block: var(--prose-compact-gap) 0;
+}
+
+.article.prose :is(ul, ol):has(> li > p) > li + li {
+    margin-block-start: var(--prose-paragraph-gap);
+}
+
+.article.prose li > p:first-child,
+.article.prose :is(blockquote, .footnotes) > :first-child {
+    margin-block-start: 0;
+}

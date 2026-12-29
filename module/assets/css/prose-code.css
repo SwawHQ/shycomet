@@ -1,5 +1,4 @@
 .prose :is(pre, .highlight) {
-    margin: var(--prose-block-gap) 0;
     direction: ltr;
     text-align: start;
     unicode-bidi: isolate;

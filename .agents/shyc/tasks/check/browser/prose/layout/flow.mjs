@@ -13,63 +13,105 @@ const blocks={
   pre:'<pre><code>Plain code.</code></pre>'
 };
 const framed=['image','linked','responsive','quote','table','code','pre'];
+const pairs=[
+  ...['h2','h3'].flatMap(heading=>Object.keys(blocks).map(name=>[heading,name])),
+  ...['paragraph',...framed].flatMap(left=>framed.map(right=>[left,right]))
+];
+const {paragraph,pre,table}=blocks;
+const spacer='<div class="md-spacer" aria-hidden="true"></div>';
+const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`)+blocks[right]).join('')
+  +blocks.image+'<p class="md-caption">Caption</p>'
+  +paragraph+'<hr>'+paragraph
+  +'<blockquote>'+pre+table+'</blockquote>'
+  +'<details open><summary>Details</summary><h3>Heading</h3>'+paragraph+'<h3>Heading</h3>'+pre+'</details>'
+  +paragraph+spacer+paragraph+pre+spacer+paragraph;
+
+function measureFlow(original,{kind,size,html,pairs}) {
+  const root=document.documentElement,rootSize=root.style.fontSize;
+  const prose=document.createElement(kind==='article'?'article':'div');
+  prose.className=kind==='plain'?'prose':'prose '+kind;
+  prose.style.inlineSize=original.style.inlineSize;
+  prose.innerHTML=html;
+  original.replaceWith(prose);
+  try {
+    root.style.fontSize=size+'px';
+    // 用浏览器解析主题的 rem 和 calc()，避免以默认字号的像素值作比较。
+    const probe=document.createElement('span');
+    prose.append(probe);
+    const length=name=>{
+      probe.style.paddingTop='var(--prose-'+name+')';
+      return parseFloat(getComputedStyle(probe).paddingTop);
+    };
+    const spacing={h2:length('h2-after'),h3:length('h3-after'),edge:length('edge-compensation'),
+      paragraph:length('paragraph-gap'),section:length('section-gap'),compact:length('compact-gap')};
+    const gap=(a,b=a.nextElementSibling)=>b.getBoundingClientRect().top-a.getBoundingClientRect().bottom;
+    // 每对样本都是正文的直接子元素，不能用 section 隔开。
+    const gaps=[],adjacent=[];
+    pairs.forEach(([left,right],index)=>{
+      const actual=gap(prose.children[2*index]);
+      if(left==='h2'||left==='h3')gaps.push({sample:left+'-'+right,actual});
+      else adjacent.push({pair:left+'-'+right,gap:actual});
+    });
+    const hr=prose.querySelector('hr'),caption=prose.querySelector('p.md-caption');
+    const [spacer,codeSpacer]=prose.querySelectorAll('.md-spacer');
+    const article=kind==='article'?{
+      beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
+      quote:gap(prose.querySelector('blockquote > pre')),
+      detailsText:gap(prose.querySelector('details > h3')),
+      detailsCode:gap(prose.querySelector('details > h3:last-of-type')),
+      spacer:gap(spacer.previousElementSibling,spacer.nextElementSibling),
+      codeSpacer:gap(codeSpacer.previousElementSibling,codeSpacer.nextElementSibling)
+    }:null;
+    return {kind,size,spacing,gaps,adjacent,article,captionGap:gap(caption.previousElementSibling),
+      images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
+        margin:getComputedStyle(image).marginBlock,
+        offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
+      })),fonts:Object.fromEntries(['blockquote p','td','pre code','p.md-caption'].map(selector=>
+        [selector,parseFloat(getComputedStyle(prose.querySelector(selector)).fontSize)]))};
+  } finally {
+    prose.replaceWith(original);
+    root.style.fontSize=rootSize;
+  }
+}
 
 export async function checkFlow(page) {
-  const original=await page.locator('.prose').evaluate(node=>({html:node.innerHTML,classes:node.className}));
-  const rootSize=await page.evaluate(()=>document.documentElement.style.fontSize),results=[];
-  try {
-    await page.locator('.prose').evaluate((prose,blocks)=>{
-      prose.innerHTML=['h2','h3'].flatMap(heading=>Object.entries(blocks).map(([name,html])=>
-        `<section data-flow="${heading}-${name}"><${heading}>Heading</${heading}>${html}</section>`)).join('')
-        +'<span class="md-caption">Caption</span>';
-    },blocks);
-    await page.locator('.prose').evaluate((prose,{blocks,framed})=>{
-      prose.insertAdjacentHTML('beforeend',framed.map(name=>
-        `<section data-adjacent="paragraph-${name}">${blocks.paragraph}${blocks[name]}</section>`).join('')
-        +framed.flatMap(left=>framed.map(right=>
-          `<section data-adjacent="${left}-${right}">${blocks[left]}${blocks[right]}</section>`)).join(''));
-    },{blocks,framed});
-    for(const collection of [false,true])for(const size of [15,20]) {
-      const state=await page.locator('.prose').evaluate((prose,{collection,size})=>{
-        prose.classList.toggle('collection-body',collection);
-        document.documentElement.style.fontSize=size+'px';
-        return {collection,size,gaps:[...prose.querySelectorAll('[data-flow]')].map(section=>{
-          const [heading,block]=section.children;
-          return {sample:section.dataset.flow,
-            actual:block.getBoundingClientRect().top-heading.getBoundingClientRect().bottom};
-        }),adjacent:[...prose.querySelectorAll('[data-adjacent]')].map(section=>{
-          const [a,b]=section.children;
-          return {pair:section.dataset.adjacent,gap:b.getBoundingClientRect().top-a.getBoundingClientRect().bottom};
-        }),images:[...prose.querySelectorAll('[data-flow] img:not(.md-inline-image)')].map(image=>({
-          margin:getComputedStyle(image).marginBlock,
-          offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
-        })),fonts:Object.fromEntries(['blockquote p','td','pre code','.md-caption'].map(selector=>
-          [selector,parseFloat(getComputedStyle(prose.querySelector(selector)).fontSize)]))};
-      },{collection,size});
+  const results=[];
+  for(const kind of ['article','collection-body','preferences-body','plain']) {
+    for(const size of [15,20]) {
+      const state=await page.locator('.prose').evaluate(measureFlow,{kind,size,html,pairs});
+      const {spacing,article}=state;
+      const {edge,paragraph,section,compact}=spacing;
       for(const image of state.images)assert.deepEqual(image,state.images[0],
         'Responsive and ordinary images must share their paragraph spacing.');
+      const captionGap=edge*(1-state.fonts['p.md-caption']/size);
+      assert.ok(Math.abs(state.captionGap-captionGap)<1,
+        'Caption spacing must compensate for its smaller line box: '+JSON.stringify({kind,size,actual:state.captionGap,expected:captionGap}));
       for(const gap of state.gaps) {
         const [heading,name]=gap.sample.split('-');
-        const paragraph=state.gaps.find(item=>item.sample===heading+'-paragraph');
-        const extra=gap.actual-paragraph.actual;
-        assert.ok(['paragraph','inline'].includes(name)?Math.abs(extra)<1:extra>=size*.25&&extra<=size*.5,
-          'Heading spacing must compensate for text line boxes next to blocks: '+JSON.stringify({...gap,extra,collection,size}));
+        const text=name==='paragraph'||name==='inline';
+        const expected=spacing[heading]+(text?0:edge);
+        const extra=gap.actual-state.gaps.find(item=>item.sample===heading+'-paragraph').actual;
+        assert.ok(Math.abs(gap.actual-expected)<1&&(text?Math.abs(extra)<1:extra>=size*.25&&extra<=size*.5),
+          'Heading spacing must compensate for text line boxes next to blocks: '+JSON.stringify({...gap,expected,extra,kind,size}));
       }
       for(const pair of state.adjacent) {
-        const reference=state.adjacent.find(item=>item.pair===(pair.pair.startsWith('paragraph-')?'paragraph-code':'quote-code'));
-        assert.ok(Math.abs(pair.gap-reference.gap)<1,
-          'Paragraph and block spacing must match equivalent pairs: '+JSON.stringify({...pair,reference,collection,size}));
+        const expected=paragraph+(pair.pair.startsWith('paragraph-')?edge:2*edge);
+        assert.ok(Math.abs(pair.gap-expected)<1,
+          'Paragraph and block spacing must match equivalent pairs: '+JSON.stringify({...pair,expected,kind,size}));
+      }
+      if(article) {
+        const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
+          detailsText:spacing.h3,detailsCode:spacing.h3+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge};
+        for(const [sample,actual] of Object.entries(article))assert.ok(Math.abs(actual-expected[sample])<1,
+          'Article spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],size}));
       }
       results.push(state);
     }
-    for(const collection of [false,true]) {
-      const [small,large]=results.filter(result=>result.collection===collection);
-      for(const selector of Object.keys(small.fonts))assert.ok(Math.abs(large.fonts[selector]/small.fonts[selector]-20/15)<.01,
-        'Prose fonts must scale with the base size: '+selector);
-    }
-    return results;
-  } finally {
-    await page.locator('.prose').evaluate((node,original)=>{node.innerHTML=original.html;node.className=original.classes;},original);
-    await page.evaluate(size=>document.documentElement.style.fontSize=size,rootSize);
+    const [small,large]=results.filter(result=>result.kind===kind);
+    for(const selector of Object.keys(small.fonts))assert.ok(Math.abs(large.fonts[selector]/small.fonts[selector]-20/15)<.01,
+      'Prose fonts must scale with the base size: '+selector+' ('+kind+')');
+    for(const name of Object.keys(small.spacing))assert.ok(Math.abs(large.spacing[name]-small.spacing[name]*20/15)<1,
+      'Prose spacing must scale with the base size: '+name+' ('+kind+')');
   }
+  return results;
 }
