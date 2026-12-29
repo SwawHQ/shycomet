@@ -4,24 +4,23 @@
     unicode-bidi: isolate;
 }
 
-.prose .highlight {
-    overflow: hidden;
+.prose .highlight,
+.prose pre {
     max-width: 100%;
     color: var(--code-block-text);
     background: var(--code-block-bg);
     border: 1px solid var(--code-block-border);
+}
+
+.prose .highlight {
+    overflow: hidden;
     border-radius: 4px;
 }
 
 .prose pre {
-    overflow-x: auto;
-    overflow-y: hidden;
-    max-width: 100%;
+    overflow: auto hidden;
     box-sizing: border-box;
-    padding: 2px 2px;
-    color: var(--code-block-text);
-    background: var(--code-block-bg);
-    border: 1px solid var(--code-block-border);
+    padding: 2px;
     line-height: 1.55;
     overscroll-behavior-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -32,7 +31,6 @@
 .prose .highlight pre {
     margin: 0;
     border: 0;
-    border-radius: 0;
 }
 
 .prose pre code {
@@ -40,13 +38,8 @@
     min-width: 100%;
     box-sizing: border-box;
     padding: 0.065rem 0.33rem 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
     font-size: calc(14rem / 15);
-    color: inherit;
 }
-
 
 .prose .chroma {
     color: var(--code-block-text);

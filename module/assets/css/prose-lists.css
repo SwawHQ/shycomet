@@ -28,10 +28,6 @@
     margin-inline-start: 1.4em;
 }
 
-.prose li:last-child {
-    margin-bottom: 0;
-}
-
 /* 复选框占用圆点的位置。多段列表会把首行包在 p 中。 */
 .prose ul > li:has(> input[type="checkbox"]:first-child, > p:first-child > input[type="checkbox"]:first-child)::marker {
     color: transparent;
