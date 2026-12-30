@@ -34,7 +34,9 @@ before(async()=>{
     const png=await page.evaluate(n=>{const c=document.createElement('canvas');c.width=[600,240,800][n%3];c.height=[400,640,200][n%3];const x=c.getContext('2d');const g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,'#18434a');g.addColorStop(1,'#ded6b2');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);return c.toDataURL().split(',')[1];},n);
     write(path.join(content,`wall-source/item-${n}/cover.png`),Buffer.from(png,'base64'));
    }
-   for(const suffix of ['', '.zh','.ar'])write(path.join(content,`wall-source/item-${n}/index${suffix}.md`),'---\ntitle: Wall item '+n+' with a deliberately long title\nurl: p/wall-item-'+n+'/\ndate: 2026-10-'+String(20-n).padStart(2,'0')+'\nlayout: page-article-norss\nparams:\n  slots: [breadcrumb]\n'+(n===2?'  wall: {kind: video}\n':'')+'---\nFixture body.\n');
+   // Item 1 has a later local clock reading than item 0, but an earlier instant.
+   const date=n===1?'2026-10-20T01:00:00+08:00':'2026-10-'+String(20-n).padStart(2,'0');
+   for(const suffix of ['', '.zh','.ar'])write(path.join(content,`wall-source/item-${n}/index${suffix}.md`),'---\ntitle: Wall item '+n+' with a deliberately long title\nurl: p/wall-item-'+n+'/\ndate: '+date+'\nlayout: page-article-norss\nparams:\n  slots: [breadcrumb]\n'+(n===2?'  wall: {kind: video}\n':'')+'---\nFixture body.\n');
   }
  }finally{await browser.close();}
  for(const suffix of ['', '.zh','.ar']) {

@@ -194,6 +194,27 @@ test('meta controls article metadata, chapters and schema independently of bread
   } finally {write(file,original);}
 });
 
+test('collection and breadcrumb dates sort by instant across time zones',()=>{
+  const root=path.join(source,'content/timeline'),destination=path.join(work,'zones');
+  try {
+    write(path.join(root,'_index.md'),directoryPage('Timeline'));
+    for(const [name,date] of [['early','2026-01-02T01:00:00+08:00'],['late','2026-01-01T23:00:00Z']]) {
+      write(path.join(root,name,'_index.md'),directoryPage(name));
+      write(path.join(root,'post-'+name+'.md'),article(name,'lastmod: '+date));
+      write(path.join(root,name,'item.md'),article('child-'+name,'lastmod: '+date));
+    }
+    passed(build(source,destination));
+    const data=readBreadcrumbData(read('p/child-early','index.html',destination),{directory:destination});
+    assert.equal(data.error,'');
+    const expected=['/p/late/','/p/early/','/timeline/late/','/timeline/early/'];
+    assert.deepEqual(data.columns['/timeline/'].rows.map(row=>row.href),expected);
+    const main=extractBlocks(read('timeline','index.html',destination),'main')[0].inner;
+    const rows=extractBlocks(main,'div',tag=>/\bdata-list-item\b/.test(tag));
+    assert.deepEqual(rows.map(row=>extractTagAttribute(extractStartTags(row.inner,'a')[0],'href')),expected);
+    assert.match(main,/2026-01-02/,'Keep the original calendar date for display');
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
 test('ancestor fragments change only when descendant counts or dates reorder the column',()=>{
   const root=path.join(source,'content/rank-catalog'),column='/rank-catalog/';
   const add=(section,id,date)=>write(path.join(root,section,id+'.md'),article('Rank '+id,

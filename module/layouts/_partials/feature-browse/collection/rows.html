@@ -16,7 +16,7 @@
 {{- range $row := $rows -}}
   {{- $node := $row.node -}}
   {{- if and $wall (eq $row.kind "page") -}}
-    {{- $row = merge $row (dict "sort_date" ($node.Date.Format "20060102150405") "date_text" ($node.Date.Format "2006-01-02")) -}}
+    {{- $row = merge $row (dict "sort_date" ($node.Date.UTC.Format "20060102150405") "date_text" ($node.Date.Format "2006-01-02")) -}}
   {{- end -}}
   {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" $node "defaults" $iconDefaults "kind" (cond (eq $row.kind "page") "file" "folder")) -}}
   {{- /* Wall cards share these rows with the breadcrumb but always mark folders. */ -}}
