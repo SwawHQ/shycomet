@@ -1,7 +1,7 @@
 ---
 title: 搜索：怎么设置搜索范围？
 date: 2026-11-17
-lastmod: 2026-12-13
+lastmod: 2026-12-29
 url: p/search-scope/
 description: 选择搜索收录的页面和正文范围，并重新生成索引。
 ---
@@ -61,9 +61,13 @@ shyc server  #启动本地预览并建立搜索索引
 
 ## 减少搜索片段文件
 
-在 `assets/deploy/settings.toml` 的 `[pagefind]` 下设置 `max_fragments`。默认值 `0` 让每个收录页面使用一个片段文件。部署文件数接近平台上限时，可改为 `1000`，让 Pagefind 为每种语言最多生成 1,000 个片段文件。
+在 `assets/deploy/settings.toml` 的 `[pagefind]` 下设置 `max_fragments`。默认值 `0` 表示每个收录页面生成一个片段文件。设为正数时，Pagefind 按语言分别限制片段文件数，收录范围不变。
 
-搜索时会加载命中页面所在的整组片段。长文较多时，可调高上限或恢复为 `0`。shyc 只接受 [`PAGEFIND_MAX_FRAGMENTS`](https://pagefind.app/docs/config-options/#max-fragments) 这一项 Pagefind 环境变量，优先于站点设置。
+部署文件数接近平台上限时，可先按每个片段容纳 10～20 页估算。例如，某种语言收录 1 万页时可试 `1000`，收录 10 万页时可试 `5000`。
+
+显示搜索结果时，浏览器会下载命中页面所在的整个片段。短文较多时可以调低上限，进一步减少文件数。长文较多时，建议保留 `0` 或调高上限。调整后，试搜一个能命中多个栏目的词，比较首批结果的下载量和显示时间。
+
+临时测试可用环境变量 [`PAGEFIND_MAX_FRAGMENTS`](https://pagefind.app/docs/config-options/#max-fragments) 覆盖站点设置。shyc 不读取其他 Pagefind 环境变量。
 
 ## 检查结果
 
