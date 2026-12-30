@@ -3,11 +3,10 @@
 {{ end }}
 
 {{ define "main" }}
-    <h1>404</h1>
-    <p>{{ i18n "notFoundTitle" | default "Page not found" }}</p>
-    <p>{{ i18n "notFoundDesc" | default "This page may not be available in the current language. You can:" }}</p>
-    <ul>
-        <li><a href="{{ .Site.Home.RelPermalink }}">{{ i18n "goHome" | default "Go to this language's homepage" }}</a></li>
+    <div class="not-found">
+        <h1>404</h1>
+        <p>{{ i18n "notFoundTitle" | default "Page not found" }}</p>
+        <p>{{ i18n "notFoundDesc" | default "You can:" }}</p>
         {{- $siteLangs := slice -}}
         {{- range hugo.Sites -}}
             {{- $siteLangs = $siteLangs | append .Language.Lang -}}
@@ -17,15 +16,16 @@
         {{- range sort hugo.Sites "Language.Weight" -}}
             {{- $langHomes = merge $langHomes (dict .Language.Lang .Home.RelPermalink) -}}
         {{- end -}}
-        <li id="try-others"
+        <p id="try-others"
             hidden
             data-site-langs='{{ $siteLangs | jsonify }}'
             data-default-lang="{{ $defaultLang }}"
             data-lang-homes='{{ $langHomes | jsonify }}'>
-            {{ i18n "tryOtherLangs" | default "Try other language versions:" }}
+            {{ i18n "tryOtherLangs" | default "Try this page in another language:" }}
             <span id="alt-lang-links" class="not-found-alt-links"></span>
-        </li>
-    </ul>
+        </p>
+        <p><a href="{{ .Site.Home.RelPermalink }}">{{ i18n "goHome" | default "Return to the homepage in the current language" }}</a></p>
+    </div>
 {{ end }}
 
 {{ define "body-extra" }}

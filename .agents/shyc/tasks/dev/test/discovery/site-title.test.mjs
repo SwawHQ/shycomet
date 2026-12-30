@@ -115,7 +115,7 @@ test('the default language controls shared metadata while language weights only 
       const xDefault=extractStartTags(html,'link').find(tag=>extractTagAttribute(tag,'hreflang')==='x-default');
       assert.equal(extractTagAttribute(xDefault,'href'),'https://example.test/'+defaultPrefix+'plain/','x-default follows defaultContentLanguage.');
       const notFound=read(output,prefix,'404.html');
-      const otherLanguages=extractStartTags(notFound,'li').find(tag=>extractTagAttribute(tag,'id')==='try-others');
+      const otherLanguages=extractStartTags(notFound,'p').find(tag=>extractTagAttribute(tag,'id')==='try-others');
       assert.equal(extractTagAttribute(otherLanguages,'data-default-lang'),'en','404 fallback follows defaultContentLanguage.');
       const manifestLink=extractStartTags(html,'link').find(tag=>extractTagAttribute(tag,'rel')==='manifest');
       const href=extractTagAttribute(manifestLink,'href');manifests.add(href);
