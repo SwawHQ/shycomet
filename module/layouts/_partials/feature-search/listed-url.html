@@ -1,0 +1,4 @@
+{{- if not (partial "system-metadata/has-rendered-html.html" .) -}}
+  {{- return false -}}
+{{- end -}}
+{{- return (partial "./url.html" .) -}}

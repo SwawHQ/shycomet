@@ -37,19 +37,15 @@
       {{- if not ($site.Home.OutputFormats.Get "RSS") -}}{{- errorf "Search RSS source requires homepage RSS output." -}}{{- end -}}
     {{- end -}}
     {{- if $sent -}}{{- continue -}}{{- end -}}
-    {{- $pages := slice -}}
-    {{- if $layouts -}}
-      {{- /* RegularPages uses this language's listed pages and their inherited layouts. */ -}}
-      {{- $pages = where $site.RegularPages "Layout" "in" $layouts -}}
-    {{- else if $rss -}}
-      {{- $pages = partial "system-metadata/rss/entries.html" (partial "system-metadata/rss/candidates.html" $site.Home) -}}
-    {{- end -}}
     {{- $urls := slice -}}
-    {{- range $pages -}}
+    {{- if $layouts -}}
+      {{- /* apply preserves RegularPages order without copying the growing URL slice on every append. */ -}}
+      {{- $pages := where $site.RegularPages "Layout" "in" $layouts -}}
+      {{- $urls = apply $pages "partial" "feature-search/listed-url.html" "." | complement (slice false) -}}
+    {{- else if $rss -}}
       {{- /* RSS entries already passed the HTML check before applying the feed limit. */ -}}
-      {{- if or $rss (partial "system-metadata/has-rendered-html.html" .) -}}
-        {{- $urls = $urls | append (urls.Parse (.OutputFormats.Get "HTML").Permalink).EscapedPath -}}
-      {{- end -}}
+      {{- $pages := partial "system-metadata/rss/entries.html" (partial "system-metadata/rss/candidates.html" $site.Home) -}}
+      {{- $urls = apply $pages "partial" "feature-search/url.html" "." -}}
     {{- end -}}
     {{- $groups = $groups | append (dict "source" $config.source "root" $root "selector" $config.selector "urls" $urls) -}}
   {{- end -}}

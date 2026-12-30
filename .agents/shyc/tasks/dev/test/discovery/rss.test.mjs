@@ -258,6 +258,19 @@ test('layout search keeps listed HTML articles when feeds are limited or disable
   }
 });
 
+test('search preserves escaped paths and selection order across languages',()=>{
+  const file=path.join(source,'content/posts/escaped.md');
+  write(file,'---\ntitle: Escaped\nurl: p/文档/\ndate: 2026-01-15\n---\nArticle.\n');
+  try {
+    for(const sources of [{},rssSources]) {
+      const groups=searchGroups(build(sources===rssSources?'escaped-rss':'escaped-layout','',sources));
+      assert.deepEqual(groups['/base/'].urls,['/base/p/beta/','/base/p/%E6%96%87%E6%A1%A3/','/base/p/alpha/']);
+      assert.deepEqual(groups['/base/zh/'].urls,['/base/zh/p/beta/','/base/zh/p/alpha/']);
+      assert.deepEqual(groups['/base/ar/'].urls,[]);
+    }
+  } finally {fs.rmSync(file);}
+});
+
 test('only rendered search entries enable indexing and WebAssembly for their language',()=>{
   const entry=suffix=>path.join(source,'content/search/_index'+suffix+'.md');
   const configure=(suffix,fields)=>write(entry(suffix),fs.readFileSync(entry(suffix),'utf8').replace('outputs: [HTML]',fields));
