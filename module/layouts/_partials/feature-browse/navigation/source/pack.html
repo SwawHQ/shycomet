@@ -15,7 +15,9 @@
   {{- end -}}
   {{- $entries = $entries | append $source.currentColumn -}}
 {{- end -}}
-{{- $columns := dict -}}
+{{- /* Many source paths can share ancestors. Add each key locally without
+       copying the growing column map on every visit. */ -}}
+{{- $columns := newScratch -}}
 {{- $resources := "" -}}
 {{- range $column := $entries -}}
   {{- $logicalPath := $column.source.logicalPath | default "" -}}
@@ -30,14 +32,15 @@
   {{- if and $resources (ne $resources $base) -}}
     {{- errorf "Build failed: navigation resources for %q use different directories." $ctx.RelPermalink -}}
   {{- end -}}
-  {{- if and (isset $columns $logicalPath) (ne (index $columns $logicalPath) $hash) -}}
+  {{- $previous := $columns.Get $logicalPath -}}
+  {{- if and $previous (ne $previous $hash) -}}
     {{- errorf "Build failed: navigation column %q uses different resources on %q." $logicalPath $ctx.RelPermalink -}}
   {{- end -}}
   {{- $resources = $base -}}
-  {{- $columns = merge $columns (dict $logicalPath $hash) -}}
+  {{- $columns.Set $logicalPath $hash -}}
 {{- end -}}
 {{- $home := $ctx.Site.Home -}}
 {{- /* A default column may intentionally omit the current page. Only expect
        a row for listed articles in a physical parent, never for a section. */ -}}
 {{- $listed := and $ctx.IsPage (ne $default "") (not $ctx.Parent.Params.aggregate) (ne (index ($ctx.Params.build | default dict) "list") "never") -}}
-{{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns "default" $default "listed" $listed "error" (i18n "navigation_load_failed")) -}}
+{{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns.Values "default" $default "listed" $listed "error" (i18n "navigation_load_failed")) -}}

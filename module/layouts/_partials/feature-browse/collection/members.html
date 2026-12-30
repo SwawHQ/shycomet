@@ -10,7 +10,13 @@
   {{- errorf "Article collection %s must reference an ordinary section." $page.RelPermalink -}}
 {{- else -}}
   {{- /* Aggregate sources stay physical so a child view can reference its own ancestor. */ -}}
-  {{- $result = partial "feature-browse/directory/members.html" $target -}}
+  {{- if and hugo.IsServer $config.time_tree -}}
+    {{- /* Sibling time ranges share one physical source and its dependencies
+           during this rebuild. Full builds already share the directory index. */ -}}
+    {{- $result = partialCached "feature-browse/directory/members.html" $target $target.Language.Lang $target.Path -}}
+  {{- else -}}
+    {{- $result = partial "feature-browse/directory/members.html" $target -}}
+  {{- end -}}
   {{- /* Keep each child's members while visiting it. Caching a whole subtree
          one path at a time can evict the shared directory index. */ -}}
   {{- $byChild := newScratch -}}

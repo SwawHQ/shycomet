@@ -409,6 +409,9 @@ test('ordinary ancestors include a nested time tree in counts and feeds without 
 });
 
 test('preview rebuilds update time membership, counts, feeds and source paths',{timeout:90000},async()=>{
+  const refs=path.join(source,'content/d/refs/_index.md'),originalRefs=fs.readFileSync(refs,'utf8');
+  const linked=path.join(source,'content/other/linked.md');
+  write(linked,article('linked','2001-03-01T00:00:00+08:00'));
   const articleFile=path.join(source,'content/d/override.md'),articleOriginal=fs.readFileSync(articleFile,'utf8');
   const rangeFile=path.join(source,'content/archive/a/b/_index.md'),rangeOriginal=fs.readFileSync(rangeFile,'utf8');
   const added=path.join(source,'content/archive/a/new-range');
@@ -442,8 +445,9 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
     }
     throw new Error('Preview did not update: '+last+'\n'+logs);
   }
-  async function state(direct,leaf,count){
+  async function state(direct,leaf,count,hasRef=false){
     const parentRows=await liveRows('archive/a'),childRows=await liveRows('archive/a/b');
+    assert.equal(childRows.some(row=>row.href==='/p/range-linked/'),hasRef);
     assertFolderCount(parseMainRows(await html('archive/a/')),parentRows,'/archive/a/b/',count);
     assert.equal(parentRows.some(row=>row.href==='/p/range-override/'),direct,'Article membership in archive/a for '+leaf);
     assert.equal(childRows.some(row=>row.href==='/p/range-override/'),leaf==='archive/a/b','Article membership in archive/a/b for '+leaf);
@@ -454,9 +458,13 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
     }))).filter(Boolean);
     assert.ok(paths.includes('/'+leaf+'/'));assert.ok(!paths.includes('/'+(leaf==='archive/a'?'archive/a/b':'archive/a')+'/'));
     assert.equal(((await html('archive/a/b/index.xml')).match(/<item>/g)||[]).length,count);
-    assert.equal(((await html('archive/a/index.xml')).match(/<item>/g)||[]).length,5);
+    assert.equal(((await html('archive/a/index.xml')).match(/<item>/g)||[]).length,hasRef?6:5);
   }
   try{
+    await until(()=>state(false,'archive/a/b',4));
+    setRefs(refs,['/d/start','/other/linked']);
+    await until(()=>state(false,'archive/a/b',5,true));
+    write(refs,originalRefs);
     await until(()=>state(false,'archive/a/b',4));
     write(articleFile,articleOriginal.replace('2001-07-01T00:00:00+08:00','2003-07-01T00:00:00+08:00'));
     await until(()=>state(true,'archive/a',3));
@@ -475,7 +483,8 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
       }else server.kill();
       await exited;
     }
-    write(articleFile,articleOriginal);write(rangeFile,rangeOriginal);
+    write(articleFile,articleOriginal);write(rangeFile,rangeOriginal);write(refs,originalRefs);
+    fs.unlinkSync(linked);
     if(fs.existsSync(added)){assert.ok(path.resolve(added).startsWith(path.resolve(source)+path.sep));fs.rmSync(added,{recursive:true,force:true});}
   }
 });

@@ -1,7 +1,7 @@
 {{- /* Resolve targets only for the column that consumes them. The reverse
        lookup reads declarations without depending on article contents. */ -}}
 {{- $section := . -}}
-{{- $site := .Site -}}
+{{- $language := .Language.Lang -}}
 {{- $members := slice -}}
 {{- range $section.RegularPages -}}
   {{- if partial "feature-browse/is-rendered-html.html" . -}}
@@ -11,6 +11,7 @@
 {{- with partial "./refs.html" $section -}}
   {{- $source := printf "%s params.refs" $section.Path -}}
   {{- range $path := . -}}
+    {{- $local := false -}}
     {{- $usable := false -}}
     {{- $invalid := false -}}
     {{- range hugo.Sites -}}
@@ -22,10 +23,9 @@
         {{- if ne .Kind "page" -}}
           {{- errorf "Build failed: %s ref %q must target a regular article, not %s." $source $path .Kind -}}
           {{- $invalid = true -}}
-        {{- else -}}
-          {{- if partial "feature-browse/is-rendered-html.html" . -}}
-            {{- $usable = true -}}
-          {{- end -}}
+        {{- else if partial "feature-browse/is-rendered-html.html" . -}}
+          {{- $usable = true -}}
+          {{- if eq .Language.Lang $language -}}{{- $local = . -}}{{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
@@ -34,14 +34,12 @@
       {{- errorf "Build failed: %s cannot resolve ref %q to a rendered article in any language." $source $path -}}
       {{- continue -}}
     {{- end -}}
-    {{- with $site.GetPage $path -}}
-      {{- $target := . -}}
-      {{- if not (partial "feature-browse/is-rendered-html.html" .) -}}{{- continue -}}{{- end -}}
+    {{- with $local -}}
       {{- if eq .Parent $section -}}
         {{- errorf "Build failed: %s ref %q duplicates a physical child article." $source $path -}}
         {{- continue -}}
       {{- end -}}
-      {{- $members = $members | append $target -}}
+      {{- $members = $members | append . -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
