@@ -337,7 +337,11 @@ test('content links resolve pages and attachments across deployment and language
     const manifestFile=files.find(file=>/^site\/site\.[a-f0-9]+\.webmanifest$/.test(file));
     const manifest=JSON.parse(fs.readFileSync(path.join(build,manifestFile),'utf8'));
     for(const field of ['id','start_url','scope'])assert.equal(new URL(manifest[field],siteURL).pathname,baseHref,field+' follows the deployment path');
-    if(!basePath)assert.deepEqual((await inspectDelivery(build)).issues,[]);
+    assert.deepEqual((await inspectDelivery(build,{basePath:baseHref})).issues,[],siteURL);
+    const searchRoutes=JSON.parse(fs.readFileSync(path.join(build,'edgeone.json'),'utf8')).headers
+      .filter(route=>route.headers.some(header=>header.value.includes('wasm-unsafe-eval'))).map(route=>route.source);
+    assert.ok(searchRoutes.includes(baseHref+defaultPrefix+'search/'),siteURL);
+    assert.ok(searchRoutes.includes(baseHref+'pagefind/pagefind-worker.js'),siteURL);
     const targets=new Set([...prefixes.flatMap(prefix=>[(prefix||defaultPrefix)+'index.html',(prefix||defaultPrefix)+'powered-by/index.html']),
       ...documentation.map(page=>(page.language==='en'?defaultPrefix:'')+page.href.slice(1)+'index.html')]);
     assert.deepEqual(inspectInternalLinks(pages.filter(page=>targets.has(page.relativePath)),{siteURL,files}),[]);

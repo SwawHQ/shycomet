@@ -19,7 +19,7 @@ icons.folder."tail-1" = "moderate"
 prerender.default = "off"
 prerender.icons.folder.tail = "moderate"
 
-# 路由使用 URL 路径，不含域名、查询参数或片段；* 可匹配任意路径字符。
+# path 可写一条路径或一组路径。./ 相对站点 baseURL，/ 相对域名根目录，* 可跨目录匹配。
 # 通用路由在前，例外在后；文件顶层的 routes = [] 表示不声明自定义路由。
 # http.headers：两平台共用响应头；http.<平台>.<产品>.headers：当前路由的平台覆盖值。
 # http.cloudflare.pages.unset：在 _headers 中生成 ! <头名称>，移除此前匹配规则中的同名响应头。
@@ -45,52 +45,34 @@ http.headers.Cache-Control = "public, max-age=900, must-revalidate"
 sw.bucket = "versioned"
 
 [[routes]]
-path = "/css/*"
-# 指纹资源长期使用 HTTP 缓存，并跨版本复用 SW 缓存。
+# 仅匹配指纹资源的文件类型，避免同名栏目下的网页和订阅源长期缓存。
+path = [
+  "./css/*.css", "./js/*.js", "./site/links/attachment.*",
+  "./site/*.ico", "./site/*.svg", "./site/*.png", "./site/*.jpg", "./site/*.webp",
+  "./media/content/*.svg", "./media/content/*.png", "./media/content/*.jpg", "./media/content/*.jpeg",
+  "./media/content/*.gif", "./media/content/*.webp", "./media/content/*.avif", "./media/content/*.pdf",
+]
 http.headers.Cache-Control = "public, max-age=31536000, immutable"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "fingerprinted"
 
 [[routes]]
-path = "/js/*"
-http.headers.Cache-Control = "public, max-age=31536000, immutable"
-http.cloudflare.pages.unset = ["Cache-Control"]
-sw.bucket = "fingerprinted"
-
-[[routes]]
-path = "/site/*"
-http.headers.Cache-Control = "public, max-age=31536000, immutable"
-http.cloudflare.pages.unset = ["Cache-Control"]
-sw.bucket = "fingerprinted"
-
-[[routes]]
-path = "/site/*.webmanifest"
-# 此项只补充 Content-Type；SW 继续使用此前 /site/* 的分类。
+path = "./site/*.webmanifest"
 http.headers.Content-Type = "application/manifest+json; charset=utf-8"
-
-[[routes]]
-path = "/media/content/*"
 http.headers.Cache-Control = "public, max-age=31536000, immutable"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "fingerprinted"
 
 [[routes]]
-path = "/favicon.ico"
+path = "./favicon.ico"
 # 固定 URL 的图标交给 HTTP 缓存管理，不进入 SW 缓存。
 http.headers.Cache-Control = "public, max-age=86400, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "off"
 
 [[routes]]
-path = "/sw.js"
-# SW 脚本每次检查时校验更新，不进入 SW 自己的缓存。
-http.headers.Cache-Control = "no-cache, max-age=0, must-revalidate"
-http.cloudflare.pages.unset = ["Cache-Control"]
-sw.bucket = "off"
-
-[[routes]]
-path = "/sw-version.json"
-# 内容版本每次检查时校验更新，不进入 SW 缓存。
+path = ["./sw.js", "./sw-version.json"]
+# SW 脚本和内容版本每次检查时校验更新，不进入 SW 缓存。
 http.headers.Cache-Control = "no-cache, max-age=0, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "off"
@@ -102,13 +84,13 @@ http.headers.Content-Security-Policy = "default-src 'none'; style-src 'unsafe-in
 http.cloudflare.pages.unset = ["Content-Security-Policy"]
 
 [[routes]]
-path = "/pagefind/*"
+path = "./pagefind/*"
 http.headers.Cache-Control = "no-cache, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "versioned"
 
 [[routes]]
-path = "/columns/*"
+path = "./columns/*"
 http.headers.Cache-Control = "no-cache, max-age=0, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "versioned"

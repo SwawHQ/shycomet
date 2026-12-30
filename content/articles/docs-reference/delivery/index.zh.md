@@ -29,18 +29,19 @@ http.headers.Cache-Control = "public, max-age=900, must-revalidate"
 sw.bucket = "versioned"
 
 [[routes]]
-path = "/js/*"
+path = ["./js/*.js", "./css/*.css"]
 http.headers.Cache-Control = "public, max-age=31536000, immutable"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "fingerprinted"
 
 [[routes]]
-path = "/sw.js"
+path = "./sw.js"
 sw.bucket = "off"
 ```
 
-`path` 可为精确路径，或在任意位置包含一个 `*`，例如 `/*.xml`。
-通配符可匹配空字符串，也可跨越 `/`。
+`path` 可写一条路径或一组共用规则的路径。`./` 相对站点的 `baseURL`，`/` 相对域名根目录。
+例如部署在 `/lab/` 时，`./sw.js` 匹配 `/lab/sw.js`。每条路径可包含一个 `*`，可匹配空字符串或跨越 `/`。
+新增指纹资源类型时，按目录和扩展名补充规则，避免同名栏目的网页和订阅源被长期缓存。
 SW 匹配区分大小写的 URL pathname，保留百分号编码，不含查询参数和片段；
 非 ASCII 路径使用编码形式。
 

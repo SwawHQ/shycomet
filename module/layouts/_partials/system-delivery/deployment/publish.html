@@ -27,10 +27,10 @@
 {{- $searchPaths := slice -}}
 {{- range hugo.Sites -}}
   {{- range partial "feature-search/pages.html" . -}}
-    {{- $searchPaths = $searchPaths | append (.OutputFormats.Get "HTML").RelPermalink -}}
+    {{- $searchPaths = $searchPaths | append (partial "feature-search/url.html" .) -}}
   {{- end -}}
 {{- end -}}
-{{- if $searchPaths -}}{{- $searchPaths = $searchPaths | append ("pagefind/pagefind-worker.js" | relURL) -}}{{- end -}}
+{{- if $searchPaths -}}{{- $searchPaths = $searchPaths | append (urls.Parse ("pagefind/pagefind-worker.js" | absURL)).EscapedPath -}}{{- end -}}
 {{- range $searchPaths -}}
   {{- $http := dict "headers" (dict "Content-Security-Policy" $searchCsp) "cloudflare" (dict "pages" (dict "unset" (slice "Content-Security-Policy"))) -}}
   {{- $headerRoutes = $headerRoutes | append (dict "path" . "http" $http) -}}

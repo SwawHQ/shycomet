@@ -37,9 +37,13 @@
     {{- errorf "Delivery config: routes must be an array." -}}
   {{- else -}}
     {{- range $i, $route := .routes -}}
-      {{- $path := index $route "path" -}}
-      {{- if or (ne (printf "%T" $path) "string") (eq (len (findRE `^/[^\s?#:\\]*$` (printf "%v" $path))) 0) (strings.HasPrefix (printf "%v" $path) "//") (gt (len (findRE `\*` (printf "%v" $path))) 1) -}}
-        {{- errorf "Delivery config routes[%d]: path must start with one / and contain at most one *, without whitespace, query, fragment, placeholder or backslash." $i -}}
+      {{- $paths := $route.path -}}
+      {{- if not (reflect.IsSlice $paths) -}}{{- $paths = slice $paths -}}{{- end -}}
+      {{- if not $paths -}}{{- errorf "Delivery config routes[%d]: path list cannot be empty." $i -}}{{- end -}}
+      {{- range $path := $paths -}}
+        {{- if or (ne (printf "%T" $path) "string") (not (findRE `^\.?/([^/\s?#:\\][^\s?#:\\]*)?$` $path)) (in (split $path "/") "..") (gt (strings.Count "*" $path) 1) -}}
+          {{- errorf "Delivery config routes[%d]: path must start with / or ./ and contain at most one *, without whitespace, parent paths, query, fragment, placeholder or backslash." $i -}}
+        {{- end -}}
       {{- end -}}
       {{- range $key, $value := $route -}}
         {{- if not (in (slice "path" "http" "sw") $key) -}}

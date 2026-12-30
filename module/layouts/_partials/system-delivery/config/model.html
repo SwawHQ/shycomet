@@ -25,7 +25,17 @@
   {{- end -}}
 {{- end -}}
 {{- partial "./validate.html" $policy -}}
-{{- $routes := index $policy "routes" | default slice -}}
+{{- /* Expand once so both HTTP providers and the worker see identical URL paths. */ -}}
+{{- $base := strings.TrimSuffix "/" (urls.Parse .BaseURL).EscapedPath -}}
+{{- $routes := slice -}}
+{{- range $route := $policy.routes -}}
+  {{- $paths := $route.path -}}
+  {{- if not (reflect.IsSlice $paths) -}}{{- $paths = slice $paths -}}{{- end -}}
+  {{- range $path := $paths -}}
+    {{- if hasPrefix $path "./" -}}{{- $path = printf "%s%s" $base (strings.TrimPrefix "." $path) -}}{{- end -}}
+    {{- $routes = $routes | append (merge $route (dict "path" $path)) -}}
+  {{- end -}}
+{{- end -}}
 {{- $redirects := partial "system-delivery/deployment/redirect-rules.html" (dict "rules" (index $policy "redirects" | default slice)) -}}
 {{- $swRoutes := slice -}}
 {{- range $route := $routes -}}

@@ -11,6 +11,7 @@ import {referenceSiteEnvironment,fixtureSiteMounts,writeDelivery,fixtureDelivery
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {parseHeaders,cloudflareHeaders} from '../../../_shared/headers.mjs';
 import {compilePath} from '../../../check/delivery/_shared/path.mjs';
+import {parseEdgeoneConfig} from '../../../check/delivery/edgeone/makers/config.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
 import {extractTagAttribute,decodeHtmlAttribute} from '../../../_shared/html/markup.mjs';
 import {extractBlocks} from '../../../_shared/html/blocks.mjs';
@@ -20,14 +21,15 @@ const rootCaches=cacheNames('/');
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)),parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/cache-policy-tests');
 let work;
 function write(file,body) {fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);}
-function build(name,policy,config='',workerConfig=serviceWorkerPolicy('enable')) {
+function build(name,policy,config='',workerConfig=serviceWorkerPolicy('enable'),baseURL) {
   const directory=path.join(work,name),overlay=path.join(directory,'assets'),assets=path.join(work,'assets');
   writeDelivery(overlay,fixtureDelivery(policy,workerConfig));
   const mounts=[['assets','assets'],['assets',assets],['assets',overlay]]
     .map(([target,source])=>'[[module.mounts]]\nsource = '+JSON.stringify(source.replaceAll('\\','/'))+'\ntarget = "'+target+'"\n').join('')+fixtureSiteMounts;
   const configFile=path.join(directory,'fixture.toml'),output=path.join(directory,'public');
   write(configFile,mounts+config);
-  const result=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--cleanDestinationDir','--config','hugo.toml,'+configFile,'--destination',output],
+  const result=spawnSync(toolExecutable('hugo'),['--minify','--noBuildLock','--cleanDestinationDir','--config','hugo.toml,'+configFile,'--destination',output,
+    ...(baseURL?['--baseURL',baseURL]:[])],
     {cwd:root,env:referenceSiteEnvironment(directory),encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
   assert.ifError(result.error);
   return {...result,log:result.stdout+result.stderr,output};
@@ -153,7 +155,8 @@ test('default policy generates explicit Cloudflare overrides and independent Edg
   assert.equal(cloudflareHeaders(rules,'/site/app.hash.webmanifest')['content-type'],'application/manifest+json; charset=utf-8');
   const xml=cloudflareHeaders(rules,'/zh/index.xml')['content-security-policy'];
   assert.match(xml,/^default-src 'none';/);assert.ok(!xml.includes('script-src'));
-  assert.equal(edge.headers.find(rule=>rule.source==='/site/*.webmanifest').headers.length,1);
+  assert.equal(edge.headers.find(rule=>rule.source==='/site/*.webmanifest').headers.find(header=>header.key.toLowerCase()==='content-type').value,
+    'application/manifest+json; charset=utf-8');
   const {probe}=worker(output);
   assert.equal(probe.getMatchingRoute('/icp/').bucket,'versioned');
   assert.equal(probe.getMatchingRoute('/site/app.hash.webmanifest').bucket,'fingerprinted');
@@ -162,6 +165,32 @@ test('default policy generates explicit Cloudflare overrides and independent Edg
   assert.equal(probe.getMatchingRoute('/unconfigured.txt').bucket,'versioned');
   for(const route of probe.SW_ROUTES) assert.deepEqual(Object.keys(route).sort(),['bucket','path']);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output,'sw-policy.json'),'utf8')),JSON.parse(JSON.stringify(probe.SW_ROUTES)));
+});
+
+test('default cache routes follow baseURL and keep ordinary sections out of immutable caches',()=>{
+  for(const prefix of ['/','/lab/','/site/']) {
+    const output=passed(build('scope-'+prefix.slice(1,-1),undefined,'',undefined,'https://example.test'+prefix));
+    const rules=parseHeaders(fs.readFileSync(path.join(output,'_headers'),'utf8'));
+    const edge=parseEdgeoneConfig(fs.readFileSync(path.join(output,'edgeone.json'),'utf8'));
+    const {probe}=worker(output);
+    const ordinary='public, max-age=900, must-revalidate',immutable='public, max-age=31536000, immutable';
+    for(const [file,bucket,cache] of [
+      ...['','index.html','site/','site/news/index.html','site/index.xml','site/search.json','css/','js/index.xml','media/content/']
+        .map(file=>[file,'versioned',ordinary]),
+      ...['js/app.hash.js','css/main.hash.css','site/logo.hash.svg','site/site.hash.webmanifest','media/content/p/cover.hash.png']
+        .map(file=>[file,'fingerprinted',immutable]),
+      ['columns/by-path-1.json','versioned','no-cache, max-age=0, must-revalidate'],
+      ['pagefind/pagefind.js','versioned','no-cache, must-revalidate'],
+      ['sw-version.json','off','no-cache, max-age=0, must-revalidate'],['sw.js','off','no-cache, max-age=0, must-revalidate'],
+      ['favicon.ico','off','public, max-age=86400, must-revalidate']
+    ]) {
+      const url=prefix+file;
+      assert.equal(probe.getMatchingRoute(url)?.bucket,bucket,'SW '+url);
+      assert.equal(cloudflareHeaders(rules,url)['cache-control'],cache,'Cloudflare '+url);
+      const headers=edge.headers.filter(rule=>compilePath(rule.source).test(url)).flatMap(rule=>rule.headers);
+      assert.equal(headers.findLast(header=>header.key.toLowerCase()==='cache-control')?.value,cache,'EdgeOne '+url);
+    }
+  }
 });
 
 test('platform values override common values only within their own route and platform',()=>{
@@ -869,15 +898,15 @@ test('empty route overrides and inline prefetch rules do not restore cache defau
   const rules=parseHeaders(fs.readFileSync(path.join(optional,'_headers'),'utf8'));
   assert.ok(rules.some(rule=>rule.source==='/site/*.webmanifest'));
   assert.match(fs.readFileSync(path.join(optional,'index.html'),'utf8'),/<link\b[^>]*\brel=["']?manifest\b/);
-  assert.equal(cloudflareHeaders(rules,'/site/generated.hash.json')['cache-control'],'public, max-age=31536000, immutable');
-  assert.equal(cloudflareHeaders(rules,'/site/generated.hash.json')['content-type'],undefined);
-  assert.equal(worker(optional).probe.getMatchingRoute('/site/generated.hash.json').bucket,'fingerprinted');
+  assert.equal(cloudflareHeaders(rules,'/site/generated.hash.svg')['cache-control'],'public, max-age=31536000, immutable');
+  assert.equal(cloudflareHeaders(rules,'/site/generated.hash.svg')['content-type'],undefined);
+  assert.equal(worker(optional).probe.getMatchingRoute('/site/generated.hash.svg').bucket,'fingerprinted');
   assert.ok(!rules.some(rule=>rule.source==='/site/speculation-rules/*'));
   const custom=passed(build('optional-no-cache','routes = []\n'+
     '[prefetch]\nenabled = true\n'+
     '[prefetch.icons.folder]\nroot = "moderate"\n'));
   const customHeaders=parseHeaders(fs.readFileSync(path.join(custom,'_headers'),'utf8'));
-  assert.equal(cloudflareHeaders(customHeaders,'/site/generated.hash.json')['cache-control'],undefined,
+  assert.equal(cloudflareHeaders(customHeaders,'/site/generated.hash.svg')['cache-control'],undefined,
     'Native rules must not restore caching removed by the site.');
   for(const rule of [...headers,...customHeaders]) {
     const names=[...rule.headers.map(header=>header.key),...(rule.unset??[])];
@@ -911,6 +940,9 @@ test('invalid and retired policy fields fail the build instead of silently chang
     ['headers-type','[[routes]]\npath = "/*"\nhttp.headers = false',/must be a table/],
     ['unset-type','[[routes]]\npath = "/*"\nhttp.cloudflare.pages.unset = false',/array of header names/],
     ['path','[[routes]]\npath = "/a/*/*.json"',/at most one/],
+    ['paths-empty','[[routes]]\npath = []',/path list cannot be empty/],
+    ['paths-invalid','[[routes]]\npath = ["./a/*","./../b/*"]',/parent paths/],
+    ['paths-slashes','[[routes]]\npath = ".//outside"',/path must start/],
     ['query','[[routes]]\npath = "/a?x=1"',/without whitespace/],
     ['kind','[[routes]]\npath = "/*"\nsw.kind = "navigation"\nsw.bucket = "versioned"',/sw: unknown field "kind"/],
     ['mode','[[routes]]\npath = "/*"\nsw.mode = "cache-first"\nsw.bucket = "versioned"',/sw: unknown field "mode"/],

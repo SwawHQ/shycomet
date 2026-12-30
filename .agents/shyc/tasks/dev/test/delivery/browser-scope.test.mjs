@@ -17,8 +17,8 @@ const first='v20261010000001',next='v20261010000002';
 
 function build(work,destination,site,revision,mode='enable') {
   const assets=path.join(work,'assets'),config=path.join(work,'fixture.toml');
-  // Use both asset policies under each deployment path. CSS keeps the versioned default.
-  const routes=`\n[[routes]]\npath = "/${site}/js/*"\nsw.bucket = "fingerprinted"\n[[routes]]\npath = "/${site}/sw-version.json"\nsw.bucket = "off"\n`;
+  // Exercise a domain-relative override alongside baseURL-relative defaults.
+  const routes=`\n[[routes]]\npath = "/${site}/css/*"\nsw.bucket = "versioned"\n`;
   writeDelivery(assets,fixtureDelivery(serviceWorkerPolicy(mode))+routes);
   fs.writeFileSync(config,fixtureSiteMounts+'[[module.mounts]]\nsource = '+JSON.stringify(assets.replaceAll('\\','/'))+
     '\ntarget = "assets"\n[params.build]\nversion = "'+revision+'"\n');
