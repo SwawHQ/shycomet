@@ -5,8 +5,10 @@
   {{- $tree := partialCached "./tree.html" .Site .Language.Lang -}}
   {{- return (isset $tree.paths .Path) -}}
 {{- end -}}
+{{- /* Hugo caches Pages, but language fallback can replace an automatic
+       section. On a miss, check Sections and restored branches as usual. */ -}}
 {{- range (slice . | append .Ancestors) -}}
-  {{- if and .IsSection (not (in (partial "./children.html" .Parent) .)) -}}
+  {{- if and .IsSection (not (in .Parent.Pages .)) (not (in (partial "./children.html" .Parent) .)) -}}
     {{- return false -}}
   {{- end -}}
 {{- end -}}

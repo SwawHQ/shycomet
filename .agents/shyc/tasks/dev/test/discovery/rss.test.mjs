@@ -57,7 +57,8 @@ before(()=>{
     {{- end -}}`);
   write(path.join(source,'hugo.toml'),[
     'theme="shycomet"','baseURL="https://example.test/base/"','defaultContentLanguage="en"','panicOnWarning=true',
-    '[taxonomies]','[[cascade]]','build.publishResources=false','[minify]','disableJS=true',
+    '[taxonomies]','[[cascade]]','build.publishResources=false',
+    '[[cascade]]','target.path="/shared"','outputs=["RSS"]','[minify]','disableJS=true',
     '[markup.highlight]','noClasses=false',
     '[params.appearance]','palette="site/theme.css"',
     '[languages.en]','label="English"','locale="en-US"','weight=1',
@@ -78,6 +79,9 @@ before(()=>{
     never:'build: {render: never}',linked:'build: {render: link}'}))
     write(path.join(source,'content/posts',name,'index.md'),'---\ntitle: '+name+'\nurl: p/'+name+'/\n'+fields+'\n---\nArticle.\n');
   setRefs(path.join(source,'content/category/_index.md'),["/posts/alpha"]);
+  // .Pages can return the English fallback instead of the automatic Chinese section.
+  write(path.join(source,'content/shared/_index.md'),directoryPage('Shared','sites: {matrix: {languages: [en]}, complements: {languages: [zh]}}'));
+  write(path.join(source,'content/shared/links/_index.zh.md'),directoryPage('Links','outputs: [RSS]','refs: [/posts/alpha]'));
   output=build('normal');limited=build('limited',limitOne);
 });
 after(()=>{if(work){assert.equal(path.dirname(fs.realpathSync(work)),fs.realpathSync(parent));fs.rmSync(work,{recursive:true,force:true});}});
@@ -200,6 +204,7 @@ async function previewSearch(session) {
   }
   try {
     await waitFor('beta');
+    assert.deepEqual(urls(read(preview,'zh','shared/index.xml')).map(url=>new URL(url).pathname),['/base/zh/p/alpha/']);
     if(session) {
       const manifest=path.join(preview,'site/search-index.json');
       assert.equal(JSON.parse(fs.readFileSync(manifest,'utf8')).previewSession,session);
