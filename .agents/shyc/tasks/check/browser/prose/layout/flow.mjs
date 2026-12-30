@@ -43,11 +43,11 @@ function measureFlow(original,{kind,size,html,pairs}) {
     const probe=document.createElement('span');
     prose.append(probe);
     const length=name=>{
-      probe.style.paddingTop='var(--prose-'+name+')';
+      probe.style.paddingTop='var(--'+name+')';
       return parseFloat(getComputedStyle(probe).paddingTop);
     };
-    const spacing={step:length('step'),edge:length('edge-compensation'),
-      paragraph:length('paragraph-gap'),section:length('section-gap'),compact:length('compact-gap')};
+    const spacing={step:length('space-step'),edge:length('prose-edge-compensation'),
+      paragraph:length('paragraph-gap'),section:length('section-gap'),compact:length('prose-compact-gap')};
     const gap=(a,b=a.nextElementSibling)=>b.getBoundingClientRect().top-a.getBoundingClientRect().bottom;
     // 每对样本都是正文的直接子元素，不能用 section 隔开。
     const gaps=[],adjacent=[];

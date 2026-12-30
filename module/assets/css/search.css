@@ -2,7 +2,7 @@
     appearance: none;
     box-sizing: border-box;
     inline-size: 100%;
-    block-size: calc(1rem * var(--column-line-height));
+    block-size: var(--column-row-height);
     min-inline-size: 0;
     margin: 0;
     padding: 0 .3em;
@@ -31,10 +31,10 @@
 
 .search-status, .search-excerpt {
     color: var(--muted);
-    font-size: .875rem;
-    line-height: calc(1rem * var(--column-line-height));
+    font-size: var(--font-size-small);
+    line-height: var(--column-row-height);
 }
-.search-status, .search-result { margin-block: 0 calc(16rem / 15); }
+.search-status, .search-result { margin-block: 0 var(--section-gap); }
 .search-result a {
     --item-text: var(--accent);
     display: block;

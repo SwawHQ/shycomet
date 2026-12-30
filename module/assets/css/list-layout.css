@@ -1,4 +1,5 @@
 :root {
+    --item-inset: 0.3rem;
     /* 宽字体至少容纳完整日期、三位数字和 3ch 的单位栏。 */
     --item-date-inline: max(5rem, 10ch);
     --item-count-inline: max(3rem, 6ch);
@@ -79,8 +80,8 @@
 h1.list-header > span,
 .list-header > .item-field,
 .list-item > .item-field:not(.item-field--name) {
-    font-size: 0.875rem;
-    line-height: calc(1rem * var(--column-line-height));
+    font-size: var(--font-size-small);
+    line-height: var(--column-row-height);
     color: var(--muted);
 }
 
@@ -115,7 +116,7 @@ h1.list-header,
 .list-header > .item-field--name {
     box-sizing: border-box;
     display: block;
-    padding-inline-start: 0.3rem;
+    padding-inline-start: var(--item-inset);
 }
 
 .list-header a {

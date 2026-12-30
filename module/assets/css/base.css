@@ -1,3 +1,13 @@
+:root {
+    --column-line-height: calc(27 / 15);
+    --column-row-height: calc(1rem * var(--column-line-height));
+    --font-size-small: 0.875rem;
+    /* 在自然行间留白之上，每档增加 4/15 rem。 */
+    --space-step: calc(4rem / 15);
+    --paragraph-gap: calc(3 * var(--space-step));
+    --section-gap: calc(4 * var(--space-step));
+}
+
 html {
     min-height: 100%;
     margin: 0;

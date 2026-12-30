@@ -1,12 +1,12 @@
 .not-found h1 {
-    margin: 0 0 calc(16rem / 15);
+    margin: 0 0 var(--section-gap);
     font-size: 1rem;
     font-weight: 600;
     line-height: inherit;
 }
 
 .not-found p {
-    margin: 0 0 .8rem;
+    margin: 0 0 var(--paragraph-gap);
 }
 
 .not-found-alt-links {

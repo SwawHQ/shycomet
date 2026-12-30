@@ -1,25 +1,21 @@
 .prose {
-    /* 在自然行间留白之上，每档增加 4/15 rem。 */
-    --prose-step: calc(4rem / 15);
-    --prose-compact-gap: calc(2 * var(--prose-step));
-    --prose-paragraph-gap: calc(3 * var(--prose-step));
-    --prose-section-gap: calc(4 * var(--prose-step));
+    --prose-compact-gap: calc(2 * var(--space-step));
     --prose-edge-compensation: calc((var(--column-line-height) - 1) * 0.5rem);
-    --prose-block-gap: calc(var(--prose-paragraph-gap) + var(--prose-edge-compensation));
+    --prose-block-gap: calc(var(--paragraph-gap) + var(--prose-edge-compensation));
 }
 
 /* 列表和说明之间只留一个分节间距，扣除主题另设的条目间隙。 */
 .prose:is(.collection-body, .preferences-body) {
-    margin-block-start: calc(var(--prose-section-gap) - var(--item-row-gap, 0rem));
+    margin-block-start: calc(var(--section-gap) - var(--item-row-gap, 0rem));
 }
 
 /* 释义、短代码等普通容器按上下外距折叠。 */
 .prose :is(p, ul, ol, li) {
-    margin: 0 0 var(--prose-paragraph-gap);
+    margin: 0 0 var(--paragraph-gap);
 }
 
 .prose :is(ul, ol) :is(ul, ol) {
-    margin-block-start: var(--prose-paragraph-gap);
+    margin-block-start: var(--paragraph-gap);
 }
 
 .prose h1 {
@@ -31,15 +27,15 @@
 }
 
 .prose h2 {
-    margin: var(--prose-section-gap) 0;
+    margin: var(--section-gap) 0;
 }
 
 .prose :is(h3, h4, h5, h6) {
-    margin: var(--prose-section-gap) 0 var(--prose-step);
+    margin: var(--section-gap) 0 var(--space-step);
 }
 
 .prose hr {
-    margin: calc(var(--prose-section-gap) + var(--prose-edge-compensation)) 0;
+    margin: calc(var(--section-gap) + var(--prose-edge-compensation)) 0;
 }
 
 .prose blockquote,
@@ -64,11 +60,11 @@
 :is(blockquote, table, pre, .highlight, figure, p:where(:has(img:not(.md-inline-image)))) {
     .prose :where(h2) + &,
     .prose :where(&) + :is(h2, h3, h4, h5, h6) {
-        margin-block-start: calc(var(--prose-section-gap) + var(--prose-edge-compensation));
+        margin-block-start: calc(var(--section-gap) + var(--prose-edge-compensation));
     }
 
     .prose :where(h3, h4, h5, h6) + & {
-        margin-block-start: calc(var(--prose-step) + var(--prose-edge-compensation));
+        margin-block-start: calc(var(--space-step) + var(--prose-edge-compensation));
     }
 
     .prose :where(&) + & {
@@ -82,7 +78,7 @@
     /* 释义内的空白也不继承外层块的间距。 */
     > *,
     :where(.md-spacer) {
-        --flow-gap: var(--prose-paragraph-gap);
+        --flow-gap: var(--paragraph-gap);
         --flow-current-edge: 0rem;
         --flow-previous-edge: 0rem;
     }
@@ -97,12 +93,12 @@
     }
 
     > :where(h3, h4, h5, h6) + * {
-        --flow-gap: var(--prose-step);
+        --flow-gap: var(--space-step);
     }
 
     > :where(h2, hr) + *,
     > :where(h2, h3, h4, h5, h6, hr, .footnotes) {
-        --flow-gap: var(--prose-section-gap);
+        --flow-gap: var(--section-gap);
     }
 }
 
@@ -141,7 +137,7 @@
     }
 
     &:has(> li > p) > li + li {
-        margin-block-start: var(--prose-paragraph-gap);
+        margin-block-start: var(--paragraph-gap);
     }
 }
 

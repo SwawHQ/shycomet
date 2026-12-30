@@ -65,7 +65,7 @@ button.item-control {
 /* 纯文字条目沿用名称表头的起点。 */
 .item-control--wrap,
 .item-control[data-list-entry]:not(:has(> .item-icon)) {
-    padding-inline-start: 0.3rem;
+    padding-inline-start: var(--item-inset);
 }
 
 .item-control--wrap .item-title {

@@ -1,6 +1,5 @@
 .prose {
-    --prose-max-inline: 88ch;
-    max-inline-size: min(100%, var(--prose-max-inline));
+    max-inline-size: min(100%, var(--reading-inline));
     overflow-wrap: break-word;
 }
 
