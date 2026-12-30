@@ -78,7 +78,12 @@ export async function check({page,baseUrl,options}) {
       await visit(page,baseUrl+options.collection);await setTheme(page,theme);await clearInput(page);
       const row=page.locator('.slot-main.item-list .item-control').first();
       const mainHover=await readHover(row);assert.deepEqual(mainHover,hover,'Main collection rows must reuse root hover styles.');
+      // 即使计算样式包含 outline，条目的背景层仍可能盖住整个焦点框。
+      const capture=()=>row.screenshot({animations:'disabled',scale:'css'});
+      const hovered=await capture();
+      await page.mouse.move(0,0);
       const mainFocus=await readFocus(page,row);checkFocus(mainFocus,'A');
+      assert.ok(!hovered.equals(await capture()),'Keyboard focus must visibly differ from hover on a collection row.');
       for(const focus of [choiceFocus,breadcrumbFocus,mainFocus])assert.deepEqual({...focus,tag:'A'},rootFocus,'All collection controls must share keyboard focus styles.');
       cases.push({width,theme,selected,hover,choiceSelected,choiceHover,breadcrumbSelected,breadcrumbHover,mainHover,rootFocus,choiceFocus,breadcrumbFocus,mainFocus});
     }

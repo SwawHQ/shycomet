@@ -40,6 +40,5 @@
     display: block;
     font-weight: 700;
 }
-.search-result-title, .search-excerpt { position: relative; z-index: 1; }
 .search-excerpt { margin: 0; font-weight: 400; overflow-wrap: anywhere; }
 .search-more[hidden] { display: none; }

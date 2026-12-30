@@ -101,7 +101,8 @@ test('reference search: isolated assets, CSP, live results, history, languages a
     await more.hover();
     assert.ok(await more.evaluate(button=>{
       const label=button.querySelector('.item-title');
-      return label?.textContent.trim()&&Number(getComputedStyle(label).zIndex)>Number(getComputedStyle(button,'::before').zIndex);
+      return label?.textContent.trim()&&getComputedStyle(button).isolation==='isolate'
+        &&Number(getComputedStyle(button,'::before').zIndex)<0;
     }),'The hover background must stay behind the button label.');
     await more.click();
     await page.waitForFunction(()=>document.querySelectorAll('.search-result').length>15);

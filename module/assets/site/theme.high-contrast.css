@@ -80,9 +80,9 @@
     filter: brightness(0);
 }
 
-/* Keep a visible inner focus ring even when the outer outline is clipped. */
+/* Inverted controls need an outline that contrasts with the selected fill. */
 .item-control:is(.is-current, [aria-expanded="true"]):focus-visible {
-    --item-current-ring: var(--item-current-text);
+    --focus-ring: var(--item-current-text);
 }
 
 .prose,

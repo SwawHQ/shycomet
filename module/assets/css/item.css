@@ -23,15 +23,14 @@ button.item-control {
 .item-control::before {
     content: "";
     position: absolute;
-    z-index: 0;
+    /* isolation 将背景留在控件内，置于文字和内侧焦点框下方。 */
+    z-index: -1;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
 }
 
 .item-icon {
-    position: relative;
-    z-index: 1;
     display: inline-flex;
     /* Fit short text marks such as EN without shrinking their font. */
     inline-size: 1.5rem;
@@ -45,8 +44,6 @@ button.item-control {
 }
 
 .item-title {
-    position: relative;
-    z-index: 1;
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
@@ -66,6 +63,7 @@ button.item-control {
 }
 
 /* 纯文字条目沿用名称表头的起点。 */
+.item-control--wrap,
 .item-control[data-list-entry]:not(:has(> .item-icon)) {
     padding-inline-start: 0.3rem;
 }
@@ -98,5 +96,5 @@ button.item-control {
 }
 
 .item-control.is-current::before {
-    border-inline-start: 2px solid var(--item-current-marker, transparent);
+    border-inline-start: 2px solid var(--item-current-marker, currentColor);
 }

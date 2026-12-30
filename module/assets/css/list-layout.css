@@ -95,7 +95,7 @@ h1.list-header > span,
     text-align: start;
 }
 
-[data-list-item]:focus-visible,
+.item-control:focus-visible,
 .list-item :is(a, button):focus-visible {
     outline-offset: -2px;
 }

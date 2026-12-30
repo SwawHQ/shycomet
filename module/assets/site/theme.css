@@ -48,15 +48,11 @@
     --item-current-text: var(--fg);
     --item-current-bg: var(--item-hover-bg);
     --item-current-ring: transparent;
-    --item-current-marker: transparent;
+    --item-current-marker: color-mix(in srgb, var(--fg) 55%, var(--bg));
 }
 
 [data-theme="dark"] .item-control {
     --item-hover-bg: color-mix(in srgb, var(--fg) 10%, var(--bg));
-}
-
-.item-control--navigation {
-    --item-current-marker: color-mix(in srgb, var(--fg) 55%, var(--bg));
 }
 
 .item-control--navigation:not(.is-current):not([aria-expanded="true"]) .item-icon :is(svg.icon, img.icon--monochrome) {
@@ -70,11 +66,6 @@
 .item-control:is(.is-current, [aria-expanded="true"]) .icon {
     --icon-accent: currentColor;
     --icon-shade: currentColor;
-}
-
-/* Keep a visible inner focus ring even when the outer outline is clipped. */
-.item-control:is(.is-current, [aria-expanded="true"]):focus-visible {
-    --item-current-ring: var(--item-current-text);
 }
 
 [data-sort-active="false"] .list-sort-indicator {

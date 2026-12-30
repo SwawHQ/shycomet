@@ -231,6 +231,8 @@ test('style rejects different breadcrumb selection, main hover and button focus 
   const different=cli('style',['--page',article,'--collection','/all/'],hover);assert.equal(different.status,1);assert.match(different.stderr,/Main collection rows must reuse root hover/);
   const focus=fixture('focus');css(focus,'appearance','.item-list button:focus-visible{outline:none!important}');
   const invisible=cli('style',['--page',article,'--collection','/all/'],focus);assert.equal(invisible.status,1);assert.match(invisible.stderr,/visible 2px dashed focus ring/);
+  const covered=fixture('covered');css(covered,'all','.slot-main .item-control::before{z-index:0!important}');
+  const hidden=cli('style',['--page',article,'--collection','/all/'],covered);assert.equal(hidden.status,1);assert.match(hidden.stderr,/visibly differ from hover/);
 });
 
 test('style rejects changed color scheme and element backgrounds',{timeout:15000},()=>{
