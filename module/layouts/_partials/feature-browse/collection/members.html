@@ -71,21 +71,17 @@
       {{- end -}}
     {{- end -}}
     {{- $result = dict "direct" $direct "recursive" $scope "sections" $sections "byChild" $byChild.Values -}}
-  {{- else if not $result.recursiveComplete -}}
+  {{- else if or (ne $target.Path $page.Path) (not $result.recursiveComplete) -}}
     {{- $recursive := $result.recursive -}}
-    {{- /* Follow the same recovered branches as the directory index. Only
-           visible children belong in the main list, but descendants can add feeds. */ -}}
+    {{- /* A borrowed tree cannot describe this column's physical children.
+           Group those children here, including recovered branches. */ -}}
     {{- range $child := partial "feature-browse/directory/children.html" $page -}}
       {{- if not (partial "feature-browse/is-rendered-html.html" $child) -}}{{- continue -}}{{- end -}}
       {{- $members := partial "./members.html" $child -}}
       {{- $byChild.Set $child.Path $members.recursive -}}
       {{- $recursive = $recursive | append $members.recursive -}}
     {{- end -}}
-    {{- $result = merge $result (dict "recursive" (uniq $recursive) "byChild" $byChild.Values) -}}
-  {{- else if ne $target.Path $page.Path -}}
-    {{- /* A read-only ancestor keeps its physical child rows. The source's
-           index may contain their paths without their nested aggregates. */ -}}
-    {{- $result = dict "direct" $result.direct "recursive" $result.recursive -}}
+    {{- $result = dict "direct" $result.direct "recursive" (uniq $recursive) "byChild" $byChild.Values -}}
   {{- end -}}
 {{- end -}}
 {{- return $result -}}

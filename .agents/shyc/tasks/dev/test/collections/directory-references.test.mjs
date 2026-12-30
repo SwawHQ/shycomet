@@ -993,17 +993,14 @@ test('matrix sections share references until a translated list replaces or clear
   } finally {write(config,original);fs.rmSync(directory,{recursive:true,force:true});}
 });
 
-test('preview updates mapped dates, references and target URLs and reloads renamed section trees',async()=>{
+async function directoryPreview(directory) {
   const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
   const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-  const base='http://127.0.0.1:'+port,file=path.join(source,'content/library/second/_index.md');
-  const original=fs.readFileSync(file,'utf8'),target=path.join(source,'content/library/original/item/index.md'),originalTarget=fs.readFileSync(target,'utf8');
-  const translated=path.join(source,'content/library/preview-translated'),translatedIndex=path.join(translated,'_index.zh.md');
-  write(translatedIndex,directoryPage('Chinese preview','build: {list: local}'));
+  const base='http://127.0.0.1:'+port;
   let logs='';
   function start() {
     const server=spawn(toolExecutable('hugo'),['server','--noBuildLock','--enableGitInfo=false','--disableLiveReload','--disableFastRender','--bind','127.0.0.1','--port',String(port),'--baseURL',base,'--destination',path.join(work,'preview')],
-      {cwd:source,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
+      {cwd:directory,env:fixtureEnvironment(work),windowsHide:true,stdio:['ignore','pipe','pipe']});
     server.stdout.on('data',chunk=>{logs+=chunk;});server.stderr.on('data',chunk=>{logs+=chunk;});return server;
   }
   let server=start();
@@ -1019,6 +1016,73 @@ test('preview updates mapped dates, references and target URLs and reloads renam
   }
   async function state() {const response=await fetch(base+'/directory.json',{signal:AbortSignal.timeout(1000),headers:{Connection:'close'}});assert.equal(response.status,200);return response.json();}
   async function text(route) {const response=await fetch(base+route,{signal:AbortSignal.timeout(1000),headers:{Connection:'close'}});assert.equal(response.status,200,route);return response.text();}
+  async function edit(file,body) {
+    const offset=logs.length;
+    write(file,body);
+    await until(()=>/Total in \d+ ms/.test(logs.slice(offset)));
+    assert.doesNotMatch(logs.slice(offset),/^ERROR /m);
+  }
+  return {base,until,state,text,edit,stop,restart:()=>{server=start();}};
+}
+
+// Verify each state independently, then replay the edits and undo on a single server.
+async function checkDirectoryEdits(root,file,states,check) {
+  for(const [i,body] of states.entries()) {
+    write(file,body);
+    const destination=path.join(root,'output-'+i);
+    passed(build(root,destination));
+    await check(route=>read('',route,destination),i);
+  }
+  write(file,states[0]);
+  const preview=await directoryPreview(root),get=name=>preview.text('/'+name);
+  try {
+    await preview.until(preview.state);
+    await check(get,0);
+    for(const i of [...states.keys()].slice(1).concat(0)) {
+      await preview.edit(file,states[i]);
+      await check(get,i);
+    }
+  } finally {await preview.stop();}
+}
+
+test('read-only columns keep physical descendants when the borrowed tree gains an empty aggregate',async()=>{
+  const root=path.join(work,'borrowed'),file=name=>path.join(root,'content',name);
+  fs.cpSync(source,root,{recursive:true});
+  for(const key of ['catalog','empty','shelf','shelf/view/child'])write(file(key+'/_index.md'),directoryPage(key));
+  write(file('catalog/book.md'),article('Borrowed'));
+  write(file('shelf/view/_index.md'),directoryPage('View','','aggregate: /catalog').replace('page-collection-directory','page-content-only'));
+  write(file('shelf/view/child/local.md'),article('Local').replace('2026-01-01','2026-06-01'));
+  const empty=directoryPage('Unused','','aggregate: /empty').replace('page-collection-directory','page-collection-directory-all');
+  await checkDirectoryEdits(root,file('catalog/unused/_index.md'),[directoryPage('Unused'),empty],async get=>{
+    const main=extractBlocks(await get('shelf/index.html'),'main')[0];
+    const row=extractBlocks(main.inner,'div',tag=>/\bdata-list-item\b/.test(tag))[0].open;
+    assert.equal(extractTagAttribute(row,'data-sort-count'),'2');
+    assert.equal(extractTagAttribute(row,'data-sort-date'),'20260601000000');
+    const feed=await get('shelf/view/index.xml');
+    assert.deepEqual([...feed.matchAll(/<guid>([^<]+)<\/guid>/g)].map(m=>new URL(m[1]).pathname),['/p/local/','/p/borrowed/']);
+  });
+});
+
+test('automatic sections never inherit references from a translated section file',async()=>{
+  const root=path.join(work,'automatic'),file=name=>path.join(root,'content',name);
+  fs.cpSync(source,root,{recursive:true});
+  write(file('_index.zh.md'),fs.readFileSync(file('_index.zh.md'),'utf8').replace('\n---\n',
+    '\ncascade:\n  - target: {kind: section, path: /shelf}\n    build: {render: never, list: local, publishResources: false}\n---\n'));
+  write(file('shelf/internal.zh.md'),article('Internal','layout: page-article-rss\nparams: {slots: []}'));
+  const shelf=refs=>directoryPage('Shelf','',refs);
+  await checkDirectoryEdits(root,file('shelf/_index.md'),[shelf(''),shelf('refs: []'),shelf('refs: [/library/original/item]')],async(get,i)=>{
+    const en=JSON.parse(await get('directory.json')),zh=JSON.parse(await get('zh/directory.json'));
+    assert.deepEqual(en.direct['/shelf'].map(p=>p.path),i===2?['/library/original/item']:[]);
+    assert.deepEqual(zh.direct['/shelf'].map(p=>p.path),['/shelf/internal']);
+  });
+});
+
+test('preview updates mapped dates, references and target URLs and reloads renamed section trees',async()=>{
+  const file=path.join(source,'content/library/second/_index.md');
+  const original=fs.readFileSync(file,'utf8'),target=path.join(source,'content/library/original/item/index.md'),originalTarget=fs.readFileSync(target,'utf8');
+  const translated=path.join(source,'content/library/preview-translated'),translatedIndex=path.join(translated,'_index.zh.md');
+  write(translatedIndex,directoryPage('Chinese preview','build: {list: local}'));
+  const {base,until,state,text,stop,restart}=await directoryPreview(source);
   async function navigationMatches(target,first='/p/item/') {
     for(const route of [first,'/p/second/']) {
       const data=readBreadcrumbData(await text(route));
@@ -1137,7 +1201,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
       assert.ok(!content.includes(base+'/p/item/'),'Discovery outputs must remove the old canonical URL.');
     }
     // Hugo 0.157 on Windows needs a restart to discover a renamed section tree.
-    await stop();fs.renameSync(path.join(source,'content/library/second'),path.join(source,'content/library/renamed'));server=start();
+    await stop();fs.renameSync(path.join(source,'content/library/second'),path.join(source,'content/library/renamed'));restart();
     await until(async()=>{const index=await state();return !index.direct['/library/second']&&(index.incoming['/library/original/item']||[]).some(item=>item.path==='/library/renamed');});
     fs.rmSync(path.join(source,'content/library/renamed'),{recursive:true,force:true});
     await until(async()=>!(await state()).incoming['/library/original/item']?.some(item=>item.path==='/library/renamed'));
