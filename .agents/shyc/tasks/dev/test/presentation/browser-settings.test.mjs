@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
-import {loadChromium} from '../../../_shared/browser/runtime.mjs';
+import {loadChromium,loadWebkit} from '../../../_shared/browser/runtime.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
 import {urlCommand} from '../../../check/browser/settings/url/options.mjs';
 import {historyCommand,pageList} from '../../../check/browser/settings/history/options.mjs';
@@ -86,6 +86,29 @@ test('settings chains use one-step native history and language homes without pri
   const translated=report(cli('history',['--from','/zh/all/#sorts=name-asc&anchor=reading-position','--pages',pages.map(page=>'/zh'+page).join(','),'--out',path.join(work,'reports')]));
   assert.equal(translated.details.returned,'/zh/all/#sorts=name-asc&anchor=reading-position');
   assert.ok(translated.details.empty.every(item=>item.home==='/zh/'));
+});
+
+test('settings headers keep the same relative width as their choices',async()=>{
+  const server=await createStaticSiteServer(output);await server.start();
+  try {
+    for(const engine of [loadChromium(),loadWebkit()]) {
+      const browser=await engine.launch({executablePath:engine.executablePath()});
+      try {
+        const page=await browser.newPage({serviceWorkers:'block'});
+        for(const route of ['/prefs-language/','/ar/prefs-appearance/']) {
+          await page.goto(server.getBaseUrl()+route);
+          const widths=await page.locator('h1[data-list-header]').evaluate(header=>{
+            const choice=header.parentElement.querySelector('[data-list-item]');
+            return ['15rem','15em','28ch'].map(unit=>{
+              document.documentElement.style.setProperty('--navigation-column-inline',unit);
+              return [unit,header.getBoundingClientRect().width,choice.getBoundingClientRect().width];
+            });
+          });
+          for(const [unit,header,choice] of widths)assert.equal(header,choice,engine.name()+' '+route+' '+unit);
+        }
+      } finally {await browser.close();}
+    }
+  } finally {await server.stop();}
 });
 
 test('appearance choices and cached pages apply their colors immediately',async()=>{

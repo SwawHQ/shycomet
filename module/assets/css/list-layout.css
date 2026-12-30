@@ -53,8 +53,8 @@
     white-space: nowrap;
 }
 
-/* 只缩小表头文字，避免按 ch 计量的整行宽度随字号缩小。 */
-h1.list-header,
+/* 只缩小表头文字，避免按 em 或 ch 计量的整行宽度随字号缩小。 */
+h1.list-header > span,
 .list-header > .item-field,
 .list-item:not(.list-header) > .item-field:not(.item-field--name) {
     font-size: 0.875rem;
@@ -92,8 +92,13 @@ h1.list-header,
 .list-header {
     margin: 0;
     color: var(--muted);
+    font-size: inherit;
     font-weight: 400;
     border-bottom: var(--list-header-border, none);
+}
+
+h1.list-header > span {
+    display: block;
 }
 
 h1.list-header,
