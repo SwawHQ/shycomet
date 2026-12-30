@@ -574,6 +574,7 @@ test('each Powered by links to a local directory and only its samples load spaci
     assert.ok(extractStartTags(panel,'a').some(tag=>extractTagAttribute(tag,'href')===route));
     assert.equal(extractCanonicalHref(directory),origin+route);
     assert.match(directory,/noindex, follow/);
+    assert.equal(extractStartTags(directory,'aside').length,0);
     assert.doesNotMatch(directory,/\/(?:css|js)\/ink-check[./]/);
     assert.deepEqual(extractStartTags(directory,'a').filter(tag=>tag.includes('data-list-entry'))
       .map(tag=>extractTagAttribute(tag,'href')).filter(href=>href.startsWith(route)),routes);
@@ -641,7 +642,9 @@ test('spacing controls stay centered on the column and leave the last line clear
         else assert.match(await labels.first().textContent(),/^≈/);
       }
       await waitForBrowse(page);
-      const siblings=page.locator('[data-breadcrumb-column] [data-list-entry]');
+      const columns=page.locator('[data-breadcrumb-column]');
+      assert.deepEqual(await columns.first().locator('[data-list-entry].is-current').evaluateAll(links=>links.map(link=>link.pathname)),[route]);
+      const siblings=columns.last().locator('[data-list-entry]');
       assert.deepEqual(await siblings.evaluateAll(links=>links.map(link=>link.pathname)),
         ['text','headings','lists','media','mixed'].map(slug=>route+slug+'/'));
       await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);

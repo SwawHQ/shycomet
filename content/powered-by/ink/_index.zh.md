@@ -4,10 +4,10 @@ description: 从五组样张中选择要检查的排版。
 layout: page-collection-directory-name-only
 outputs: [HTML]
 build:
-  list: never
+  list: local
 params:
   robots: noindex, follow
-  slots: [breadcrumb, meta]
+  slots: [breadcrumb]
   default_sort: name-asc
 cascade:
   layout: page-article-norss

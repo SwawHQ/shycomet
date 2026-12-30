@@ -4,10 +4,10 @@ description: Choose one of five samples to check its typography and spacing.
 layout: page-collection-directory-name-only
 outputs: [HTML]
 build:
-  list: never
+  list: local
 params:
   robots: noindex, follow
-  slots: [breadcrumb, meta]
+  slots: [breadcrumb]
   default_sort: name-asc
 cascade:
   layout: page-article-norss
