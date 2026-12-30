@@ -32,8 +32,8 @@ export async function checkSelections({seed,workspace,tools,customLlms=true}){
   // A date change can reorder equal-weight root entries on every page.
   write('content/garden/_index.md',group.replace('Plants','Garden\nweight: 31\nparams: {share_image: /garden-cover.png, list_icon_file: product}'));
   write('content/rival/_index.md',group.replace('Plants','Rival\nweight: 31\ndate: 2024-12-01'));
-  write('content/garden/plants/_index.md',group.replace('Plants','Plants\nparams: {slots: [breadcrumb, meta]}'));
-  write('content/market/_index.md',group.replace('Plants','Market\nparams: {list_icon_file: {image: preview-badge.svg}, refs: ["/garden/plants/oak", "/garden/plants/ash"]}'));
+  write('content/garden/plants/_index.md',group.replace('Plants','Plants\nparams: {list_icons: true, slots: [breadcrumb, meta]}'));
+  write('content/market/_index.md',group.replace('Plants','Market\nparams: {list_icons: true, list_icon_file: {image: preview-badge.svg}, refs: ["/garden/plants/oak", "/garden/plants/ash"]}'));
   // A cached URL without a published image would render a broken list icon.
   write('content/market/preview-badge.svg','<svg xmlns="http://www.w3.org/2000/svg"><title>preview-badge</title></svg>');
   if(customLlms)write('layouts/_partials/system-metadata/agent-access/llms.txt',
