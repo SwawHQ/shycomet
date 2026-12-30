@@ -1,0 +1,11 @@
+{{- /* .Aliases also lists declarations when Hugo skips redirect generation. */ -}}
+{{- partial "system-delivery/assert-published-paths.html" (dict "page" .Page "paths" .Page.Aliases) -}}
+<!doctype html>
+<html lang="{{ .Page.Language.Lang }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ .Permalink }}</title>
+    <link rel="canonical" href="{{ .Permalink }}">
+    <meta http-equiv="refresh" content="0; url={{ .Permalink }}">
+</head>
+</html>

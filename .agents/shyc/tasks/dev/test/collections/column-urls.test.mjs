@@ -88,6 +88,22 @@ test('fingerprinted directories are reserved at the deployment root, including f
   changed(content('site/_index.md'),section().replace('title: Column','title: Draft\nbuild: {render: never, list: never}'),passed);
 });
 
+test('reserved alias paths only fail when Hugo actually writes redirects',()=>{
+  const file=content('news/_index.md'),alias='aliases: [/site/rss-old/]\n';
+  const feeds=configuration.replace('section=["HTML"]','section=["HTML","RSS"]');
+  changed(file,section('outputs: [RSS]\n'+alias),passed,feeds);
+  assert.ok(fs.existsSync(path.join(output,'news/index.xml')));
+  assert.ok(!fs.existsSync(path.join(output,'site/rss-old/index.html')));
+  changed(file,section(alias),passed,'disableAliases=true\n'+configuration);
+  assert.ok(fs.existsSync(path.join(output,'news/index.html')));
+  assert.ok(!fs.existsSync(path.join(output,'site/rss-old/index.html')));
+  changed(file,section(alias),result=>{
+    assert.ifError(result.error);
+    assert.notEqual(result.status,0);
+    assert.match(result.stdout+result.stderr,/reserved for fingerprinted assets/);
+  },feeds);
+});
+
 test('an RSS-only homepage does not change the language root for column URLs',()=>{
   passed(build(configuration.replace('home=["HTML"]','home=["RSS"]')));
   for(const prefix of ['','zh/','ar/']) {
@@ -187,7 +203,13 @@ test('aliases preserve old links without changing the current column address',()
   changed(content('docs/child/_index.md'),section('aliases: [/old-child/]\n'),passed);
   assert.equal(extractCanonicalHref(fs.readFileSync(path.join(output,'docs/child/index.html'),'utf8')),
     'https://example.test/base/docs/child/');
-  assert.ok(fs.existsSync(path.join(output,'old-child/index.html')));
+  const redirect=fs.readFileSync(path.join(output,'old-child/index.html'),'utf8');
+  assert.equal(extractCanonicalHref(redirect),'https://example.test/base/docs/child/');
+  assert.match(redirect,/http-equiv=.?refresh/i);
+  assert.match(redirect,/url=https:\/\/example\.test\/base\/docs\/child\//i);
+  changed(content('docs/child/_index.zh.md'),section('aliases: [/site/old-child/]\n'),passed);
+  const translated=fs.readFileSync(path.join(output,'zh/site/old-child/index.html'),'utf8');
+  assert.equal(extractCanonicalHref(translated),'https://example.test/base/zh/docs/child/');
 });
 
 test('standard Hugo case and Unicode URL normalization remains valid',()=>{

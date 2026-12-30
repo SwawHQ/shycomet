@@ -1,0 +1,9 @@
+{{- /* Match the published path under baseURL, including any language prefix.
+       The asset routes in deploy/policy.toml live at this level. */ -}}
+{{- $base := strings.TrimSuffix "/" (urls.Parse .page.Site.BaseURL).Path -}}
+{{- range $path := .paths -}}
+  {{- $relative := strings.TrimPrefix $base $path -}}
+  {{- with findRE `^/(css|js|site|media/content)(/|$)` $relative 1 -}}
+    {{- errorf "Build failed: %s publishes to %q. The path %q is reserved for fingerprinted assets under baseURL. Change the section directory, page URL or alias." $.page.Path $path (index . 0) -}}
+  {{- end -}}
+{{- end -}}
