@@ -5,8 +5,19 @@ const toggle = document.getElementById('document-aside-toggle');
 const aside = document.getElementById('document-aside');
 
 function setExpanded(expanded) {
+    // Mobile Chromium anchors the visual viewport to the growing left edge in RTL.
+    // Restoring an expanded aside can also move the position carried from a list.
+    const view = document.documentElement.dir === 'rtl' ? window.visualViewport : null;
+    const x = view?.pageLeft;
     toggle.setAttribute('aria-expanded', String(expanded));
     aside.toggleAttribute('data-expanded', expanded);
+    if (view && Math.abs(view.pageLeft - x) > 1) {
+        const main = document.querySelector('main.page-content');
+        const gap = x + view.width - (scrollX + main.getBoundingClientRect().right);
+        main.style.scrollMarginInlineStart = gap + 'px';
+        main.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'instant' });
+        main.style.scrollMarginInlineStart = '';
+    }
 }
 
 setExpanded(readStorage(PREFERENCE_KEY) === 'true');
@@ -16,7 +27,6 @@ function closeAside() {
     if (aside.contains(document.activeElement)) {
         document.querySelector('main.page-content').focus({ preventScroll: true });
     }
-    // A shorter canvas may natively clamp its scroll position; do not compensate.
     setExpanded(false);
     writeStorage(PREFERENCE_KEY, 'false');
 }

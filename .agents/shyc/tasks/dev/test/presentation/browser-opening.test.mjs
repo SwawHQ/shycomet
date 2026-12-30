@@ -14,7 +14,7 @@ import {command as touchCommand} from '../../../check/browser/canvas/touch/optio
 import {parseArguments,helpFor} from '../../../_shared/arguments.mjs';
 import {loadChromium,loadWebkit} from '../../../_shared/browser/runtime.mjs';
 import {createStaticSiteServer} from '../../../check/browser/_shared/server.mjs';
-import {waitForBrowse} from '../../../check/browser/_shared/viewport.mjs';
+import {afterPaint,clickVisible,visiblePoint,waitForBrowse} from '../../../check/browser/_shared/viewport.mjs';
 import {readRootState,checkRootSelection} from '../../../check/browser/nav/_shared/root.mjs';
 
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)),parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/browser-opening');
@@ -158,6 +158,59 @@ test('native drag opening rejects incompatible options and engines',{timeout:300
 });
 
 for(const {name,suffix} of engines){
+test(name+' hints only at the clipped end of a newly opened column',async()=>{
+  const server=await createStaticSiteServer(output);let browser;
+  try {
+    await server.start();
+    const type=name==='chromium'?loadChromium():loadWebkit();
+    browser=await type.launch({executablePath:type.executablePath()});
+    for(const prefix of ['', '/ar']){
+      const base=server.getBaseUrl()+prefix;
+      const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:375,height:800},reducedMotion:'reduce'});
+      const hint=page.locator('.canvas-hint');
+      async function checkEdge(){
+        await afterPaint(page);
+        const edge=await hint.evaluate(node=>{
+          const box=node.getBoundingClientRect(),view=visualViewport,style=getComputedStyle(node);
+          return {left:box.left-view.offsetLeft,right:box.right-view.offsetLeft-view.width,
+            width:box.width,animation:style.animationName,opacity:style.opacity};
+        },null,{timeout:2000});
+        assert.ok(Math.abs(prefix?edge.left:edge.right)<=1);
+        assert.equal(edge.width,30);assert.equal(edge.opacity,'0.15');assert.equal(edge.animation,'none');
+      }
+      async function openChild(pathname='/discover/tooling/'){
+        await page.goto(base+'/discover/');await waitForBrowse(page);
+        const link=page.locator('main a[href*="'+pathname+'"]').first();
+        await link.evaluate(n=>n.scrollIntoView({inline:'center',behavior:'instant'}));await afterPaint(page);
+        assert.equal(await hint.count(),0);
+        const start=await page.evaluate(()=>visualViewport.pageLeft);
+        const {x,y}=await visiblePoint(link);
+        await Promise.all([page.waitForURL('**'+pathname+'**'),page.touchscreen.tap(x,y)]);
+        await waitForBrowse(page);await afterPaint(page);
+        assert.ok(Math.abs(await page.evaluate(()=>visualViewport.pageLeft)-start)<=1,
+          'Opening '+prefix+pathname+' must retain the horizontal position, including a restored aside.');
+      }
+      await openChild();await checkEdge();
+      await page.goto(base+'/p/reference-note/');await waitForBrowse(page);
+      const toggle=page.locator('#document-aside-toggle');
+      await toggle.evaluate(n=>n.scrollIntoView({inline:'end',behavior:'instant'}));await afterPaint(page);
+      const before=await page.evaluate(()=>visualViewport.pageLeft);
+      await clickVisible(page,toggle,true);await checkEdge();
+      assert.equal(await page.evaluate(()=>visualViewport.pageLeft),before);
+      await clickVisible(page,toggle,true);
+      assert.equal(await hint.count(),0);
+      assert.equal(await page.evaluate(()=>visualViewport.pageLeft),before);
+      await clickVisible(page,toggle,true);
+      await openChild('/p/reference-note/');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+      await checkEdge();
+      await page.setViewportSize({width:1800,height:800});
+      await openChild();assert.equal(await hint.count(),0);
+      await page.close();
+    }
+  } finally {await browser?.close();await server.stop();}
+});
+
 test(name+' animates only the clipped collapse offset without extending the canvas',async()=>{
   const server=await createStaticSiteServer(output);let browser;
   try {

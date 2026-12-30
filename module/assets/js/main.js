@@ -3,6 +3,7 @@ import './preferences/language-entry.js';
 import { initThemePreference } from './preferences/theme.js';
 import { initAutoScrollbar } from './browse/auto-scrollbar.js';
 import { initCanvasWheel } from './browse/canvas-wheel.js';
+import { initCanvasHint } from './browse/canvas-hint.js';
 import { initDocumentAnchors } from './document/anchors.js';
 
 initRootNavigation();
@@ -10,6 +11,7 @@ initRootNavigation();
 document.addEventListener('DOMContentLoaded', () => {
     initDocumentAnchors();
     initCanvasWheel();
+    initCanvasHint();
     initThemePreference();
     initAutoScrollbar(document.scrollingElement);
     document.querySelectorAll('.page-column')

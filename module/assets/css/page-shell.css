@@ -60,6 +60,36 @@ body {
 }
 
 @media screen {
+    .canvas-hint {
+        position: absolute;
+        inset-block: 0;
+        transform: translateX(-100%);
+        inline-size: 30px;
+        pointer-events: none;
+        z-index: 20;
+        color: var(--canvas-hint-color, var(--accent));
+        background: linear-gradient(to left, currentColor,
+            color-mix(in srgb, currentColor 56%, transparent) 25%,
+            color-mix(in srgb, currentColor 25%, transparent) 50%,
+            color-mix(in srgb, currentColor 6%, transparent) 75%, transparent);
+        opacity: var(--canvas-hint-opacity, .15);
+    }
+
+    [dir="rtl"] .canvas-hint {
+        transform: scaleX(-1);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .canvas-hint {
+            animation: canvas-hint .76s ease-in-out 2 forwards;
+        }
+
+        @keyframes canvas-hint {
+            0%, 100% { opacity: 0; }
+            44% { opacity: var(--canvas-hint-opacity, .15); }
+        }
+    }
+
     .page-rail,
     .breadcrumb-column {
         order: -1;

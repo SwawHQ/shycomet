@@ -1,20 +1,22 @@
 import { isPlainPrimaryClick } from '../item.js';
 import { readAnchor } from './navigation-state.contract.js';
+import { canvasColumns } from './canvas-hint.js';
 
 const CANVAS_NAVIGATION_KEY = 'shycomet:canvas-navigation';
 
-export function saveCanvasPosition(href, clipped = false) {
+export function saveCanvasPosition(href, clipped = false, keepPosition = true) {
     try {
         sessionStorage[CANVAS_NAVIGATION_KEY] = JSON.stringify({
             source: location.href.split('#')[0],
             target: new URL(href, location.href).href,
-            x: window.visualViewport?.pageLeft ?? scrollX,
+            columns: canvasColumns().length,
+            x: keepPosition ? window.visualViewport?.pageLeft ?? scrollX : undefined,
             clipped
         });
     } catch { /* Navigation remains usable when storage is unavailable. */ }
 }
 
-// Carry only the horizontal position of one same-tab collection navigation.
+// Carry the column count for one same-tab navigation. Only list links carry x.
 // History traversal and reload keep the browser's native horizontal restoration.
 export function initCanvasPosition() {
     const root = document.documentElement;
@@ -28,17 +30,18 @@ export function initCanvasPosition() {
 
     // Window bubbling runs after the collection's sorting/link handlers.
     window.addEventListener('click', event => {
-        const link = event.target.closest?.('[data-list-entry][href], [data-breadcrumb-column] a[href]');
+        const link = event.target.closest?.('a[href]');
         if (!link || !isPlainPrimaryClick(event, link)) return;
         if (link.origin !== location.origin || readAnchor(link.hash)) return;
         if (link.pathname === location.pathname && link.search === location.search) return;
-        saveCanvasPosition(link.href);
+        saveCanvasPosition(link.href, false, link.matches('[data-list-entry], [data-breadcrumb-column] a'));
     });
 
     const navigation = performance.getEntriesByType('navigation')[0];
     if (navigation?.type !== 'navigate' || readAnchor(location.hash)) return;
-    const carry = pending?.target === location.href && pending.source === document.referrer
-        && Number.isFinite(pending.x) && pending.x * (rtl ? -1 : 1) > 0;
+    const matched = pending?.target === location.href && pending.source === document.referrer;
+    if (matched) root.dataset.previousColumns = pending.columns;
+    const carry = matched && Number.isFinite(pending.x) && pending.x * (rtl ? -1 : 1) > 0;
     if (!carry && !rtl) return;
     const targetX = carry ? pending.x : 0;
 
