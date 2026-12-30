@@ -1,5 +1,6 @@
 {{- /* Only adapter feeds need the completed HTML registry. Keep Hugo's XML minifier
        on the normal render path for other feeds. */ -}}
+{{- partial "system-delivery/assert-content-path.html" . -}}
 {{- $feed := partial "system-metadata/rss/candidates.html" . -}}
 {{- if where $feed.pages "File.IsContentAdapter" true -}}
   {{- with (templates.Defer (dict "data" $feed)) -}}

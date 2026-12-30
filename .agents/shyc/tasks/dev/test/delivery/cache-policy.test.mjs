@@ -167,7 +167,7 @@ test('default policy generates explicit Cloudflare overrides and independent Edg
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output,'sw-policy.json'),'utf8')),JSON.parse(JSON.stringify(probe.SW_ROUTES)));
 });
 
-test('default cache routes follow baseURL and keep ordinary sections out of immutable caches',()=>{
+test('default cache routes reserve only the asset directories below baseURL',()=>{
   for(const prefix of ['/','/lab/','/site/']) {
     const output=passed(build('scope-'+prefix.slice(1,-1),undefined,'',undefined,'https://example.test'+prefix));
     const rules=parseHeaders(fs.readFileSync(path.join(output,'_headers'),'utf8'));
@@ -175,9 +175,10 @@ test('default cache routes follow baseURL and keep ordinary sections out of immu
     const {probe}=worker(output);
     const ordinary='public, max-age=900, must-revalidate',immutable='public, max-age=31536000, immutable';
     for(const [file,bucket,cache] of [
-      ...['','index.html','site/','site/news/index.html','site/index.xml','site/search.json','css/','js/index.xml','media/content/']
+      ...['','index.html','site-map/','news/site/index.html','zh/site/index.xml','media/','media/contents/','js-guide/']
         .map(file=>[file,'versioned',ordinary]),
-      ...['js/app.hash.js','css/main.hash.css','site/logo.hash.svg','site/site.hash.webmanifest','media/content/p/cover.hash.png']
+      ...['js/app.hash.js','css/main.hash.css','site/logo.hash.svg','site/site.hash.webmanifest','media/content/p/cover.hash.png',
+        'site/extra.hash.avif','media/content/p/clip.hash.webm','media/content/p/manual.hash.zip']
         .map(file=>[file,'fingerprinted',immutable]),
       ['columns/by-path-1.json','versioned','no-cache, max-age=0, must-revalidate'],
       ['pagefind/pagefind.js','versioned','no-cache, must-revalidate'],

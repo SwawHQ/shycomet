@@ -74,6 +74,20 @@ test('directory columns keep natural URLs while articles keep independent URLs',
   }
 });
 
+test('fingerprinted directories are reserved at the deployment root, including feeds and aliases',()=>{
+  const check=result=>{assert.ifError(result.error);assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/reserved for fingerprinted assets/);};
+  const item=content('docs/child/item.md'),article=fs.readFileSync(item,'utf8');
+  changed(content('site/_index.md'),section(),check);
+  changed(content('css/_index.md'),section().replace('title: Column','title: Feed\noutputs: [RSS]'),check,
+    configuration.replace('section=["HTML"]','section=["HTML","RSS"]'));
+  check(build(configuration.replace('home=["HTML"]','home=["HTML","RSS"]')+'\n[outputFormats.RSS]\npath="js"\n'));
+  changed(item,article.replace('p/stable/','js/article/'),check);
+  changed(item,article.replace('url:','aliases: [/media/content/old/]\nurl:'),check);
+  changed(item,article.replace('p/stable/','site-map/'),passed,configuration.replace('/base/','/site/'));
+  changed(content('site/_index.zh.md'),section(),passed);
+  changed(content('site/_index.md'),section().replace('title: Column','title: Draft\nbuild: {render: never, list: never}'),passed);
+});
+
 test('an RSS-only homepage does not change the language root for column URLs',()=>{
   passed(build(configuration.replace('home=["HTML"]','home=["RSS"]')));
   for(const prefix of ['','zh/','ar/']) {

@@ -1,0 +1,16 @@
+{{- /* Match the published path under baseURL, including any language prefix.
+       The asset routes in deploy/policy.toml live at this level. */ -}}
+{{- $base := strings.TrimSuffix "/" (urls.Parse .Site.BaseURL).Path -}}
+{{- /* .Permalink can name the primary HTML output even inside rss.xml. */ -}}
+{{- $paths := .Aliases -}}
+{{- range .OutputFormats -}}
+  {{- if in (slice "html" "rss") (lower .Name) -}}
+    {{- $paths = $paths | append (urls.Parse .Permalink).Path -}}
+  {{- end -}}
+{{- end -}}
+{{- range $path := $paths -}}
+  {{- $relative := strings.TrimPrefix $base $path -}}
+  {{- with findRE `^/(css|js|site|media/content)(/|$)` $relative 1 -}}
+    {{- errorf "Build failed: %s publishes to %q. The path %q is reserved for fingerprinted assets under baseURL. Change the section directory, page URL or alias." $.Path $path (index . 0) -}}
+  {{- end -}}
+{{- end -}}

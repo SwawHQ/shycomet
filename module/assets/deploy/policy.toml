@@ -45,13 +45,8 @@ http.headers.Cache-Control = "public, max-age=900, must-revalidate"
 sw.bucket = "versioned"
 
 [[routes]]
-# 仅匹配指纹资源的文件类型，避免同名栏目下的网页和订阅源长期缓存。
-path = [
-  "./css/*.css", "./js/*.js", "./site/links/attachment.*",
-  "./site/*.ico", "./site/*.svg", "./site/*.png", "./site/*.jpg", "./site/*.webp",
-  "./media/content/*.svg", "./media/content/*.png", "./media/content/*.jpg", "./media/content/*.jpeg",
-  "./media/content/*.gif", "./media/content/*.webp", "./media/content/*.avif", "./media/content/*.pdf",
-]
+# 站点根目录下的四个路径保留给指纹资源。
+path = ["./css/*", "./js/*", "./site/*", "./media/content/*"]
 http.headers.Cache-Control = "public, max-age=31536000, immutable"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "fingerprinted"
@@ -59,9 +54,6 @@ sw.bucket = "fingerprinted"
 [[routes]]
 path = "./site/*.webmanifest"
 http.headers.Content-Type = "application/manifest+json; charset=utf-8"
-http.headers.Cache-Control = "public, max-age=31536000, immutable"
-http.cloudflare.pages.unset = ["Cache-Control"]
-sw.bucket = "fingerprinted"
 
 [[routes]]
 path = "./favicon.ico"

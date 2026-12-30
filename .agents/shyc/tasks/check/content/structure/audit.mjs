@@ -43,6 +43,7 @@ export const siteChecks=marker=>`
 // Temporary layouts record adapter outputs and check pages missing from .Pages.
 // Keep one byte per output so Hugo can detect duplicate target paths.
 export const pageChecks=`
+{{- partial "system-delivery/assert-content-path.html" . -}}
 {{- if and .File .File.IsContentAdapter -}}{{- .Store.Set "shyc.structure.html" true -}}{{- end -}}
 {{- $targets := slice | append .Translations -}}
 {{- /* Articles can show the root menu even when the homepage only outputs RSS. */ -}}

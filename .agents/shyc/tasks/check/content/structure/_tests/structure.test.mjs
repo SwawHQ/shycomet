@@ -72,6 +72,12 @@ function adapter(render,{list='always',mirror=false}={}) {
 {{ .AddPage (dict "path" "guide" "title" "Guide" "date" "2025-02-01" "url" "p/guide/" "layout" "page-article-rss" "build" $build "params" $params) }}`;
 }
 
+test('structure rejects an unlisted article under a reserved asset path',t=>{
+  const {write,check}=fixture(t);
+  write('content/conflict.md',article.replace('p/article/','media/content/article/')+unlisted+'---\n');
+  check(/reserved for fingerprinted assets/);
+});
+
 test('structure checks adapter navigation targets against this render, including unlisted references',t=>{
   const {write,check}=fixture(t);
   const file='content/docs/_content.gotmpl';

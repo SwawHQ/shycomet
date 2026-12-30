@@ -1,3 +1,4 @@
+{{- partial "system-delivery/assert-content-path.html" . -}}
 {{- if and .IsPage (eq (trim (printf "%v" (.Params.url | default "")) " \r\n\t") "") -}}
   {{- errorf "Build failed: page %q (title: %q) requires a non-empty url field, for example url: p/article-name/." .File.Path .Title -}}
 {{- end -}}
