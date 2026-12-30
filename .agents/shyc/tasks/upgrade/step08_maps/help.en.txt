@@ -2,6 +2,7 @@ shyc upgrade/step08_maps  #Ensure params.refs multi-section article references
 
 Target state:
 - Keep each article in its primary section. Move its content path from _map.toml into params.refs of each referring section’s _index.md.
+- For a section with params.aggregate, move references to its source section.
 - Translated sections inherit the default list. Override it with a local list or [] and remove the old _map.toml files.
 - Verify reference targets and list output in every enabled language while keeping original article URLs unchanged.
 - If the site does not need multi-section listings, continue to the next step.

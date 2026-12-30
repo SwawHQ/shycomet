@@ -74,6 +74,15 @@ test('directory columns keep natural URLs while articles keep independent URLs',
   }
 });
 
+test('an RSS-only homepage does not change the language root for column URLs',()=>{
+  passed(build(configuration.replace('home=["HTML"]','home=["RSS"]')));
+  for(const prefix of ['','zh/','ar/']) {
+    assert.ok(fs.existsSync(path.join(output,prefix,'index.xml')));
+    const html=fs.readFileSync(path.join(output,prefix,'docs/index.html'),'utf8');
+    assert.equal(extractCanonicalHref(html),'https://example.test/base/'+prefix+'docs/');
+  }
+});
+
 test('site-wide column checks and image icons keep shared partials cached',()=>{
   const page=content('cache-probe.md'),layout=path.join(source,'layouts/page-cache-probe.html');
   const adapter=content('docs/_content.gotmpl');

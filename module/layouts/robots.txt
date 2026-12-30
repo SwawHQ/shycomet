@@ -1,5 +1,6 @@
 {{- with resources.Get "site/robots.txt.tmpl" -}}
-  {{- (resources.ExecuteAsTemplate "robots.txt" $.Site.Home .).Content -}}
+  {{- $key := printf "robots.%s.txt" $.Site.Language.Lang -}}
+  {{- (resources.ExecuteAsTemplate $key $.Site.Home .).Content -}}
 {{- else -}}
   {{- errorf "Build failed: missing resource %q." "site/robots.txt.tmpl" -}}
 {{- end -}}

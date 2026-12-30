@@ -101,6 +101,20 @@ test('RSS instructions use actual language roots under a base path without enume
     assert.equal(fs.existsSync(path.join(output,prefix,'rss/index.xml')),false);
   }
 });
+test('aggregate sections reject local and inherited references but allow clearing them',()=>{
+  const file=path.join(source,'content/category/_index.zh.md'),original=fs.readFileSync(file,'utf8');
+  try {
+    write(file,directoryPage('Combined','','aggregate: /posts/nested').replace('page-collection-directory','page-collection-directory-all'));
+    const invalid=/params\.refs.*aggregate.*\/posts\/nested/;
+    assert.throws(()=>build('inherited-aggregate-refs'),invalid);
+    setRefs(file,['/posts/alpha']);
+    assert.throws(()=>build('local-aggregate-refs'),invalid);
+    setRefs(file,[]);
+    const destination=build('clear-aggregate-refs');
+    assert.deepEqual(urls(read(destination,'zh','category/index.xml')),['https://example.test/base/zh/p/beta/']);
+  } finally {write(file,original);}
+});
+
 test('category feeds retain nested articles and references while excluding information pages',()=>{
   for(const prefix of ['','zh/']) {
     const url=name=>'https://example.test/base/'+prefix+'p/'+name+'/';
@@ -276,9 +290,9 @@ test('search preserves escaped paths and selection order across languages',()=>{
   } finally {fs.rmSync(file);}
 });
 
+const searchEntry=suffix=>path.join(source,'content/search/_index'+suffix+'.md');
+const configureSearch=(suffix,fields)=>write(searchEntry(suffix),fs.readFileSync(searchEntry(suffix),'utf8').replace('outputs: [HTML]',fields));
 test('only rendered search entries enable indexing and WebAssembly for their language',()=>{
-  const entry=suffix=>path.join(source,'content/search/_index'+suffix+'.md');
-  const configure=(suffix,fields)=>write(entry(suffix),fs.readFileSync(entry(suffix),'utf8').replace('outputs: [HTML]',fields));
   function check(destination,roots,disabledRoots) {
     if(roots.length) {
       const manifest=JSON.parse(read(destination,'site','search-index.json'));
@@ -311,15 +325,15 @@ test('only rendered search entries enable indexing and WebAssembly for their lan
   assert.equal(fs.existsSync(path.join(rssOnly,'ar/index.html')),false);
   check(rssOnly,['/base/','/base/zh/'],['/base/ar/']);
   try {
-    configure('','outputs: [HTML]\nbuild: {list: never}');
-    configure('.zh','outputs: [HTML]\nbuild: {render: never}');
-    configure('.ar','outputs: [HTML]\nbuild: {render: link}');
+    configureSearch('','outputs: [HTML]\nbuild: {list: never}');
+    configureSearch('.zh','outputs: [HTML]\nbuild: {render: never}');
+    configureSearch('.ar','outputs: [HTML]\nbuild: {render: link}');
     check(build('search-unlisted'),['/base/'],['/base/zh/','/base/ar/']);
     fixtureSitePages(source,['search']);
-    configure('','outputs: [RSS]');
-    fs.rmSync(entry('.zh'));
+    configureSearch('','outputs: [RSS]');
+    fs.rmSync(searchEntry('.zh'));
     check(build('search-missing'),['/base/ar/'],['/base/','/base/zh/']);
-    configure('.ar','outputs: [HTML]\nbuild: {render: never}');
+    configureSearch('.ar','outputs: [HTML]\nbuild: {render: never}');
     check(build('search-disabled'),[],['/base/','/base/zh/','/base/ar/']);
   } finally {fixtureSitePages(source,['search']);}
 });
@@ -385,6 +399,29 @@ test('sharing the adapter build map keeps directory counts, breadcrumbs and lang
       .filter(tag=>attr(tag,'hreflang')).map(tag=>[attr(tag,'hreflang'),new URL(attr(tag,'href')).pathname]);
     assert.deepEqual(links,[['zh','/base/zh/p/adapter-translated/'],['x-default','/base/zh/p/adapter-translated/']]);
   } finally {fs.rmSync(adapter);}
+});
+
+const domains=['en','zh','ar'].map(lang=>'[languages.'+lang+']\nbaseURL="https://'+lang+'.example.org/"\n').join('');
+test('multihost sites reject enabled search instead of publishing without an index',()=>{
+  assert.throws(()=>build('multihost-search',domains),/Pagefind.*multihost/);
+});
+
+test('multihost sites need every search page disabled and link each host to its own sitemap',()=>{
+  try {
+    const disabled='outputs: [HTML]\nbuild: {render: never}';
+    configureSearch('',disabled);
+    configureSearch('.zh',disabled);
+    assert.throws(()=>build('multihost-last-search',domains),/Pagefind.*multihost/);
+    configureSearch('.ar',disabled);
+    const destination=build('multihost-discovery','enableRobotsTXT=true\n'+domains+
+      '[outputs]\nhome=["HTML","RSS","LLMS"]\n[outputFormats.LLMS]\nmediaType="text/plain"\nbaseName="llms"\nisPlainText=true\nnotAlternative=true\n');
+    for(const lang of ['en','zh','ar']) {
+      assert.ok(fs.existsSync(path.join(destination,lang,'sitemap.xml')));
+      assert.ok(!fs.existsSync(path.join(destination,lang,'site/search-index.json')));
+      for(const name of ['robots.txt','llms.txt'])
+        assert.equal(read(destination,lang,name).match(/^Sitemap: (.+)$/m)?.[1],'https://'+lang+'.example.org/sitemap.xml',lang+'/'+name);
+    }
+  } finally {fixtureSitePages(source,['search']);}
 });
 
 test('languages can mix several layouts, limited RSS and a directory source',()=>{

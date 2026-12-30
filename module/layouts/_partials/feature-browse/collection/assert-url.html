@@ -15,7 +15,9 @@
   {{- end -}}
   {{- if partial "feature-browse/is-rendered-html.html" $page -}}
     {{- $path := trim (urlize $page.Path) "/" -}}
-    {{- $expected := $page.Site.Home.Permalink -}}
+    {{- /* The home permalink may point to a feed instead of a directory. */ -}}
+    {{- $prefix := cond hugo.IsMultihost "" $page.Site.LanguagePrefix -}}
+    {{- $expected := printf "%s%s/" (strings.TrimSuffix "/" $page.Site.BaseURL) $prefix -}}
     {{- if $path -}}{{- $expected = printf "%s%s/" $expected $path -}}{{- end -}}
     {{- $actualPath := (urls.Parse $page.Permalink).Path -}}
     {{- $expectedPath := (urls.Parse $expected).Path -}}

@@ -23,6 +23,8 @@ params:
 
 已有 `refs` 时，在原列表中添加路径。内容路径省略语言、域名和文件扩展名。上例中第一条引用对应的中文文件是 `content/articles/product-info/shycomet/index.zh.md`。
 
+栏目通过 `params.aggregate` 汇总文章时，把引用添加到它指向的来源栏目。
+
 ## 多语言栏目
 
 各语言只显示本语言已有的文章。若要让所有语言共用一个栏目，在 `_index.md` 顶层添加 `sites: {matrix: {languages: "**"}}`。没有单独译文的语言会共用标题和正文。

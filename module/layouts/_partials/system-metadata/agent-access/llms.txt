@@ -6,7 +6,7 @@
 > {{ . }}
 {{ end }}
 Canonical site: {{ $site.BaseURL }}
-Sitemap: {{ if $multilingual }}{{ absURL (printf "%s/sitemap.xml" $site.Language.Lang) }}{{ else }}{{ absURL "sitemap.xml" }}{{ end }}
+Sitemap: {{ if and $multilingual (not hugo.IsMultihost) }}{{ absURL (printf "%s/sitemap.xml" $site.Language.Lang) }}{{ else }}{{ absURL "sitemap.xml" }}{{ end }}
 {{ if $multilingual }}
 ## Languages
 {{ range sort hugo.Sites "Language.Weight" -}}

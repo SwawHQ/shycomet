@@ -16,6 +16,10 @@
   {{- return -}}
 {{- end -}}
 {{- if $owner.Params.refs -}}
+  {{- if .Params.aggregate -}}
+    {{- errorf "Build failed: %s (%s) cannot use nonempty params.refs with params.aggregate. Put the references on the source section %s or set refs: [] to clear inherited references." .Path .Language.Lang .Params.aggregate -}}
+    {{- return -}}
+  {{- end -}}
   {{- range $branch := (slice . | append .Ancestors) -}}
     {{- if eq (index ($branch.Params.build | default dict) "list") "never" -}}
       {{- errorf "Build failed: %s params.refs requires discoverable directories; %s has build.list: never. Set build.list: local or always on that directory." $.Path $branch.Path -}}

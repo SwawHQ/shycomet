@@ -1,3 +1,7 @@
+{{- if hugo.IsMultihost -}}
+  {{- errorf "Pagefind search does not support Hugo multihost output. Use a shared baseURL or disable all search pages with build.render: never." -}}
+  {{- return -}}
+{{- end -}}
 {{- /* shyc consumes and removes the manifest once at startup. Keep validating
       search settings on edits, even when another language takes over. */ -}}
 {{- $session := and hugo.IsServer (os.Getenv "HUGO_SHYC_SEARCH_SESSION") -}}
