@@ -13,7 +13,7 @@ html {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font-size: 15px;
+    font-size: var(--font-size-base, 15px);
 }
 
 body {

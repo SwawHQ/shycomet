@@ -4,6 +4,7 @@
    A role may use a literal, an alias, or a mix without changing its consumers. */
 :root {
     color-scheme: light;
+    --font-size-base: 15px;
     --bg: #FFFFFF;
     --fg: #1B1B1B;
     --muted: #5F5F5F;

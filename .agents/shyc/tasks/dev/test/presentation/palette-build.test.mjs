@@ -73,8 +73,10 @@ try {
     const overlay = path.join(work, 'assets');
     const customPath = `__palette-test/${path.basename(work)}.css`;
     write(path.join(overlay, palettePath), paletteCss.replace(/--accent:\s*[^;]+;/, '--accent: #123456;')
+        .replace(/--font-size-base:\s*[^;]+;/, '--font-size-base: 16px;')
         .replace(/--prose-heading-border:\s*[^;]+;/, '--prose-heading-border: 2px dotted #31547a;'));
     write(path.join(overlay, customPath), paletteCss.replace(/--accent:\s*[^;]+;/, '--accent: #234567;')
+        .replace(/--font-size-base:\s*[^;]+;/, '')
         .replace(/--list-header-border:\s*[^;]+;/, '--list-header-border: 2px dashed #9c334f;'));
     write(path.join(overlay, 'invalid.txt'), 'This is not CSS.');
     const mounts = fixtureSiteMounts+`[[module.mounts]]\nsource = "${rel(overlay)}"\ntarget = "assets"\n`;
@@ -121,6 +123,8 @@ try {
                     await page.goto(server.getBaseUrl()+'/zh/about/',{waitUntil:'load'});
                     for (const mode of ['light', 'dark']) {
                         await page.evaluate(mode => document.documentElement.dataset.theme = mode, mode);
+                        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+                            name === 'site-override' ? '16px' : '15px', `${engine.name()} ${name} ${mode}: palette base font size.`);
                         const borders = await page.evaluate(() => {
                             const fixture = document.createElement('div');
                             fixture.innerHTML = '<div class="prose"><h1>Heading</h1><h1 class="column-heading">Column heading</h1></div>'
