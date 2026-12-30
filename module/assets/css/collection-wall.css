@@ -32,17 +32,16 @@
 .wall-info-close { position: absolute; inset-inline-end: 4px; inset-block-start: 4px; inline-size: 32px; block-size: 32px; border: 0; background: none; color: inherit; font: inherit; font-size: 1.4rem; cursor: pointer; }
 .wall-categories { display: flex; flex-wrap: wrap; gap: 3px 8px; margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
 .wall-description { margin: 0 0 12px; line-height: 1.7; overflow-wrap: anywhere; }
-.wall-detail > .icon { flex: none; color: var(--muted); }
+.wall-detail > .icon { color: var(--muted); }
 .wall-info time { font-size: .8rem; color: var(--muted); }
 .wall-empty { padding-block: 4rem; color: var(--muted); }
 [data-wall-layout="grid"] .wall-cover { aspect-ratio: var(--wall-ratio, 1); }
 [data-wall-layout="grid"] .wall-cover img { block-size: 100%; object-fit: cover; }
-[data-wall-layout="grid"] .wall-text-cover { block-size: 100%; min-block-size: 0; aspect-ratio: auto; }
+:is([data-wall-layout="grid"], [data-wall-layout="equal-height"]) .wall-text-cover { block-size: 100%; min-block-size: 0; aspect-ratio: auto; }
 [data-wall-layout="equal-height"] .wall-grid { display: flex; flex-wrap: wrap; }
 [data-wall-layout="equal-height"] .wall-card { flex: none; inline-size: var(--wall-size); }
 [data-wall-layout="equal-height"] .wall-cover { block-size: var(--wall-height,var(--wall-size)); }
 [data-wall-layout="equal-height"] .wall-cover img { block-size: 100%; object-fit: contain; }
-[data-wall-layout="equal-height"] .wall-text-cover { block-size: 100%; min-block-size: 0; aspect-ratio: auto; }
 [data-wall-ready][data-wall-scroll="horizontal"] .wall-grid { display: block; position: relative; }
 [data-wall-ready][data-wall-scroll="horizontal"] .wall-card { position: absolute; }
 @media (hover: hover) and (pointer: fine) {

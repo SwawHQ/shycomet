@@ -76,12 +76,6 @@
     }
 }
 
-.prose .md-caption {
-    /* 抵消图片下外距，只补足小字号图注在行框内少留的部分。 */
-    --caption-gap: calc(var(--prose-edge-compensation) * (1 - var(--caption-scale)));
-    margin-block: calc(var(--caption-gap) - var(--prose-block-gap)) var(--prose-paragraph-gap);
-}
-
 /* 正文只在后一块留间距。每层先重置，再按紧凑、标题后、分节的顺序取值。 */
 .prose,
 .prose :where(li, details, blockquote, .footnotes) {
@@ -127,7 +121,8 @@
 }
 
 .prose p.md-caption {
-    margin-block-start: var(--caption-gap);
+    /* 只补足小字号图注在行框内少留的部分。 */
+    margin-block-start: calc(var(--prose-edge-compensation) * (1 - var(--caption-scale)));
 }
 
 /* 空白短代码占一段的间隔，后一块仍按自身规则留白。 */
