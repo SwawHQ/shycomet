@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {installBrowserFixture} from '../fixtures/browser-tools.mjs';
+import {browserProcessTimeout,installBrowserFixture} from '../fixtures/browser-tools.mjs';
 import {referenceSiteEnvironment,fixtureSiteMounts,fixtureContentDirectory,directoryPage,setRefs} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
 import {layoutCommand} from '../../../check/browser/collection/layout/options.mjs';
@@ -17,6 +17,7 @@ import {readColumns,columnSort} from '../../../check/browser/breadcrumb/_shared/
 import {waitForBrowse,afterPaint} from '../../../check/browser/_shared/viewport.mjs';
 import {check as checkFirstPaint} from '../../../check/browser/canvas/first-paint/check.mjs';
 import {check as checkCollectionLayout} from '../../../check/browser/collection/layout/check.mjs';
+import {assertCanvasEnd} from '../../../check/browser/canvas/_shared/state.mjs';
 
 const root=fileURLToPath(new URL('../../../../../../',import.meta.url)),parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/browser-collection');
 const sortCases=[['name','name'],['directory','name'],['directory','date'],['directory','count'],['all','name'],['all','date'],['all','size'],['products','name'],['products','date'],['products','price']].flatMap(([view,field])=>['asc','desc'].map(order=>({view,field,order,route:'/d/sort-'+view+'-'+field+'-'+order+'/'})));
@@ -35,12 +36,14 @@ before(()=>{
   installBrowserFixture(skill);
   const content=path.join(work,'content'),config=path.join(work,'fixture.toml');
   fixtureContentDirectory(content);
-  write(path.join(content,'d/collection-fixture/_index.md'),'---\ntitle: Independent Collection\nparams: {list_icons: true}\n---\n');
+  write(path.join(content,'d/collection-fixture/_index.md'),'---\ntitle: Independent Collection\nparams: {list_icons: true}\n---\n'+'Collection introduction. '.repeat(12));
   for(const [index,name] of ['one','two','three','four'].entries())write(path.join(content,'d/collection-fixture',name+'.md'),
     `---\ntitle: ${name==='three'?'Long name 测试 '+('collection title '.repeat(12)):name}\nurl: /d/collection-fixture/${name}/\ndate: "2026-01-0${index+1}T00:00:00+08:00"\n`+
     (name==='four'?'params: {icon: false}\n':name==='three'?'params: {icon: blank}\n':'')+'---\n\n## Chapter\n\n'+'Independent collection text.\n\n'.repeat(20));
   for(const suffix of ['.zh','.ar'])for(const name of ['translated-one','translated-two'])write(path.join(content,'d',name+suffix+'.md'),
     `---\ntitle: ${name}\nurl: d/${name}/\ndate: 2026-01-01\n---\n\n独立翻译内容。`);
+  // 一篇超过 999 KB 的源文档，空白不会撑大渲染后的页面。
+  fs.appendFileSync(path.join(content,'d/translated-two.zh.md'),'\n\n'+' '.repeat(1000*1024)+'\n\n结束。');
   for(const suffix of ['','.zh','.ar']) {
     write(path.join(content,'discover','_index'+suffix+'.md'),directoryPage('Sources'));
     write(path.join(content,'discover/tooling','_index'+suffix+'.md'),directoryPage('Tooling'));
@@ -77,31 +80,32 @@ test('collection options declare pages, comparisons, settings and widths',()=>{
   assert.match(helpFor(style,'en'),/--choices <path>/);assert.match(helpFor(style,'en'),/default: \/appearance\//);
 });
 
-test('layout checks directory, flat, reference and product lists at narrow and wide widths',{timeout:20000},()=>{
-  const directories=[];
-  for(const route of ['/d/collection-fixture/','/discover/tooling/','/discover/tooling/devtools/']) {
-    const state=report(cli('layout',['--page',route,'--widths','390,1440','--out',path.join(work,'reports')]));
-    directories.push(...state.details.cases);
+test('layout sizes names independently while retaining fixed metadata widths',{timeout:30000},()=>{
+  const layout=(route,...extra)=>report(cli('layout',['--page',route,...extra,'--widths','320,390,1440','--out',path.join(work,'reports')]));
+  const aggregate=layout('/all/','--article',article);
+  assert.equal(aggregate.browser,'chromium');assert.ok(aggregate.browserVersion);
+  for(const {main,breadcrumb} of aggregate.details.cases) {
+    assert.ok(main.rows.length>=4);
+    assert.equal(breadcrumb.breadcrumbList,true);assert.equal(breadcrumb.nameOnly,true);
   }
-  const state=report(cli('layout',['--page','/all/','--article',article,'--widths','390,1440','--out',path.join(work,'reports')]));
-  assert.equal(state.browser,'chromium');assert.ok(state.browserVersion);
-  for(const result of state.details.cases){assert.ok(result.main.rows.length>=4);assert.deepEqual(result.main.fields,['name','date','size']);assert.equal(result.breadcrumb.breadcrumbGrid,true);assert.equal(result.breadcrumb.nameOnly,true);}
-  for(const directory of directories) {
-    const fields=directory.main.heading.fields,aggregate=state.details.cases.find(result=>result.width===directory.width).main.heading.fields;
-    assert.deepEqual(fields.map(cell=>cell.field),['name','date','count']);
-    assert.ok(fields.at(-1).x+fields.at(-1).width-fields[0].x<=390,'Directory fields must fit the 390 CSS px row budget.');
-    for(const [field,comparison] of [['name','name'],['date','date'],['count','size']])assert.ok(
-      Math.abs(fields.find(cell=>cell.field===field).width-aggregate.find(cell=>cell.field===comparison).width)<=.1,
-      'Directory and aggregate layouts must share the '+field+' field width.');
+  const rem=15; // The fixture uses the Module's default root font size.
+  for(const [route,field] of [['/all/','size'],['/d/collection-fixture/','count'],['/discover/tooling/','count'],
+    ['/discover/tooling/devtools/','count'],['/products-all/','price']]) {
+    const result=field==='size'?aggregate:layout(route);
+    for(const {width,main} of result.details.cases) {
+      assert.deepEqual(main.fields,['name','date',field]);
+      const [name,date,last]=main.heading.fields;
+      assert.ok(name.width>0&&name.width<=24*rem+.1);
+      assert.ok(main.listWidth<=Math.min(width,main.mainLimit)+1,'The main list must fit its available reading width.');
+      assert.ok(date.width>=5*rem);
+      if(field==='price')assert.equal(last.width,3.8*rem);
+      else assert.ok(last.width>=3*rem&&last.width<3.8*rem);
+      assert.ok(Math.abs(last.x-date.x-date.width-main.declared.gap)<=.1,'Metadata must keep its field gap.');
+    }
   }
-  const products=report(cli('layout',['--page','/products-all/','--widths','390,1440','--out',path.join(work,'reports')]));
-  for(const result of products.details.cases) {
-    const fields=result.main.heading.fields,aggregate=state.details.cases.find(item=>item.width===result.width).main.heading.fields;
-    assert.deepEqual(result.main.fields,['name','date','price']);
-    assert.ok(fields.at(-1).x+fields.at(-1).width-fields[0].x<=390,'Product fields must fit the same 390 CSS px row budget.');
-    assert.deepEqual(fields.map(({x,width})=>({x,width})),aggregate.map(({x,width})=>({x,width})),
-      'Products and aggregate lists must share every column width and gap.');
-  }
+  const [narrow,medium,wide]=aggregate.details.cases.map(({main})=>main.nameWidth);
+  assert.ok(narrow<medium&&medium<wide,'Long titles must use the space left by fixed metadata.');
+  assert.equal(wide,24*rem);
   assert.equal(fs.existsSync(path.join(work,'node_modules')),false);
 });
 
@@ -120,7 +124,7 @@ test('mixed rows omit disabled icons and preserve the width of blank icons in bo
   assert.equal(result.status,1);assert.match(result.stderr,/Row icons must begin/);
 });
 
-test('navigation lists fit native scrollbar space while main fields keep their widths',{timeout:15000},async()=>{
+test('navigation lists fit native scrollbar space while main fields keep their widths',{timeout:browserProcessTimeout(15000)},async()=>{
   const directory=fixture('native-gutters');
   css(directory,'d/collection-fixture/one','.page-rail,.breadcrumb-column{block-size:60px}');
   const server=await createStaticSiteServer(directory);let browser;
@@ -130,14 +134,15 @@ test('navigation lists fit native scrollbar space while main fields keep their w
     const context=await browser.newContext({serviceWorkers:'block'}),page=await context.newPage();
     const result=await checkCollectionLayout({page,baseUrl:server.getBaseUrl(),options:{page:'/all/',article,widths:'390,1440'}});
     for(const {main,breadcrumb} of result.cases) {
-      assert.equal(main.nameWidth,main.declaredWidth);
+      assert.ok(Math.abs(main.heading.width-main.contentWidth)<=1,'The main row must fit beside its scrollbar.');
       assert.ok(breadcrumb.breadcrumbScrollbar>0,'The fixture must reserve a native scrollbar.');
-      assert.ok(breadcrumb.nameWidth<main.nameWidth,'Breadcrumb names must fit the remaining scroll-column space.');
+      assert.ok(Math.abs(breadcrumb.nameWidth+breadcrumb.breadcrumbScrollbar-breadcrumb.declaredWidth)<=1,
+        'Breadcrumb names must fit the remaining scroll-column space.');
     }
   } finally {try{if(browser)await browser.close();}finally{await server.stop();}}
 });
 
-test('directory, aggregate and product headers fit their shared fixed columns in all languages',{timeout:30000},async()=>{
+test('directory, aggregate and product headers fit their metadata columns in all languages',{timeout:browserProcessTimeout(30000)},async()=>{
   const server=await createStaticSiteServer(output);let browser;
   try {
     await server.start();const type=loadChromium();browser=await type.launch({headless:true,executablePath:type.executablePath()});
@@ -151,7 +156,7 @@ test('directory, aggregate and product headers fit their shared fixed columns in
   } finally {try{if(browser)await browser.close();}finally{await server.stop();}}
 });
 
-for(const [name,loadBrowser] of [['chromium',loadChromium],['webkit',loadWebkit]])test(name+' keeps fixed collection widths at startup and clips long headings without shrinking text',{timeout:15000},async()=>{
+for(const [name,loadBrowser] of [['chromium',loadChromium],['webkit',loadWebkit]])test(name+' keeps collection widths stable at startup and clips long headings without shrinking text',{timeout:name==='chromium'?browserProcessTimeout(15000):15000},async()=>{
   const server=await createStaticSiteServer(output);let browser;
   try {
     await server.start();const type=loadBrowser();browser=await type.launch({headless:true,executablePath:type.executablePath()});
@@ -194,8 +199,8 @@ test('layout accepts hidden, transparent and custom theme borders',{timeout:2000
 });
 
 test('layout rejects narrowed names, changed headers, moved rows, padding and overlapping rows',{timeout:20000},()=>{
-  const width=fixture('name-width');css(width,'all','.item-list--all > .list-item{grid-template-columns:100px 10ch 6ch!important}');
-  const narrowed=cli('layout',['--page','/all/','--widths','390'],width);assert.equal(narrowed.status,1);assert.match(narrowed.stderr,/Name column must match/);
+  const width=fixture('name-width');css(width,'all','.item-list--all > .list-item > .item-field--name{flex:none!important;inline-size:100px!important}');
+  const narrowed=cli('layout',['--page','/all/','--widths','390'],width);assert.equal(narrowed.status,1);assert.match(narrowed.stderr,/Name column must flex/);
   const header=fixture('header');css(header,'d/collection-fixture/one','.item-list--breadcrumb-column .list-header{padding-block-start:5px!important}');
   const shifted=cli('layout',['--page','/all/','--article',article,'--widths','390'],header);assert.equal(shifted.status,1);assert.match(shifted.stderr,/Main and breadcrumb lists must align/);
   const offset=fixture('offset');css(offset,'d/collection-fixture/one','.item-list--breadcrumb-column .item-control{transform:translateX(12px)!important}');
@@ -206,12 +211,13 @@ test('layout rejects narrowed names, changed headers, moved rows, padding and ov
   const overlapping=cli('layout',['--page','/all/','--widths','390'],overlap);assert.equal(overlapping.status,1);assert.match(overlapping.stderr,/below the header/);
 });
 
-test('layout rejects field drift, subgrid and content-sized tracks',{timeout:20000},()=>{
+test('layout rejects field drift, wrapped rows and flexible metadata',{timeout:20000},()=>{
   for(const [name,rule,message] of [
     ['long-heading','.slot-main [data-list-header] [data-item-field="date"] a::after{content:"Long metadata heading"}',/Metadata headers and sort indicators must fit/],
     ['field-width','[data-list-item] > [data-item-field="date"]{width:1px!important}',/field must match its header width/],
-    ['subgrid','[data-list-item]{grid-template-columns:subgrid!important}',/independent Grid/],
-    ['content-track','.item-list--all > .list-item{grid-template-columns:var(--navigation-column-inline) max-content 6ch!important}',/determined widths/]
+    ['grid','.item-list--all > .list-item{display:grid!important}',/single flex row/],
+    ['wrap','.item-list--all > .list-item{flex-wrap:wrap!important}',/single flex row/],
+    ['flex-date','.item-list--all > .list-item > .item-field--date{flex:1 1 auto!important}',/Metadata fields must keep/]
   ]) {
     const broken=fixture(name);css(broken,'all',rule);
     const result=cli('layout',['--page','/all/','--widths','390'],broken);assert.equal(result.status,1);assert.match(result.stderr,message);
@@ -241,16 +247,66 @@ test('checks reject unsuitable pages and mismatched source collections',{timeout
 });
 
 
-test('multi-field headers and rows keep their tracks outside a collection',async()=>{
+async function checkAdaptiveNames(page) {
+  const state=await page.locator('main').evaluate(list=>{
+    const label=list.querySelector('[data-list-header] [data-item-field="name"]');
+    const width=()=>label.getBoundingClientRect().width;
+    const long=width();
+    for(const title of list.querySelectorAll('.item-title bdi'))title.textContent='X';
+    const short=width();
+    list.querySelector('.collection-body').remove();
+    const bare=width();
+    const sort=label.querySelector('[data-sort-control]');
+    sort.click();
+    return {long,short,bare,sorted:width(),active:sort.dataset.sortActive,listWidth:list.getBoundingClientRect().width};
+  });
+  assert.ok(state.short<state.long,'The widest name must determine the list width.');
+  assert.ok(state.listWidth<300,'Short lists must not expand to the 20rem allowance.');
+  assert.equal(state.short,state.bare,'The introduction must wrap without widening the list.');
+  assert.equal(state.active,'true');
+  assert.ok(Math.abs(state.sorted-state.bare)<=.1,'The active sort label must not move the metadata columns.');
+}
+
+test('multi-field rows adapt to titles, viewport widths and other columns',async()=>{
   const server=await createStaticSiteServer(output);await server.start();
   try {
     for(const type of [loadChromium(),loadWebkit()]) {
       const browser=await type.launch({executablePath:type.executablePath()});
       try {
         const page=await browser.newPage({serviceWorkers:'block'});
+        // 极窄屏只让外层画幅横滚。默认字号 15px，画幅两侧各留 8px。
+        const narrow=await checkCollectionLayout({page,baseUrl:server.getBaseUrl(),options:{page:'/d/collection-fixture/',widths:'320,316,315,240'}});
+        for(const {width,main} of narrow.cases) {
+          assert.equal(main.listWidth,Math.max(300,width-16));
+          assert.equal(main.scrollWidth,main.contentWidth);
+        }
+        await assertCanvasEnd(page);
+        await checkAdaptiveNames(page);
+        const large=await checkCollectionLayout({page,baseUrl:server.getBaseUrl(),options:{page:'/zh/all/',widths:'320,1440'}});
+        for(const {main} of large.cases) {
+          assert.ok(main.heading.fields[2].width>=3.8*15);
+          assert.ok(main.items.every(({fields})=>fields[2].contentWidth<=fields[2].width+1),'Four-digit sizes must fit with their KB unit.');
+        }
+        await page.goto(server.getBaseUrl()+'/all/');await waitForBrowse(page);
+        const fits=await page.locator('main').evaluate(list=>{
+          list.style.fontFamily='"Courier New", monospace';
+          list.querySelector('[data-kind] .item-field--count bdi span').textContent='123';
+          const metadata=list.querySelectorAll('[data-kind] :is(.item-field--date,.item-field--count)');
+          return [...metadata].every(cell=>cell.scrollWidth<=cell.clientWidth);
+        });
+        assert.ok(fits,'Wide digits must fit both the date and a three-digit file size with its unit.');
         for(const route of ['/d/','/all/','/ar/products-all/']) {
-          await page.goto(server.getBaseUrl()+route);
-          const {original,wide,narrow,available}=await page.evaluate(()=>{
+          await page.goto(server.getBaseUrl()+route);await waitForBrowse(page);
+          for(const [width,expected] of [[320,15],[375,15],[376,15],[380,19],[390,24],[1440,24]]) {
+            await page.setViewportSize({width,height:900});
+            const gaps=await page.locator('main > .list-item').evaluateAll(rows=>rows.map(row=>{
+              const label=row.querySelector('.item-title, [data-sort-control]').getBoundingClientRect();
+              const date=row.querySelector('[data-item-field="date"]').getBoundingClientRect();
+              return document.documentElement.dir==='rtl'?label.left-date.right:date.left-label.right;
+            }));
+            assert.ok(gaps.length>1&&gaps.every(gap=>Math.abs(gap-expected)<=.1),route+' at '+width+'px, name gaps '+gaps);
+          }
+          const {original,wide,narrow}=await page.evaluate(()=>{
             const rows=['[data-list-header]','[data-list-item][data-kind]'].map(s=>document.querySelector('main > '+s));
             const read=()=>rows.map(row=>({
               height:row.getBoundingClientRect().height,
@@ -260,18 +316,21 @@ test('multi-field headers and rows keep their tracks outside a collection',async
             const original=read(),host=document.createElement('div');
             host.className='page-column';host.style.inlineSize='30rem';
             document.querySelector('.page-shell').append(host);host.append(...rows);
-            const wide=read();
+            const measure=()=>({rows:read(),available:host.clientWidth});
+            const wide=measure();
             host.style.inlineSize='var(--navigation-column-inline)';
-            return {original,wide,narrow:read(),available:host.getBoundingClientRect().width};
+            return {original,wide,narrow:measure()};
           });
-          assert.deepEqual(wide,original,'Moving the controls to a wider column must retain their natural width.');
-          assert.deepEqual(narrow[0].widths,narrow[1].widths);
-          for(const [index,row] of narrow.entries()) {
-            assert.equal(row.height,original[index].height);
-            assert.equal(row.width,available);
-            assert.ok(row.widths[0]>0&&row.widths[0]<original[index].widths[0]);
-            assert.deepEqual(row.widths.slice(1),original[index].widths.slice(1));
+          for(const {rows,available} of [wide,narrow]) {
+            assert.deepEqual(rows[0].widths,rows[1].widths);
+            for(const [index,row] of rows.entries()) {
+              assert.equal(row.height,original[index].height);
+              assert.equal(row.width,available);
+              assert.ok(row.widths[0]>0);
+              assert.deepEqual(row.widths.slice(1),original[index].widths.slice(1));
+            }
           }
+          assert.ok(narrow.rows[0].widths[0]<wide.rows[0].widths[0],'Only the name must shrink with its new host.');
         }
       } finally {await browser.close();}
     }

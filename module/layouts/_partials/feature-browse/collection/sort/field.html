@@ -19,6 +19,7 @@
     aria-label="{{ $actionLabel }}"
     data-sort-control="true"
     data-sort-field="{{ $field }}"
+    {{ if eq $field "name" }}data-sort-label="{{ $label }}"{{ end }}
     data-sort-default-order="{{ $defaultOrder }}"
     data-sort-active="{{ cond $isActive "true" "false" }}">
     {{ $label }}&nbsp;<span class="list-sort-indicator" data-sort-indicator aria-hidden="true">{{ $indicator }}</span>

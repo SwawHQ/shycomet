@@ -118,7 +118,11 @@ export async function check({page,baseUrl,options}) {
         declared.list=declared.column;
         if(list.children.length>1) {
           main.append(probe);
-          declared.list+=measure('var(--item-date-inline)')+measure('var(--item-count-inline)')+2*measure('var(--item-field-gap)');
+          declared.collection=measure('var(--collection-column-inline)');
+          // 元数据宽度中的 ch 随字段的小字号计算。
+          list.children[1].append(probe);
+          const value=measure(list.querySelector('[data-item-field="price"]')?'var(--item-price-inline)':'var(--item-count-inline)');
+          declared.list=rect(list.firstElementChild).width+measure('var(--item-date-inline)')+value+2*measure('var(--item-field-gap)');
         }
       }
       probe.remove();
@@ -136,7 +140,7 @@ export async function check({page,baseUrl,options}) {
         unifiedCanvas,nestedHorizontalScrollers,clientWidth:document.scrollingElement.clientWidth,
         start:start?rect(start):null,
         readingInlineSpace:main.offsetWidth-main.clientWidth+inlineSpace(main,['paddingLeft','paddingRight']),
-        list:list?{...rect(list),margins:inlineSpace(list,['marginLeft','marginRight'])}:null,
+        list:list?{...rect(list),multi:list.children.length>1,margins:inlineSpace(list,['marginLeft','marginRight'])}:null,
         plainColumns:columns.every(node=>node.matches('.item-list.item-list--breadcrumb-column')&&!node.querySelector('[aria-expanded],[role="menu"],[hidden]')),
         sharedColumns:scrollColumns.every(node=>node.classList.contains('page-column')),
         rootNavigationCount:document.querySelectorAll('[data-root-navigation]').length,
@@ -164,7 +168,8 @@ export async function check({page,baseUrl,options}) {
     assert.ok([state.nav,...state.columns].filter(Boolean).every(column=>Math.abs(column.y-state.main.y)<=1),'Columns must begin at the same vertical position.');
     assert.equal(state.x,0,'Direct visits must preserve the canvas origin.');
     if(state.collection) {
-      assert.ok(state.list&&state.declared.list>0&&Math.abs(state.list.width-state.declared.list)<=1,'Collection list width must match its determined field width.');
+      assert.ok(state.list&&state.declared.list>0&&Math.abs(state.list.width-state.declared.list)<=1,'Collection list width must match the combined field widths and gaps.');
+      if(state.list.multi)assert.ok(state.main.width<=state.declared.collection+1,'Collection width must not exceed --collection-column-inline.');
       assert.ok(Math.abs(state.main.width-state.list.width-state.list.margins-state.readingInlineSpace)<=1,'Collection reading column must fit its list, scrollbar and inline spacing.');
       if(state.prose)assert.ok(Math.abs(state.prose.width-state.list.width)<=1,'The collection introduction must follow its list width.');
     } else {

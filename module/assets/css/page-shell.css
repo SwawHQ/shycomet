@@ -7,6 +7,7 @@
     --document-aside-inline: min(30rem, 100cqi);
     --page-shell-gap-inline: 1rem;
     --main-column-inline: min(88ch, 100cqi);
+    --collection-column-inline: max(20rem, var(--main-column-inline));
 }
 
 /* 不在整页设置 touch-action: pan-x；它也会阻止子列的纵向触控。 */
@@ -125,6 +126,16 @@ body {
 }
 
 @media screen {
+    /* 列表随最长条目收放。多字段列表在极窄屏保留名称空间，由画幅横滚。 */
+    .slot-main--collection.item-list {
+        inline-size: max-content;
+        max-inline-size: var(--collection-column-inline);
+    }
+
+    .slot-main--collection.item-list--name {
+        max-inline-size: var(--main-column-inline);
+    }
+
     /* 留出三分之一列间距供画幅接收滚轮事件，窄屏滚动区域最多延伸到视口边缘。 */
     .page--article .page-content {
         --scroll-space: min(var(--page-shell-gap-inline) * 2 / 3, 100cqi + var(--page-edge-inline) - var(--main-column-inline));
@@ -164,11 +175,6 @@ body {
     [data-auto-scrollbar] > * {
         scrollbar-color: auto;
     }
-}
-
-/* Collection lists determine their own width and retain the external gap. */
-.slot-main--collection {
-    inline-size: max-content;
 }
 
 /* 栏目说明随列表换行，不参与列宽计算。 */

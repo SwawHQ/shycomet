@@ -7,6 +7,7 @@
   {{- else -}}
     {{- $count := $row.count_text -}}{{- $unit := $row.count_unit -}}
     {{- if eq $view "all" -}}{{- $count = $row.size_text -}}{{- $unit = $row.size_unit -}}{{- end -}}
-    <span class="item-field item-field--count" data-item-field="{{ cond (eq $view "all") "size" "count" }}" title="{{ $count }}{{ if $unit }} KB{{ end }}"><bdi dir="ltr"><span>{{ $count }}</span><span class="item-count-unit">{{ $unit | safeHTML }}</span></bdi></span>
+    <span class="item-field item-field--count" data-item-field="{{ cond (eq $view "all") "size" "count" }}"{{ if gt (len $count) 3 }} data-long-count{{ end }}
+      title="{{ $count }}{{ if $unit }} KB{{ end }}"><bdi dir="ltr"><span>{{ $count }}</span><span class="item-count-unit">{{ $unit | safeHTML }}</span></bdi></span>
   {{- end -}}
 {{- end -}}

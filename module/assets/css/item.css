@@ -56,12 +56,12 @@ button.item-control {
 .item-control.item-field,
 .item-control--wrap {
     box-sizing: border-box;
-    inline-size: 100%;
     padding: 0;
     line-height: inherit;
 }
 
 .item-control--wrap {
+    inline-size: 100%;
     align-items: baseline;
 }
 

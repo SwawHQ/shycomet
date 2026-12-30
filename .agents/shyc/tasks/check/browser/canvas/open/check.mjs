@@ -37,10 +37,13 @@ async function checkOpenResult(page,before,name,state,target) {
   const selected=page.locator('[data-breadcrumb-column] [aria-current="page"][href]');
   const row=await selected.evaluateAll((nodes,target)=>{
     const node=nodes.find(node=>node.href===target);if(!node)return null;
-    const box=node.getBoundingClientRect();return {x:box.x-(window.visualViewport?.offsetLeft||0),width:box.width};
+    const box=node.getBoundingClientRect(),column=node.closest('[data-breadcrumb-column]');
+    return {x:box.x-(window.visualViewport?.offsetLeft||0),width:box.width,columnWidth:column.clientWidth};
   },target);
   assert.ok(row,'Source navigation must mark the opened article as current.');
-  assert.ok(Math.abs(row.x-name.x)<=1&&Math.abs(row.width-name.width)<=1,'The selected article row must retain its source position and width.');
+  const start=box=>before.direction===-1?box.x+box.width:box.x;
+  assert.ok(Math.abs(start(row)-start(name))<=1,'The selected article must retain its source name’s inline start.');
+  assert.ok(Math.abs(row.width-row.columnWidth)<=1,'The selected article must fill its breadcrumb column.');
   return row;
 }
 
@@ -86,10 +89,11 @@ export async function checkOpening({page,options}) {
   await installStartupProbe(page);
   const sourceUrl=page.url(),entry=await articleLink(page,options.page),target=await entry.evaluate(node=>node.href);
   const before=await readCanvas(page),name=await entry.evaluate(node=>{
-    const box=node.getBoundingClientRect();return {x:box.x-(window.visualViewport?.offsetLeft||0),width:box.width};
+    const box=node.getBoundingClientRect(),header=node.closest('main').querySelector('[data-list-header] [data-item-field="name"]');
+    return {x:box.x-(window.visualViewport?.offsetLeft||0),width:box.width,headerWidth:header.getBoundingClientRect().width};
   });
   const source=await readOpeningSource(page,before);
-  assert.ok(Math.abs(name.width-before.nav.width)<=1,'Article names must share the navigation column width.');
+  assert.ok(name.width>0&&Math.abs(name.width-name.headerWidth)<=1,'Article names must share the source name header width.');
   const point=await visiblePoint(entry);
   const state=await observeStartup(page,async()=>{
     await Promise.all([page.waitForURL(target,{waitUntil:'commit'}),options.touch?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y)]);
