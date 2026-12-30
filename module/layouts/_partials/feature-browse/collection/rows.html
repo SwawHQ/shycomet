@@ -21,7 +21,10 @@
   {{- $icon := partial "system-ui/list/item-icon.html" (dict "page" $node "defaults" $iconDefaults "kind" (cond (eq $row.kind "page") "file" "folder")) -}}
   {{- /* Wall cards share these rows with the breadcrumb but always mark folders. */ -}}
   {{- if and $wall (eq $row.kind "section") -}}
-    {{- $row = merge $row (dict "folder_marker" (or $icon $iconDefaults.folder)) -}}
+    {{- $marker := $icon -}}
+    {{- if or (not $marker) (eq $marker "blank") -}}{{- $marker = $iconDefaults.folder -}}{{- end -}}
+    {{- if eq $marker "blank" -}}{{- $marker = "folder" -}}{{- end -}}
+    {{- $row = merge $row (dict "folder_marker" $marker) -}}
   {{- end -}}
   {{- $row = merge $row (dict "icon" (and $showIcons $icon)) -}}
   {{- if eq $config.view "products" -}}

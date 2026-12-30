@@ -47,8 +47,9 @@ before(async()=>{
   for(const mode of ['overlay','overlay-hover'])write(path.join(content,'wall-'+mode+'/_index'+suffix+'.md'),section().replace('details: title','details: '+mode));
   for(const [relative,details,scroll] of [['wall-tree','title','horizontal'],['wall-tree/branch','overlay','vertical'],['wall-tree/branch/leaf','overlay-hover','horizontal'],['wall-tree/empty','title','vertical']]) {
    const params={slots:['breadcrumb'],wall:{size:{width:'auto',height:200},details,scroll}};
-   if(relative==='wall-tree')params.list_icons=false;
-   if(relative==='wall-tree/branch')params.icon='info';
+   if(relative==='wall-tree'){params.list_icons=false;params.list_icon_folder='blank';}
+   if(relative==='wall-tree/branch'){params.icon='info';params.list_icons=true;params.list_icon_folder='product';}
+   if(relative==='wall-tree/branch/leaf')params.icon='blank';
    if(relative==='wall-tree/empty')params.icon=false;
    if(!suffix)params.refs=relative.endsWith('empty')?[]:['/wall-source/item-0','/wall-source/item-2'];
    write(path.join(content,relative,'_index'+suffix+'.md'),JSON.stringify({title:relative.split('/').at(-1),description:'Description for '+relative,layout:'page-collection-wall',params})+'\n');
@@ -166,7 +167,8 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
    assert.equal(await page.locator('[data-wall-kind="page"]').count(),2);
    const empty=page.locator('[data-wall-kind="section"]').filter({has:page.locator('.wall-cover[href$="/empty/"]')});
    assert.equal(await empty.locator('.wall-text-cover').textContent(),'Description for wall-tree/empty');
-   assert.equal(await empty.locator('.wall-detail .icon-folder').count(),1);assert.equal(await empty.locator('.wall-dots').count(),0);
+   assert.equal(await empty.locator('.wall-detail .icon-folder').count(),1,'A hidden icon and a blank folder default still need a visible marker.');
+   assert.equal(await empty.locator('.wall-dots').count(),0);
    assert.equal(await page.locator('.wall-detail .icon-info').count(),1,'Wall markers are independent of list icons.');
    await empty.locator('.wall-detail').click();assert.equal(await empty.locator('.wall-info:popover-open').count(),1);
    assert.match(await empty.locator('.wall-info').textContent(),/0/);assert.match(await empty.locator('.wall-description').textContent(),/Description/);
@@ -175,6 +177,8 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     await page.locator('.wall-cover[href$="/'+part+'/"]').click();await page.waitForURL('**/'+part+'/');await page.waitForSelector('[data-wall-ready]');await waitForBrowse(page);await afterPaint(page);
     assert.equal(await page.locator('.breadcrumb-column').count(),depth);
     assert.equal(await page.locator('[data-breadcrumb-column-path="/wall-tree/"] .item-icon').count(),0);
+    if(part==='branch')assert.equal(await page.locator('.wall-folder-marker .icon-product').count(),1,'A blank child icon falls back to the configured folder marker.');
+    if(part==='leaf')assert.equal(await page.locator('[data-breadcrumb-column-path="/wall-tree/branch/"] .icon-blank').count(),1,'The breadcrumb keeps the blank spacer.');
     assert.equal(await page.locator('.breadcrumb-column .wall-card').count(),0);
     assert.equal(await page.locator('.wall-card-title').count(),0);assert.ok(await page.locator('.wall-dots').count()>0);
     const sizes=await page.evaluate(()=>({columns:[...document.querySelectorAll('.breadcrumb-column')].map(el=>el.getBoundingClientRect().width),wall:parseFloat(document.querySelector('.page-content').style.getPropertyValue('--wall-width'))}));
