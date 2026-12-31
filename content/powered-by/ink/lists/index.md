@@ -41,4 +41,42 @@ Spacing
 : The gap between two elements.
 : It can also describe the distance between their visible edges.
 
+### An image in a list item
+
+1. Open the icon file.
+
+   {{< asset src="site/apple-touch-icon.png" alt="Site icon in a list" width="96" height="96" >}}
+
+   {{< md-caption >}}Figure 1. Site icon{{< /md-caption >}}
+
+2. Check the caption before continuing.
+
+### Several blocks in a definition
+
+Site icon
+
+:   Browsers use it to identify a site.
+
+    The same icon can appear in bookmarks.
+
+    {{< asset src="site/apple-touch-icon.png" alt="Site icon in a definition" width="96" height="96" >}}
+
+    {{< md-caption >}}Figure 2. Bookmark icon{{< /md-caption >}}
+
+    ```text
+    apple-touch-icon.png
+    ```
+
+    {{< md-spacer >}}
+
+    After the extra space, check the file format.
+
+    | File | Format |
+    | --- | --- |
+    | apple-touch-icon.png | PNG |
+
+Bookmark
+
+:   A saved link to a page.
+
 {{< ink-check >}}

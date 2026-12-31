@@ -587,7 +587,7 @@ test('each Powered by links to a local directory and only its samples load spaci
       assert.equal(extractStartTags(sample,'link').filter(tag=>tag.includes('/css/ink-check.')).length,1);
       const tools=extractBlocks(sample,'template',tag=>tag.includes('data-ink-check'))[0].inner;
       assert.equal(extractStartTags(tools,'select').length,0);
-      assert.deepEqual(extractStartTags(tools,'button').map(tag=>extractTagAttribute(tag,'data-mode')),['ink','box','off']);
+      assert.deepEqual(extractStartTags(tools,'button').map(tag=>extractTagAttribute(tag,'data-mode')),['ink','compare','box','off']);
       const links=extractStartTags(extractBlocks(sample,'aside')[0].inner,'a').map(tag=>decodeURIComponent(extractTagAttribute(tag,'href')));
       assert.ok(links.includes(route)&&links.includes('#main'));
       for(const heading of extractStartTags(extractBlocks(sample,'article')[0].inner,'h2'))
@@ -634,10 +634,11 @@ test('spacing controls stay centered on the column and leave the last line clear
       assert.ok(Math.abs(before.left-left)<1,'The overlay must line up with the article in both directions.');
       const labels=page.locator('.ink-overlay span');
       assert.match(await labels.first().textContent(),/^≈/);
-      for(const mode of ['box','off','ink']) {
+      for(const mode of ['compare','box','off','ink']) {
         await clickVisible(page,page.locator('.ink-tools [data-mode='+mode+']'),mobile);
         assert.deepEqual(await geometry(),before);
         if(mode==='off')assert.equal(await labels.count(),0);
+        else if(mode==='compare')assert.match(await labels.first().textContent(),/^20 → ≈/);
         else if(mode==='box')assert.equal(await labels.first().textContent(),'8');
         else assert.match(await labels.first().textContent(),/^≈/);
       }
@@ -670,6 +671,38 @@ test('spacing controls stay centered on the column and leave the last line clear
         await afterPaint(page);
         assert.ok(await page.locator('.ink-note').isVisible());
       }
+      await page.goto(server.getBaseUrl()+route+'lists/');
+      await page.waitForSelector('.ink-overlay span');
+      await clickVisible(page,page.locator('.ink-tools [data-mode=compare]'),mobile);
+      // Measure specific pairs, so an unrelated gap with the right number cannot pass.
+      const gaps=()=>page.evaluate(()=>{
+        const bands=[...document.querySelectorAll('.ink-overlay > div > div')];
+        const between=(left,right)=>{
+          const a=document.querySelector(left).getBoundingClientRect();
+          const b=document.querySelector(right).getBoundingClientRect();
+          return bands.filter(band=>{
+            const rect=band.getBoundingClientRect(),center=rect.top+rect.height/2;
+            return center>a.top+a.height/2&&center<b.top+b.height/2;
+          }).map(band=>band.textContent);
+        };
+        return [
+          between('li > img','li > .md-caption'),
+          between('dd > img','dd > .md-caption'),
+          between('dd > .highlight','dd > .md-spacer + p'),
+          between('dd > table','dd:has(> table) + dt')
+        ];
+      });
+      const initial=await gaps();
+      assert.deepEqual(initial.map(pair=>pair.map(label=>label.split(' → ')[0])),[['6'],['6'],['36'],['24']]);
+      // Changing an actual margin must not move the target along with it.
+      await page.locator('dd > .md-caption').evaluate(el=>el.style.marginBlockStart='21px');
+      await afterPaint(page);
+      const [changed]=(await gaps())[1];
+      assert.match(changed,/^6 → ≈/);
+      assert.ok(parseFloat(changed.split('≈')[1])-parseFloat(initial[1][0].split('≈')[1])>=18);
+      await page.locator('html').evaluate(el=>el.style.fontSize='20px');
+      await afterPaint(page);
+      assert.deepEqual((await gaps()).map(pair=>pair.map(label=>label.split(' → ')[0])),[['8'],['8'],['48'],['32']]);
       await page.close();
     }
   } finally {await browser?.close();await server.stop();}

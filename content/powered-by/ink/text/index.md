@@ -4,7 +4,7 @@ description: Typography and spacing · 01 Glyphs, line spacing and paragraphs
 url: powered-by/ink/text/
 ---
 
-The toolbar stays at the bottom of the text column as you scroll. Choose Ink to estimate visible gaps, Boxes to measure the gaps between element boundaries, or Hide to read without guides. Values marked ≈ are estimates in CSS pixels.
+Use Ink at the bottom of the column to see visible gaps. Compare shows the design target → reading, and Boxes measures between element edges. Values are in CSS pixels. The ≈ symbol marks a font estimate. Choose Hide to read without guides.
 
 ## Same line height, different letters {#compare}
 

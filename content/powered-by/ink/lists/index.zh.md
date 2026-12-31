@@ -83,4 +83,42 @@ url: powered-by/ink/lists/
 路标
 : 用来确认行进的方向。
 
+### 列表项里的图片
+
+1. 打开图标文件。
+
+   {{< asset src="site/apple-touch-icon.png" alt="列表中的站点图标" width="96" height="96" >}}
+
+   {{< md-caption >}}图 1　站点图标{{< /md-caption >}}
+
+2. 核对图注后继续。
+
+### 一条释义里的多个块
+
+站点图标
+
+:   浏览器用它标记站点。
+
+    同一图标也可用于书签。
+
+    {{< asset src="site/apple-touch-icon.png" alt="释义中的站点图标" width="96" height="96" >}}
+
+    {{< md-caption >}}图 2　书签图标{{< /md-caption >}}
+
+    ```text
+    apple-touch-icon.png
+    ```
+
+    {{< md-spacer >}}
+
+    空一段后，核对文件格式。
+
+    | 文件 | 格式 |
+    | --- | --- |
+    | apple-touch-icon.png | PNG |
+
+书签
+
+:   保存的页面链接。
+
 {{< ink-check >}}

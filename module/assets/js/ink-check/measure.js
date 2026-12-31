@@ -122,3 +122,42 @@ export function measureInk(pairs, origin) {
         probe.remove();
     }
 }
+
+// Resolve the declared spacing tokens, independently of used margins and measured edges.
+export function designGaps(article, pairs) {
+    const probe = document.createElement('div');
+    probe.className = 'ink-probe';
+    document.body.append(probe);
+    const lengths = new Map([['', 0]]);
+    function value(node, name = '--flow-gap') {
+        const token = getComputedStyle(node).getPropertyValue(name).trim();
+        if (!lengths.has(token)) {
+            probe.style.paddingTop = token;
+            lengths.set(token, parseFloat(getComputedStyle(probe).paddingTop));
+        }
+        return lengths.get(token);
+    }
+
+    try {
+        const edge = value(article, '--prose-edge-compensation');
+        return pairs.map(([a, b, spacers]) => {
+            if (a.node === b.node) {
+                const style = getComputedStyle(a.node);
+                return parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+            }
+            if (b.node.matches('.md-caption')) return edge;
+            // A definition or section can expose the margins of its nested blocks.
+            // Adjacent margins collapse, while explicit spacers add to the gap.
+            const tail = a.last && a.node.matches('dd, section') ? value(a.node.lastElementChild, '--flow-tail') : 0;
+            let head = 0;
+            if (b.node.matches('dd, section')) {
+                if (b.first && b.first.node !== b.node) head = value(b.node.firstElementChild);
+            } else if (!b.node.matches('dt')) {
+                head = value(b.node);
+            }
+            return 2 * edge + Math.max(tail, head) + spacers.reduce((sum, node) => sum + value(node), 0);
+        });
+    } finally {
+        probe.remove();
+    }
+}
