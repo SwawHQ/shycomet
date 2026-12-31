@@ -19,16 +19,21 @@ const pairs=[
 ];
 const {paragraph,pre,table}=blocks;
 const spacer='<div class="md-spacer" aria-hidden="true"></div>';
+const caption='<p class="md-caption">Caption</p>';
+const mixed=paragraph+blocks.linked+caption+'<h3>Heading</h3>'+pre+'<hr>'+table;
 const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`)+blocks[right]).join('')
-  +blocks.image+'<p class="md-caption">Caption</p>'
+  +blocks.image+caption
   +paragraph+'<hr>'+paragraph
   +'<blockquote>'+pre+table+'</blockquote>'
   +'<details open><summary>Details</summary><h3>Heading</h3>'+paragraph+'<h3>Heading</h3>'+pre+'</details>'
   +paragraph+spacer+paragraph+pre+spacer+paragraph
   +'<h3>Definition</h3><dl><dt>Term</dt><dd>'+pre+spacer+paragraph+'</dd></dl>'
   +'<h3>Heading</h3><h4>Subheading</h4>'
-  +'<ul><li>One</li><li>Two</li></ul>'
-  +'<ol><li>'+paragraph+paragraph+'</li><li>'+paragraph+'</li></ol>';
+  +'<ul><li>One<ul><li>Nested</li></ul></li><li>Two</li></ul>'
+  +'<ol><li>'+paragraph+paragraph+'</li><li>'+paragraph+'</li></ol>'
+  +'<dl><dt>Term</dt><dd>'+mixed+'</dd><dt>Next</dt><dd>Text</dd></dl>'
+  +'<section>'+mixed+'</section>'+paragraph
+  +'<a>'+image+'</a><a>Link</a>';
 
 function measureFlow(original,{kind,size,html,pairs}) {
   const root=document.documentElement,rootSize=root.style.fontSize;
@@ -49,7 +54,7 @@ function measureFlow(original,{kind,size,html,pairs}) {
     const spacing={step:length('space-step'),edge:length('prose-edge-compensation'),
       paragraph:length('paragraph-gap'),section:length('section-gap'),compact:length('prose-compact-gap')};
     const gap=(a,b=a.nextElementSibling)=>b.getBoundingClientRect().top-a.getBoundingClientRect().bottom;
-    // 每对样本都是正文的直接子元素，不能用 section 隔开。
+    // 先测正文直接子块，再单独核对嵌套容器。
     const gaps=[],adjacent=[];
     pairs.forEach(([left,right],index)=>{
       const actual=gap(prose.children[2*index]);
@@ -78,6 +83,13 @@ function measureFlow(original,{kind,size,html,pairs}) {
         }
       } finally {list.remove();}
     }
+    const mixedGaps=['dl:last-of-type > dd:first-of-type','section'].map(selector=>{
+      const container=prose.querySelector(selector);
+      const item=tag=>container.querySelector(tag);
+      return {container:container.localName,first:gap(container.previousElementSibling,container.firstElementChild),
+        caption:gap(item('p.md-caption').previousElementSibling),heading:gap(item('h3')),
+        beforeRule:gap(item('pre')),afterRule:gap(item('hr')),last:gap(container.lastElementChild,container.nextElementSibling)};
+    });
     const common={
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
       quote:gap(prose.querySelector('blockquote > pre')),
@@ -87,9 +99,11 @@ function measureFlow(original,{kind,size,html,pairs}) {
       definitionSpacer:acrossSpacer(definitionSpacer),
       headings:gap(prose.querySelector('h4').previousElementSibling),
       tightItems:gap(prose.querySelector('ul > li')),
-      looseItems:gap(prose.querySelector('ol > li'))
+      looseItems:gap(prose.querySelector('ol > li')),
+      sublist:parseFloat(getComputedStyle(prose.querySelector('li > ul')).marginBlockStart),
+      linkedImage:parseFloat(getComputedStyle(prose.querySelector(':scope > a > img')).marginBlockEnd)
     };
-    return {kind,size,spacing,gaps,adjacent,common,intro,captionGap:gap(caption.previousElementSibling),
+    return {kind,size,spacing,gaps,adjacent,common,intro,mixedGaps,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
         margin:getComputedStyle(image).marginBlock,
         offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
@@ -128,10 +142,16 @@ export async function checkFlow(page) {
       }
       const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
         detailsText:spacing.step,detailsCode:spacing.step+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
-        // 释义按通用外距排版，代码块的下外距和空白短代码各补一侧。
-        definitionSpacer:2*(paragraph+edge),headings:section,tightItems:compact,looseItems:paragraph};
+        definitionSpacer:2*paragraph+edge,headings:section,tightItems:compact,looseItems:paragraph,
+        sublist:compact,linkedImage:paragraph+edge};
       for(const [sample,actual] of Object.entries(common))assert.ok(Math.abs(actual-expected[sample])<1,
         'Prose spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],kind,size}));
+      for(const nested of state.mixedGaps) {
+        const gaps={first:0,caption:captionGap,heading:spacing.step+edge,
+          beforeRule:section+2*edge,afterRule:section+2*edge,last:paragraph+edge};
+        for(const [sample,value] of Object.entries(gaps))assert.ok(Math.abs(nested[sample]-value)<1,
+          'Nested prose spacing: '+JSON.stringify({kind,size,container:nested.container,sample,actual:nested[sample],expected:value}));
+      }
       for(const [sample,actual] of Object.entries(intro))assert.ok(Math.abs(actual-(sample==='title'?compact:section))<1,
         'List explanations must leave one section gap and a compact title gap: '+JSON.stringify({sample,actual,kind,size}));
       results.push(state);

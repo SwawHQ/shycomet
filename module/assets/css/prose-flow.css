@@ -1,21 +1,93 @@
 .prose {
     --prose-compact-gap: calc(2 * var(--space-step));
     --prose-edge-compensation: calc((var(--column-line-height) - 1) * 0.5rem);
-    --prose-block-gap: calc(var(--paragraph-gap) + var(--prose-edge-compensation));
 }
 
-/* 列表和说明之间只留一个分节间距，扣除主题另设的条目间隙。 */
+/* 每个块只算自己上方的间距。嵌套块从默认值重新计算。 */
+.prose :where(p, h2, h3, h4, h5, h6, ul, ol, li, dl, figure, pre, .highlight,
+              table:not(.chroma, .chroma *), blockquote, hr, details, .footnotes,
+              img:not(.md-inline-image), .md-spacer) {
+    --flow-gap: var(--paragraph-gap);
+    --flow-previous-edge: 0rem;
+    --flow-current-edge: 0rem;
+    --flow-space: calc(var(--flow-gap) + var(--flow-previous-edge) + var(--flow-current-edge));
+    margin-block: var(--flow-space) 0;
+
+    /* 释义、链接和自定义容器保留末块的下外距。 */
+    &:where(:not(.prose, ul, ol, li, blockquote, details, .footnotes) > :last-child) {
+        --flow-tail: var(--paragraph-gap);
+        margin-block-end: calc(var(--flow-tail) + var(--flow-current-edge));
+    }
+}
+
+.prose :where(blockquote, hr) {
+    margin-inline: 0;
+}
+
+.prose :where(p:first-child, ul:first-child, ol:first-child, li:first-child) {
+    --flow-gap: 0rem;
+}
+
+/* 图片段落和独立块一样，即使在开头也要补足行框。 */
+.prose :where(pre, .highlight, table, blockquote, figure, hr, .footnotes,
+              img:not(.md-inline-image), p:has(img:not(.md-inline-image))) {
+    --flow-gap: var(--paragraph-gap);
+    --flow-current-edge: var(--prose-edge-compensation);
+
+    &:not(.footnotes) + * {
+        --flow-previous-edge: var(--prose-edge-compensation);
+    }
+}
+
+/* 紧凑间距、松散列表、标题和分节依次覆盖默认值。 */
+.prose > :where(:first-child, .column-heading + *),
+.prose :where(li + li, li > ul, li > ol, blockquote > * + *) {
+    --flow-gap: var(--prose-compact-gap);
+}
+
+.prose :where(:is(ul, ol):has(> li > p) > li + li) {
+    --flow-gap: var(--paragraph-gap);
+}
+
+.prose :where(h3, h4, h5, h6) {
+    --flow-tail: var(--space-step);
+
+    & + * {
+        --flow-gap: var(--space-step);
+    }
+}
+
+.prose :where(h2, hr) {
+    --flow-tail: var(--section-gap);
+}
+
+.prose :where(h2, hr) + *,
+.prose :where(h2, h3, h4, h5, h6, hr, .footnotes) {
+    --flow-gap: var(--section-gap);
+}
+
+/* 图注补足小字号行框，空白短代码用自身高度占位。 */
+.prose p.md-caption {
+    margin-block-start: calc(var(--prose-edge-compensation) * (1 - var(--caption-scale)));
+}
+
+.prose .md-spacer {
+    margin-block: 0;
+    block-size: var(--flow-space);
+}
+
+.prose li > p:first-child,
+.prose :is(blockquote, .footnotes) > :first-child {
+    margin-block-start: 0;
+}
+
+/* 列表和说明之间只留一个分节间距。 */
 .prose:is(.collection-body, .preferences-body) {
     margin-block-start: calc(var(--section-gap) - var(--item-row-gap, 0rem));
 }
 
-/* 释义、短代码等普通容器按上下外距折叠。 */
-.prose :is(p, ul, ol, li) {
-    margin: 0 0 var(--paragraph-gap);
-}
-
-.prose :is(ul, ol) :is(ul, ol) {
-    margin-block-start: var(--paragraph-gap);
+.prose.preferences-body > :first-child {
+    --flow-gap: 0rem;
 }
 
 .prose h1 {
@@ -24,124 +96,4 @@
 
 .prose.collection-body > h1.column-heading {
     margin-block-end: 0;
-}
-
-.prose h2 {
-    margin: var(--section-gap) 0;
-}
-
-.prose :is(h3, h4, h5, h6) {
-    margin: var(--section-gap) 0 var(--space-step);
-}
-
-.prose hr {
-    margin: calc(var(--section-gap) + var(--prose-edge-compensation)) 0;
-}
-
-.prose blockquote,
-.prose table:where(:not(.chroma, .chroma *)),
-.prose :is(pre, .highlight),
-.prose img:where(:not(.md-inline-image)),
-.prose p:where(:has(img:not(.md-inline-image))) {
-    margin: var(--prose-block-gap) 0;
-}
-
-.prose blockquote blockquote {
-    margin: 0;
-}
-
-.prose li:last-child,
-.prose > blockquote:last-child,
-.prose blockquote > :last-child {
-    margin-block-end: 0;
-}
-
-/* 无文字行框的一侧补半行留白。前一块用 :where() 匹配，不抬高当前块的权重。 */
-:is(blockquote, table, pre, .highlight, figure, p:where(:has(img:not(.md-inline-image)))) {
-    .prose :where(h2) + &,
-    .prose :where(&) + :is(h2, h3, h4, h5, h6) {
-        margin-block-start: calc(var(--section-gap) + var(--prose-edge-compensation));
-    }
-
-    .prose :where(h3, h4, h5, h6) + & {
-        margin-block-start: calc(var(--space-step) + var(--prose-edge-compensation));
-    }
-
-    .prose :where(&) + & {
-        margin-block-start: calc(var(--prose-block-gap) + var(--prose-edge-compensation));
-    }
-}
-
-/* 正文只在后一块留间距。每层先重置，再按紧凑、标题后、分节的顺序取值。 */
-.prose,
-.prose :where(li, details, blockquote, .footnotes) {
-    /* 释义内的空白也不继承外层块的间距。 */
-    > *,
-    :where(.md-spacer) {
-        --flow-gap: var(--paragraph-gap);
-        --flow-current-edge: 0rem;
-        --flow-previous-edge: 0rem;
-    }
-
-    /* 用 :is 保证这些直接子块的间距优先于上面的折叠外距。 */
-    > :is(p, h2, h3, h4, h5, h6, ul, ol, dl, img, figure, pre, .highlight, table, blockquote, hr, details, .footnotes) {
-        margin-block: calc(var(--flow-gap) + var(--flow-previous-edge) + var(--flow-current-edge)) 0;
-    }
-
-    > :where(.prose > :first-child, .column-heading + *, li > ul, li > ol, blockquote > * + *) {
-        --flow-gap: var(--prose-compact-gap);
-    }
-
-    > :where(h3, h4, h5, h6) + * {
-        --flow-gap: var(--space-step);
-    }
-
-    > :where(h2, hr) + *,
-    > :where(h2, h3, h4, h5, h6, hr, .footnotes) {
-        --flow-gap: var(--section-gap);
-    }
-}
-
-/* 设置说明没有独立标题，列表下方的间距已经由说明容器提供。 */
-.prose.preferences-body > :first-child {
-    --flow-gap: 0rem;
-}
-
-/* 独立块两侧分别补偿。释义内的空白短代码也要计入前一块的补偿。 */
-.prose :where(pre, .highlight, table, blockquote, img, figure, hr, .footnotes, p:has(img:not(.md-inline-image))) {
-    --flow-current-edge: var(--prose-edge-compensation);
-
-    &:not(.footnotes) + * {
-        --flow-previous-edge: var(--prose-edge-compensation);
-    }
-}
-
-.prose p.md-caption {
-    /* 只补足小字号图注在行框内少留的部分。 */
-    margin-block-start: calc(var(--prose-edge-compensation) * (1 - var(--caption-scale)));
-}
-
-/* 空白短代码占一段的间隔，后一块仍按自身规则留白。 */
-.prose .md-spacer {
-    margin-block: 0;
-    block-size: calc(var(--flow-gap) + var(--flow-previous-edge));
-}
-
-.prose :is(ul, ol) {
-    > li {
-        margin-block: 0;
-    }
-
-    > li + li {
-        margin-block-start: var(--prose-compact-gap);
-    }
-
-    &:has(> li > p) > li + li {
-        margin-block-start: var(--paragraph-gap);
-    }
-}
-
-.prose li > p:first-child,
-.prose :is(blockquote, .footnotes) > :first-child {
-    margin-block-start: 0;
 }
