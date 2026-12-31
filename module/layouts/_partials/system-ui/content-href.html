@@ -33,6 +33,8 @@
       {{- $href = ($target | resources.Copy $copyPath).RelPermalink -}}
     {{- else -}}
       {{- $href = $link.Value -}}
+      {{- /* Linking an attachment publishes it even when publishResources is false. */ -}}
+      {{- partial "system-delivery/assert-published-paths.html" (dict "page" $page "paths" (slice (urls.Parse $published.Permalink).Path) "resource" true) -}}
     {{- end -}}
   {{- end -}}
 {{- else if $needsPrefix -}}

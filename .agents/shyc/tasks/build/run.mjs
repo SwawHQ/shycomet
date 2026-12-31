@@ -18,6 +18,48 @@ function contains(parent,child) {
   const relative=path.relative(parent,child);
   return !relative||(!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep));
 }
+
+// Hugo's mount.files uses the first match. Only "! " excludes a path.
+// In Hugo the slash after ** is required, even at the mount root.
+function staticMountIncludes(file,patterns) {
+  const name=file.split(path.sep).join('/').toLowerCase();
+  let hasInclude=false;
+  for(const rule of patterns) {
+    const exclude=rule.startsWith('! ');
+    const glob=(exclude?rule.slice(2):rule).toLowerCase().replaceAll('\\','/').replace(/^\//,'')
+      .replace(/(^|\/)\*\*\//g,'$1*/**/');
+    if(path.posix.matchesGlob(name,glob))return !exclude;
+    if(exclude&&path.posix.matchesGlob(name,glob+'/**'))return false;
+    if(!exclude)hasInclude=true;
+  }
+  return !hasInclude;
+}
+
+// Hugo copies static mounts independently of rendering and may silently overwrite
+// a column. Inspect the configured sources once at startup, never per article.
+function checkStaticColumns(root,mount) {
+  const target=mount.target?.replaceAll('\\','/');
+  if(!/^static(?:\/|$)/.test(target))return;
+  const source=path.resolve(root,mount.source),stat=fs.statSync(source,{throwIfNoEntry:false});
+  if(!stat)return;
+  const conflict=file=>{throw usageError(file+' uses column.json, which is reserved for navigation. Change the static filename or mount target.');};
+  if(/\/column\.json(?:\/|$)/i.test(target))conflict(target);
+  if(!stat.isDirectory())return;
+  const patterns=mount.files||[];
+  // Read one directory at a time so large static trees need no per-file stat or full path list.
+  const pending=[source];
+  while(pending.length) {
+    const directory=pending.pop();
+    for(const entry of fs.readdirSync(directory,{withFileTypes:true})) {
+      if(entry.name.toLowerCase()==='column.json') {
+        const file=path.join(directory,entry.name);
+        if(staticMountIncludes(path.relative(source,file),patterns))conflict(file);
+      }
+      if(entry.isDirectory())pending.push(path.join(directory,entry.name));
+    }
+  }
+}
+
 export function buildArguments(options,cwd=process.cwd(),config={}) {
   const destination=path.resolve(cwd,options.destination),resolved=resolvedPath(destination),root=fs.realpathSync(cwd);
   const sources=['content','assets','layouts','static','data','i18n','archetypes','config','themes','module','tests','tools','resources','.agents','.git','.codex','.aws'];
@@ -31,6 +73,7 @@ export function buildArguments(options,cwd=process.cwd(),config={}) {
     const source=resolvedPath(path.resolve(root,value));return contains(source,resolved)||contains(resolved,source);
   })||['hugo.toml','hugo.yaml','hugo.yml','hugo.json','config.toml','config.yaml','config.yml','config.json'].some(file=>fs.existsSync(path.join(destination,file))))
     throw usageError('Build destination must not contain site source.');
+  for(const mount of config.module?.mounts||[])checkStaticColumns(root,mount);
   const args=['--minify','--noBuildLock','--cleanDestinationDir','--destination',destination];
   if(options.baseURL)args.push('--baseURL',options.baseURL);
   if(options.templateMetrics)args.push('--templateMetrics');

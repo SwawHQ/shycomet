@@ -470,7 +470,7 @@ try {
             const symbols = document.querySelectorAll('symbol#' + CSS.escape(id));
             if (symbols.length !== 1 || !use.closest('[data-breadcrumb-column]').contains(symbols[0]) || !use.getBBox().width)
                 throw new Error('A column must draw its own unique symbol');
-            return '#' + id.replace(/^column-[a-f0-9]{64}-/, '');
+            return '#' + id.replace(/^column-\d+-/, '');
         });
         await gotoAndWait(iconsPage, `${baseUrl}/products/free/#sorts=_,name-desc`);
         await iconsPage.locator('.slot-main a[href*="/p/contract-missing/"]').click();

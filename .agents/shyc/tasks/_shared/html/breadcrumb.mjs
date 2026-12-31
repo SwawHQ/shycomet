@@ -184,18 +184,15 @@ export function readBreadcrumbData(text,{directory,pagePath,cache=new Map()}={})
     if(!navigationText)return {sources,defaultColumns,columns,columnURLs,routes,navigation,navigationText,error};
     navigation=JSON.parse(navigationText);
     if(!navigation||typeof navigation!=='object'||Array.isArray(navigation))throw new Error('data-navigation is not a JSON object');
-    if(!navigation.columns||typeof navigation.columns!=='object'||Array.isArray(navigation.columns))
-      throw new Error('Navigation columns is not a JSON object');
-    if(typeof navigation.home!=='string'||!navigation.home.startsWith('/')||navigation.home.startsWith('//')||!navigation.home.endsWith('/'))
-      throw new Error('Navigation home is not a site path');
-    if(typeof navigation.resources!=='string'||(!navigation.resources.endsWith('/columns/by-path-')
-      &&(navigation.resources!==''||Object.keys(navigation.columns).length>0)))
-      throw new Error('Navigation resources directory is missing');
+    if(!Array.isArray(navigation.columns))throw new Error('Navigation columns is not an array');
+    const validPath=value=>typeof value==='string'&&value.startsWith('/')&&value.endsWith('/')
+      &&!/%2f/i.test(value)&&!/[\\?#\x00-\x1f\x7f]|\/\/|\/\.{1,2}\//.test(decodeURIComponent(value));
+    if(!validPath(navigation.home))throw new Error('Navigation home is not a site path');
     if(typeof navigation.default!=='string')throw new Error('Navigation default is not a column path');
-    const keys=new Map(),hrefFor=key=>navigation.home+key.replace(/^\/+/,'');
-    for(const [logicalPath,hash] of Object.entries(navigation.columns)) {
-      if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw new Error('Invalid breadcrumb column hash for '+logicalPath);
-      const href=navigation.resources+hash+'.json';columnURLs[logicalPath]=href;
+    const keys=new Map(),hrefFor=key=>navigation.home+key.slice(1);
+    for(const logicalPath of navigation.columns) {
+      if(!validPath(logicalPath)||keys.has(normalizeLogicalPath(logicalPath)))throw new Error('Invalid breadcrumb column path '+logicalPath);
+      const href=hrefFor(logicalPath)+'column.json';columnURLs[logicalPath]=href;
       if(directory)columns[logicalPath]=readColumn(href,logicalPath,hrefFor(logicalPath),{directory,pagePath,cache});
       keys.set(normalizeLogicalPath(logicalPath),logicalPath);
     }

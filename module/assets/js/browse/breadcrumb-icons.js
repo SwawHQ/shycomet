@@ -4,12 +4,11 @@ const shapes = new Set(['g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyg
 const drawing = /^(?:d|points|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|width|height|opacity|fill-rule|fill-opacity|stroke-(?:width|linecap|linejoin|miterlimit|dasharray|dashoffset|opacity)|transform)$/;
 const paint = /^(?:[a-z]+|#[a-f\d]{3,8}|rgba?\([\d.,%+\s/-]+\)|var\(--icon-[\w-]+\))$/i;
 
-export function scopeColumnIcons(list, hash, invalid) {
+export function scopeColumnIcons(list, index, invalid) {
     const sprite = list.querySelector(':scope > div[data-list-header] > span[data-item-field="name"] > svg.icon-sprite-root');
     const ids = new Set();
-    // Use the path hash already checked by breadcrumbResource. Scope once on
-    // the inert template so sorting and route changes clone the same local IDs.
-    const prefix = `column-${hash}-`;
+    // The stable index in this page’s column list scopes IDs across route changes.
+    const prefix = `column-${index}-`;
     if (sprite) {
         for (const attr of sprite.attributes) {
             if (!['class', 'width', 'height', 'aria-hidden', 'focusable'].includes(attr.name)) invalid();

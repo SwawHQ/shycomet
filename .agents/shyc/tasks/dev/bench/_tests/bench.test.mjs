@@ -81,8 +81,8 @@ test('adding and undoing a first reference checks both ends, even in a tiny fixt
   assert.notEqual(section.key,path.posix.dirname(fixture.key)+'/_index.md');
   const link='<a href="'+href+'#from='+section.href.slice(1,-1)+'">VM</a>';
   const page=listed=>{
-    const columns=listed?{[section.href]:'0'.repeat(64)}:{};
-    const data={columns,home:'/',resources:'/columns/by-path-',default:''};
+    const columns=listed?[section.href]:[];
+    const data={columns,home:'/',default:''};
     const path=listed?' data-directory-reference="'+section.href.slice(0,-1)+'"':'';
     return "<html data-navigation='"+JSON.stringify(data)+"'><nav"+path+"> VM 0</nav></html>";
   };
@@ -90,7 +90,7 @@ test('adding and undoing a first reference checks both ends, even in a tiny fixt
     const get=url=>{
       if(url===href)return page(!rollback);
       if(url===section.href)return rollback?'':link;
-      assert.equal(url,'/columns/by-path-'+'0'.repeat(64)+'.json');
+      assert.equal(url,section.href+'column.json');
       return JSON.stringify(rollback?'':link);
     };
     await verifyEdit(get,fixture,'refs',rollback);

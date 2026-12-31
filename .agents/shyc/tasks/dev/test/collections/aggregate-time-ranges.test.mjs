@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
 import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
@@ -149,26 +148,20 @@ test('navigation columns share JSON fragments at stable language and path addres
       assert.equal(typeof url,'string');
       if(second.columnURLs[logicalPath])assert.equal(second.columnURLs[logicalPath],url,'Articles reuse each column resource.');
       const text=fs.readFileSync(path.join(output,new URL(url,'https://example.test').pathname),'utf8');
-      const lang=prefix.slice(1)||'en';
-      assert.equal(url,'/columns/by-path-'+createHash('sha256').update(lang+'|'+logicalPath).digest('hex')+'.json');
+      assert.equal(url,prefix+logicalPath+'column.json');
       const fragment=readNavigationResource(text);
       assert.equal(fragment.logicalPath,logicalPath);
       assert.doesNotMatch(text,/aria-current=|<script\b/,'Shared fragments omit per-page selection and embedded JSON.');
       for(const row of fragment.rows.filter(row=>row.kind==='page'))
         assert.equal(new URLSearchParams(new URL(row.href,'https://example.test').hash.slice(1)).get('from'),
           logicalPath==='/d/'?null:logicalPath.slice(1,-1),'Only non-default article sources carry from.');
-      assert.match(url,/^\/columns\/by-path-[a-f0-9]{64}\.json$/,'Navigation resources use a flat path-based namespace.');
     }
     languageURLs.push(new Set(Object.values(article.columnURLs)));
   }
   assert.equal(new Set(languageURLs.flatMap(urls=>[...urls])).size,languageURLs.reduce((count,urls)=>count+urls.size,0),
     'Languages must not overwrite each other’s column resources.');
-  const resources=fs.readdirSync(path.join(output,'columns'),{withFileTypes:true});
-  for(const entry of resources){
-    assert.ok(entry.isFile()&&/^by-path-[a-f0-9]{64}\.json$/.test(entry.name));
-    const fragment=readNavigationResource(fs.readFileSync(path.join(output,'columns',entry.name),'utf8'));
-    assert.notEqual(fragment.logicalPath,'/archive/empty/','An empty collection without consumers needs no fragment.');
-  }
+  for(const [,prefix] of locales)
+    assert.ok(!fs.existsSync(path.join(output,prefix,'archive/empty/column.json')),'An empty collection without consumers needs no fragment.');
 });
 
 test('time-tree rows share directory counts, navigation and ItemList without descendant expansion',()=>{
@@ -207,8 +200,8 @@ test('time-tree rows share directory counts, navigation and ItemList without des
     assert.ok(decoded.sources.some(source=>source.columns.some(column=>column.payload===decoded.defaultColumns[0].payload)),
       'Sources share the same ancestor payload.');
     for(const [logicalPath,url] of Object.entries(decoded.columnURLs)){
-      assert.match(manifest.columns[logicalPath],/^[a-f0-9]{64}$/,'Inline columns contain only path hashes.');
-      assert.match(url,/^\/columns\/by-path-[a-f0-9]{64}\.json$/);
+      assert.ok(manifest.columns.includes(logicalPath));
+      assert.equal(url,prefix+logicalPath+'column.json');
       const data=decoded.columns[logicalPath];
       assert.deepEqual(data,collectionPayload(output,logicalPath,prefix+logicalPath),'Navigation and collection use one shared payload.');
       assert.equal(data.logicalPath,logicalPath);assert.equal(typeof data.label,'string');assert.equal(typeof data.href,'string');
@@ -432,7 +425,7 @@ test('preview rebuilds update time membership, counts, feeds and source paths',{
     const data=readBreadcrumbData(await html('p/range-start/'));assert.equal(data.error,'');
     const url=data.columnURLs['/'+route+'/'];assert.equal(typeof url,'string');
     const text=await html(url.replace(/^\//,''));
-    assert.equal(url,'/columns/by-path-'+createHash('sha256').update('en|/'+route+'/').digest('hex')+'.json',
+    assert.equal(url,'/'+route+'/column.json',
       'Editing membership must keep the column URL stable.');
     const payload=readNavigationResource(text);assert.equal(payload.logicalPath,'/'+route+'/');
     return payload.rows.map(row=>({...row,href:new URL(row.href,base).pathname}));

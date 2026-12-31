@@ -9,6 +9,9 @@ import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fixtureEnvironment,fixtureSiteFiles,fixtureSiteMounts,writeDelivery,fixtureDelivery,serviceWorkerPolicy} from '../fixtures/site.mjs';
 import {toolExecutable} from '../../../_shared/tools/operations.mjs';
+import {buildArguments} from '../../../build/run.mjs';
+import {readHugoConfig} from '../../../_shared/hugo.mjs';
+import {readBreadcrumbData} from '../../../_shared/html/breadcrumb.mjs';
 import {extractCanonicalHref} from '../../../_shared/html/markup.mjs';
 import {listenOnLoopback} from '../../../check/browser/_shared/server.mjs';
 
@@ -74,6 +77,73 @@ test('directory columns keep natural URLs while articles keep independent URLs',
   }
 });
 
+test('column.json belongs to the published directory under each language root',()=>{
+  for(const config of [configuration,'defaultContentLanguageInSubdir=true\n'+configuration]) {
+    passed(build(config));
+    assert.ok(!fs.existsSync(path.join(output,'columns')));
+    for(const prefix of [config===configuration?'':'en/','zh/','ar/']) {
+      const html=fs.readFileSync(path.join(output,prefix,'p/stable/index.html'),'utf8');
+      const data=readBreadcrumbData(html,{directory:output});
+      assert.equal(data.error,'');
+      assert.equal(data.navigation.home,'/base/'+prefix);
+      assert.equal(data.columnURLs['/docs/child/'],'/base/'+prefix+'docs/child/column.json');
+      assert.ok(fs.existsSync(path.join(output,prefix,'docs/column.json')));
+    }
+  }
+});
+
+test('pages, aliases, feeds and other section formats cannot claim column.json',()=>{
+  const check=result=>{
+    assert.ifError(result.error);assert.notEqual(result.status,0);
+    assert.match(result.stdout+result.stderr,/column\.json is reserved for navigation/);
+  };
+  const item=content('docs/child/item.md'),article=fs.readFileSync(item,'utf8');
+  changed(item,article.replace('p/stable/','docs/column.json'),check);
+  changed(item,article.replace('url:','aliases: [/docs/column.json/]\nurl:'),check);
+  changed(item,article.replace('url:','aliases: [/docs/column.json/]\nurl:'),passed,'disableAliases=true\n'+configuration);
+  changed(item,article.replace('p/stable/','p/column-json/'),passed);
+  changed(content('column.json/_index.md'),section(),check);
+  const feeds=configuration.replace('section=["HTML"]','section=["HTML","RSS"]');
+  check(build(feeds+'\n[outputFormats.RSS]\nbaseName="column"\nmediaType="application/json"\n'));
+  const json=configuration.replace('section=["HTML"]','section=["HTML","JSON"]');
+  check(build(json+'\n[outputFormats.JSON]\nbaseName="column"\n'));
+  passed(build(json));
+  changed(content('docs/column.json'),'{}',passed);
+  changed(content('docs/column.json'),'{}',check,configuration.replace('publishResources=false','publishResources=true'));
+});
+
+test('bundle attachments reserve column.json only when published, including through a link',t=>{
+  const file=content('story/index.md'),attachment=content('story/nested/column.json');
+  write(attachment,'{}');
+  t.after(()=>fs.rmSync(attachment));
+  const page='---\ntitle: Story\nlayout: page-article-norss\nurl: story/\n'+
+    'resources:\n  - src: nested/column.json\n    name: alias.json\n---\n';
+  const check=result=>{
+    assert.ifError(result.error);assert.notEqual(result.status,0);
+    assert.match(result.stdout+result.stderr,/story\/nested\/column\.json.*reserved for navigation/);
+  };
+  changed(file,page,passed);
+  assert.ok(!fs.existsSync(path.join(output,'story/nested/column.json')));
+  changed(file,page,check,configuration.replace('publishResources=false','publishResources=true'));
+  changed(file,page+'[Download](alias.json)',check);
+});
+
+test('column protection follows the files Hugo actually copies from a static mount',async t=>{
+  // Use a path without a generated column so the final file identifies the static copy.
+  const probe=path.join(source,'external/docs/column.json');
+  write(probe,'{}');
+  t.after(()=>fs.rmSync(probe));
+  for(const files of [[],['! **/column.json'],['**/*.json','! docs/column.json'],['! docs/column.json','**/*.json'],
+    ['/DOCS/*.json'],['! docs'],['**/*.json','!**/column.json']]) {
+    const mount='\n[[module.mounts]]\nsource="external"\ntarget="static/probe"\nfiles='+JSON.stringify(files)+'\n';
+    passed(build(configuration+mount));
+    const config=await readHugoConfig(source);
+    const check=()=>buildArguments({destination:output},source,config);
+    if(fs.existsSync(path.join(output,'probe/docs/column.json')))assert.throws(check,/reserved for navigation/,JSON.stringify(files));
+    else assert.doesNotThrow(check,JSON.stringify(files));
+  }
+});
+
 test('fingerprinted directories are reserved at the deployment root, including feeds and aliases',()=>{
   const check=result=>{assert.ifError(result.error);assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/reserved for fingerprinted assets/);};
   const item=content('docs/child/item.md'),article=fs.readFileSync(item,'utf8');
@@ -108,6 +178,9 @@ test('an RSS-only homepage does not change the language root for column URLs',()
   passed(build(configuration.replace('home=["HTML"]','home=["RSS"]')));
   for(const prefix of ['','zh/','ar/']) {
     assert.ok(fs.existsSync(path.join(output,prefix,'index.xml')));
+    assert.ok(fs.existsSync(path.join(output,prefix,'docs/child/column.json')));
+    const item=fs.readFileSync(path.join(output,prefix,'p/stable/index.html'),'utf8');
+    assert.equal(readBreadcrumbData(item).columnURLs['/docs/child/'],'/base/'+prefix+'docs/child/column.json');
     const html=fs.readFileSync(path.join(output,prefix,'docs/index.html'),'utf8');
     assert.equal(extractCanonicalHref(html),'https://example.test/base/'+prefix+'docs/');
   }
@@ -150,6 +223,10 @@ test('percent signs in deployment prefixes preserve column and article paths',()
         const html=fs.readFileSync(path.join(output,language,route,'index.html'),'utf8');
         assert.equal(decodeURIComponent(new URL(extractCanonicalHref(html)).pathname),'/'+decodeURIComponent(prefix)+language+route);
       }
+      const article=fs.readFileSync(path.join(output,'zh/p/stable/index.html'),'utf8');
+      const data=readBreadcrumbData(article,{directory:output});
+      assert.equal(data.error,'');
+      assert.equal(data.columnURLs['/docs/child/'],'/'+prefix+'zh/docs/child/column.json');
       const unicode=fs.readFileSync(path.join(output,'docs/Äpfel/index.html'),'utf8');
       assert.equal(decodeURIComponent(new URL(extractCanonicalHref(unicode)).pathname),'/'+decodeURIComponent(prefix)+'docs/Äpfel/');
     },config);

@@ -3,6 +3,10 @@
 {{- $base := strings.TrimSuffix "/" (urls.Parse .page.Site.BaseURL).Path -}}
 {{- range $path := .paths -}}
   {{- $relative := strings.TrimPrefix $base $path -}}
+  {{- if findRE `(?i)(^|/)column\.json(/|$)` $relative 1 -}}
+    {{- errorf "Build failed: %s publishes to %q. The name column.json is reserved for navigation. Change the page URL, alias, output format or resource path." $.page.Path $path -}}
+  {{- end -}}
+  {{- if $.resource -}}{{- continue -}}{{- end -}}
   {{- with findRE `^/(css|js|site|media/content)(/|$)` $relative 1 -}}
     {{- errorf "Build failed: %s publishes to %q. The path %q is reserved for fingerprinted assets under baseURL. Change the section directory, page URL or alias." $.page.Path $path (index . 0) -}}
   {{- end -}}

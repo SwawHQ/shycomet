@@ -18,29 +18,14 @@
 {{- /* Many source paths can share ancestors. Add each key locally without
        copying the growing column map on every visit. */ -}}
 {{- $columns := newScratch -}}
-{{- $resources := "" -}}
-{{- range $column := $entries -}}
-  {{- $logicalPath := $column.source.logicalPath | default "" -}}
-  {{- $payloadUrl := (urls.Parse $column.payloadResource.Permalink).EscapedPath -}}
-  {{- $resource := findRESubmatch `^(.*/by-path-)([a-f0-9]{64})\.json$` ($payloadUrl | default "") 1 -}}
-  {{- if or (not $logicalPath) (ne (len $resource) 1) -}}
-    {{- errorf "Build failed: navigation for %q has an invalid column %q or resource %q." $ctx.RelPermalink $logicalPath ($payloadUrl | default "") -}}
-    {{- continue -}}
-  {{- end -}}
-  {{- $base := index (index $resource 0) 1 -}}
-  {{- $hash := index (index $resource 0) 2 -}}
-  {{- if and $resources (ne $resources $base) -}}
-    {{- errorf "Build failed: navigation resources for %q use different directories." $ctx.RelPermalink -}}
-  {{- end -}}
-  {{- $previous := $columns.Get $logicalPath -}}
-  {{- if and $previous (ne $previous $hash) -}}
-    {{- errorf "Build failed: navigation column %q uses different resources on %q." $logicalPath $ctx.RelPermalink -}}
-  {{- end -}}
-  {{- $resources = $base -}}
-  {{- $columns.Set $logicalPath $hash -}}
+{{- range $entries -}}
+  {{- /* Only read-only ancestors need their fallback published here. */ -}}
+  {{- with .payloadResource -}}{{- $_ := .Permalink -}}{{- end -}}
+  {{- $columns.SetInMap "paths" .source.logicalPath .source.logicalPath -}}
 {{- end -}}
-{{- $home := $ctx.Site.Home -}}
+{{- $paths := $columns.GetSortedMapValues "paths" | default slice -}}
+{{- $home := partialCached "feature-browse/collection/language-root.html" $ctx.Site $ctx.Language.Lang -}}
 {{- /* A default column may intentionally omit the current page. Only expect
        a row for listed articles in a physical parent, never for a section. */ -}}
 {{- $listed := and $ctx.IsPage (ne $default "") (not $ctx.Parent.Params.aggregate) (ne (index ($ctx.Params.build | default dict) "list") "never") -}}
-{{- return (dict "home" (urls.Parse $home.Permalink).EscapedPath "resources" $resources "columns" $columns.Values "default" $default "listed" $listed "error" (i18n "navigation_load_failed")) -}}
+{{- return (dict "home" $home.EscapedPath "columns" $paths "default" $default "listed" $listed "error" (i18n "navigation_load_failed")) -}}

@@ -82,7 +82,7 @@ http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "versioned"
 
 [[routes]]
-path = "./columns/*"
+path = ["./column.json", "./*/column.json"]
 http.headers.Cache-Control = "no-cache, max-age=0, must-revalidate"
 http.cloudflare.pages.unset = ["Cache-Control"]
 sw.bucket = "versioned"

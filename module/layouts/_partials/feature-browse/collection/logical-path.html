@@ -5,8 +5,9 @@
   {{- $candidate := replaceRE "[?#].*$" "" $href -}}
   {{- if and (ne $candidate "") (not (hasPrefix $candidate "http://")) (not (hasPrefix $candidate "https://")) (hasPrefix $candidate "/") -}}
     {{- $path = replaceRE "/+" "/" $candidate -}}
-    {{- $home := $ctx.Site.Home -}}
-    {{- $siteRoot := printf "%v" ($home.RelPermalink | default "/") -}}
+    {{- /* RelPermalink may contain a decoded deployment prefix (e.g. 100%). */ -}}
+    {{- $root := partialCached "./language-root.html" $ctx.Site $ctx.Language.Lang -}}
+    {{- $siteRoot := cond (hasPrefix $path $root.EscapedPath) $root.EscapedPath $root.Path -}}
     {{- if and (ne $siteRoot "/") (hasPrefix $path $siteRoot) -}}
       {{- $path = printf "/%s" (strings.TrimPrefix $siteRoot $path) -}}
     {{- end -}}

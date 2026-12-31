@@ -1,8 +1,7 @@
 // The inline startup and deferred controller share the initial requests.
 export function breadcrumbResource(navigation, key) {
-    const hash = navigation?.columns[key]?.hash;
-    return typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)
-        ? `${navigation.resources}${hash}.json` : '';
+    const href = navigation?.columns[key]?.href;
+    return href ? href + 'column.json' : '';
 }
 
 export function breadcrumbRequests() {
@@ -11,7 +10,7 @@ export function breadcrumbRequests() {
 
 async function fetchColumn(url, { warm = false, reload = false } = {}) {
     if (!/^https?:$/.test(url.protocol) || url.origin !== location.origin
-        || !/\/columns\/by-path-[a-f0-9]{64}\.json$/.test(url.pathname) || url.search || url.hash) {
+        || !url.pathname.endsWith('/column.json') || url.search || url.hash) {
         throw new Error('Invalid navigation resource');
     }
     const controller = new AbortController();

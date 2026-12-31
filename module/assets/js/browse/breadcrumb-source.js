@@ -34,7 +34,7 @@ function readColumnFragment(text, logicalPath) {
         || normalizeFromPath(list.dataset.breadcrumbColumnPath) !== logicalPath) invalid();
     const column = readNavigation()?.columns[logicalPath];
     if (!column) invalid();
-    const sprite = scopeColumnIcons(list, column.hash, invalid);
+    const sprite = scopeColumnIcons(list, column.index, invalid);
     // Keep downloaded markup passive before any cloned nodes enter the page.
     for (const node of [list, ...list.querySelectorAll('*')]) {
         if (sprite?.contains(node)) continue;

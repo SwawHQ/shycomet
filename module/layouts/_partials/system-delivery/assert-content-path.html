@@ -1,7 +1,11 @@
 {{- /* .Permalink can name the primary HTML output even inside rss.xml. */ -}}
 {{- $paths := slice -}}
 {{- range .OutputFormats -}}
-  {{- if in (slice "html" "rss") (lower .Name) -}}
+  {{- $paths = $paths | append (urls.Parse .Permalink).Path -}}
+{{- end -}}
+{{- if ne (index (.Params.build | default dict) "publishresources") false -}}
+  {{- /* Resource names can be aliases. Check the published path of matching bundle files. */ -}}
+  {{- range .Resources.Match "{column.json,**/column.json,column.json/**,**/column.json/**}" -}}
     {{- $paths = $paths | append (urls.Parse .Permalink).Path -}}
   {{- end -}}
 {{- end -}}

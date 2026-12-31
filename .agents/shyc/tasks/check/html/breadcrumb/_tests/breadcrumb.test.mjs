@@ -5,7 +5,7 @@ import {breadcrumbRows} from '../inspect.mjs';
 
 test('breadcrumb checks count anchors across columns and reject legacy slot markers',t => {
   const {write,check} = outputFixture(t,new URL('../entry.mjs',import.meta.url));
-  const html = '<html data-navigation=\'{"columns":{},"home":"/","resources":"","default":""}\'><head><link rel=canonical href="https://example.test/"></head><body></body></html>';
+  const html = '<html data-navigation=\'{"columns":[],"home":"/","default":""}\'><head><link rel=canonical href="https://example.test/"></head><body></body></html>';
   const nav = '<nav class="page-column breadcrumb-column" data-breadcrumb-column=1><a href=/one/ title="About data-prefetch-slot usage">One</a></nav>'
     + '<nav class="page-column breadcrumb-column" data-breadcrumb-column=2><div><a href=/two/>Two</a></div></nav>';
   const text = html.replace('</body>',nav+'<a href=/outside/>Outside</a></body>');

@@ -5,7 +5,4 @@
   {{- return partialCached "./fallback-model.html" . .Language.Lang .Path -}}
 {{- end -}}
 {{- $source := partial "feature-browse/collection/source.html" (dict "page" . "config" $config) -}}
-{{- $target := partial "./target.html" (dict "lang" .Language.Lang "path" $source.logicalPath) -}}
-{{- /* relURL decodes literal percent signs in a deployment prefix. */ -}}
-{{- $url := printf "%s/%s" (strings.TrimSuffix "/" .Site.BaseURL) $target -}}
-{{- return (dict "source" $source "payloadResource" (dict "Permalink" $url)) -}}
+{{- return (dict "source" $source) -}}

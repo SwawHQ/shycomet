@@ -19,7 +19,7 @@ import {referenceSiteEnvironment,fixtureSiteMounts} from '../fixtures/site.mjs';
 const parent=path.join(fs.realpathSync(os.tmpdir()),'swaw/shycomet/output-tests'),budget=fileURLToPath(new URL('./budget.mjs',import.meta.url));
 let work,count=0;
 function write(root,name,text) {
-  if(/^\/?columns\/by-path-[a-f0-9]{64}\.json$/.test(name))text=JSON.stringify(text);
+  if(path.basename(name)==='column.json')text=JSON.stringify(text);
   const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);
 }
 function fixture(body='') {
@@ -96,11 +96,11 @@ test('collection heads declare their own column and prefetch the missing breadcr
       const body=extractStartTags(html,'html')[0],navigation=JSON.parse(extractTagAttribute(body,'data-navigation'));
       if(route==='prefetch-unlisted')assert.equal(navigation.default,'','Disabled slots keep their empty default path.');
       const href=extractTagAttribute(fragments[0],'content');
-      assert.match(href,/^\/columns\/by-path-[a-f0-9]{64}\.json$/);
+      assert.equal(href,navigation.home+logicalPath.slice(1)+'column.json');
       assert.ok(links.every(tag=>html.indexOf(tag)<html.indexOf('<body')),'The browser sees each hint in the head.');
       const payload=readNavigationResource(fs.readFileSync(path.join(output,href.slice(1)),'utf8'));
       assert.equal(payload.logicalPath,logicalPath);
-      assert.equal(navigation.columns[logicalPath],undefined,'Prefetch does not add the current column to the path manifest.');
+      assert.equal(navigation.columns.includes(logicalPath),false,'Prefetch does not add the current column to the path manifest.');
       if(route==='prefetch-name') {
         assert.equal(navigation.default,'');
         assert.equal(extractTagAttribute(extractStartTags(html,'html')[0],'data-has-breadcrumb-columns'),'false');
@@ -112,34 +112,32 @@ test('collection heads declare their own column and prefetch the missing breadcr
       assert.deepEqual(prefetches(html),[],prefix+route+' is not a sortable collection.');
       if(!route.startsWith('p/'))continue;
       const navigation=JSON.parse(extractTagAttribute(extractStartTags(html,'html')[0],'data-navigation'));
-      for(const [logicalPath,hash] of Object.entries(navigation.columns))if(urls[logicalPath])
-        assert.equal(urls[logicalPath],navigation.resources+hash+'.json','The next page reuses the column URL.');
+      for(const logicalPath of navigation.columns)if(urls[logicalPath])
+        assert.equal(urls[logicalPath],navigation.home+logicalPath.slice(1)+'column.json','The next page reuses the column URL.');
     }
   }
 });
 
 const encodeNavigation=value=>JSON.stringify(value).replaceAll('&','&amp;').replaceAll('"','&quot;');
-const columnHash='a'.repeat(64);
-function fixtureNavigation(resources='/columns/by-path-',home='/') {
-  return {home,resources,columns:{'/shared/':columnHash},default:'/shared/'};
+function fixtureNavigation(home='/') {
+  return {home,columns:['/shared/'],default:'/shared/'};
 }
 const navigationHtml=value=>'<html lang=en data-navigation="'+encodeNavigation(value)+'"><link rel=canonical href="https://example.test/article/"><body></body></html>';
-test('empty navigation needs no resource directory while referenced columns still do',async()=>{
-  const navigation={home:'/',resources:'',columns:{},default:''},html=navigationHtml(navigation),directory=fixture();
+test('empty navigation still requires a language root',async()=>{
+  const navigation={home:'/',columns:[],default:''},html=navigationHtml(navigation),directory=fixture();
   for(const options of [{},{directory}]) {
     const parsed=readBreadcrumbData(html,options);
     assert.equal(parsed.error,'');assert.deepEqual(parsed.columns,{});assert.deepEqual(parsed.defaultColumns,[]);
   }
   write(directory,'article/index.html',html);
   assert.deepEqual((await inspectBreadcrumb(directory)).issues,[]);
-  assert.match(readBreadcrumbData(navigationHtml(fixtureNavigation(''))).error,/Navigation resources directory is missing/);
-  for(const resources of [undefined,null,'/missing-trailing-slash'])
-    assert.match(readBreadcrumbData(navigationHtml({...navigation,resources})).error,/Navigation resources directory is missing/);
+  for(const home of [undefined,null,'','/missing-trailing-slash'])
+    assert.match(readBreadcrumbData(navigationHtml({...navigation,home})).error,/Navigation home is not a site path/);
 });
 
 test('breadcrumb index and collection source budgets remain repository contracts',async()=>{
-  const directory=fixture(),navigation={home:'/',resources:'/columns/by-path-',columns:{'/one/':columnHash,'/two/':'b'.repeat(64)},default:''};
-  for(const [logicalPath,hash] of Object.entries(navigation.columns))write(directory,'columns/by-path-'+hash+'.json',fragment({
+  const directory=fixture(),navigation={home:'/',columns:['/one/','/two/'],default:''};
+  for(const logicalPath of navigation.columns)write(directory,logicalPath.slice(1)+'column.json',fragment({
     logicalPath,href:logicalPath,label:'Source',rows:[{href:'/article/',text:'Article'}]}));
   for(const name of ['articles-all','articles','products-all','products']) {
     write(directory,name+'/index.html',navigationHtml(navigation));
@@ -150,7 +148,7 @@ test('breadcrumb index and collection source budgets remain repository contracts
 });
 
 test('breadcrumb references count inline bytes and shared external items once',async()=>{
-  const navigation=fixtureNavigation(),url=navigation.resources+columnHash+'.json';
+  const navigation=fixtureNavigation(),url='/shared/column.json';
   const content=fragment({rows:[{href:'/article/',text:'Article'},{href:'/two/',text:'Literal &quot;quote&quot;'}]});
   const html=navigationHtml(navigation),directory=fixture();write(directory,url.slice(1),content);
   const [row]=breadcrumbRows([{text:html,relativePath:'article/index.html'}],{directory});
@@ -165,10 +163,10 @@ test('breadcrumb references count inline bytes and shared external items once',a
   assert.deepEqual(readBreadcrumbData(html).columns,{},'Metadata can be inspected without reading resources.');
   write(directory,url.slice(1),fragment({rows:[{href:'/one/',text:'x'.repeat(65536)}]}));write(directory,'article/index.html',html);
   assert.doesNotMatch((await inspectHtmlBudget(directory)).issues.join('\n'),/site-wide limit/,'External fragments are excluded from inline budgets.');
-  write(directory,'article/index.html',navigationHtml({...navigation,resources:'/site/'+ 'x'.repeat(65536)+'/'}));
+  write(directory,'article/index.html',navigationHtml({...navigation,home:'/site/'+ 'x'.repeat(65536)+'/'}));
   assert.match((await inspectHtmlBudget(directory)).issues.join('\n'),/site-wide limit/,'Resource references count toward inline budgets.');
-  write(directory,'article/index.html',navigationHtml({...navigation,columns:[]}));
-  assert.match((await inspectBreadcrumb(directory)).issues.join('\n'),/Navigation columns is not a JSON object/);
+  write(directory,'article/index.html',navigationHtml({...navigation,columns:{}}));
+  assert.match((await inspectBreadcrumb(directory)).issues.join('\n'),/Navigation columns is not an array/);
   write(directory,'article/index.html',navigationHtml({...navigation,default:0}));
   assert.match((await inspectBreadcrumb(directory)).issues.join('\n'),/Navigation default is not a column path/);
 });
@@ -176,9 +174,9 @@ test('breadcrumb references count inline bytes and shared external items once',a
 test('breadcrumb readers validate external fragments, site paths and base URL prefixes',async()=>{
   const directory=fixture(),content=fragment({href:'/base/shared/',rows:[{href:'/one/',text:'One'}]});
   write(directory,'index.html','<link rel=canonical href="https://example.test/base/">');
-  write(directory,'columns/by-path-'+columnHash+'.json',content);
-  const navigation=fixtureNavigation('/base/columns/by-path-','/base/'),html=value=>navigationHtml({...navigation,resources:value.endsWith('/')?value+'columns/by-path-':value});
-  const resource='/base/columns/by-path-',parsed=readBreadcrumbData(html(resource),{directory});
+  write(directory,'shared/column.json',content);
+  const navigation=fixtureNavigation('/base/'),html=home=>navigationHtml({...navigation,home});
+  const resource='/base/',parsed=readBreadcrumbData(html(resource),{directory});
   assert.equal(parsed.error,'');assert.deepEqual(parsed.columns['/shared/'],readNavigationFragment(content),'The URL prefix is not a physical output directory.');
   const cache=new Map(),first=readBreadcrumbData(html(resource),{directory,cache}),second=readBreadcrumbData(html(resource),{directory,cache});
   assert.equal(first.columns['/shared/'],second.columns['/shared/'],'Inspections reuse loaded column objects.');
@@ -186,12 +184,12 @@ test('breadcrumb readers validate external fragments, site paths and base URL pr
   assert.deepEqual(rows.map(row=>row.breadcrumbItemCount),[1,1]);
   for(const [reference,expected] of [
     ['/base/missing/',/Cannot read breadcrumb column.*ENOENT/],
-    ['https://other.test/base/site/',/leaves the published site/],
+    ['https://other.test/base/site/',/Navigation home/],
     ['/outside/',/leaves the published site/],
-    ['/base/%2e%2e/outside/',/leaves the published site/],
-    ['/base/site/%2e%2e%5coutside/',/Invalid output reference/],
+    ['/base/%2e%2e/outside/',/Navigation home/],
+    ['/base/site/%2e%2e%5coutside/',/Navigation home/],
   ])assert.match(readBreadcrumbData(html(reference),{directory}).error,expected);
-  const file='columns/by-path-'+columnHash+'.json';write(directory,file,'{broken');
+  const file='shared/column.json';write(directory,file,'{broken');
   assert.match(readBreadcrumbData(html(resource),{directory}).error,/Invalid breadcrumb column fragment/);
   const script=fs.readFileSync(path.join(directory,file),'utf8');
   for(const invalid of [content,script+'void 0;',script.replace('"{broken"','{}')])
@@ -200,8 +198,8 @@ test('breadcrumb readers validate external fragments, site paths and base URL pr
   assert.match(readBreadcrumbData(html(resource),{directory}).error,/Invalid breadcrumb column fragment for \/shared\//);
   write(directory,file,content);write(directory,'article/index.html',html(resource));
   assert.deepEqual((await inspectBreadcrumb(directory)).issues,[]);
-  assert.match(readBreadcrumbData(navigationHtml({...navigation,columns:{}}),{directory}).error,/Missing breadcrumb column URL/);
-  assert.match(readBreadcrumbData(navigationHtml({...navigation,columns:{'/shared/':{}}})).error,/Invalid breadcrumb column hash/);
+  assert.match(readBreadcrumbData(navigationHtml({...navigation,columns:[]}),{directory}).error,/Missing breadcrumb column URL/);
+  assert.match(readBreadcrumbData(navigationHtml({...navigation,columns:['/shared/%2e%2e/']})).error,/Invalid breadcrumb column path/);
   const literal=fixtureNavigation();literal.error='Literal &quot;quote&quot;';
   assert.equal(readBreadcrumbData(navigationHtml(literal)).navigation.error,'Literal &quot;quote&quot;','Index entities are decoded once.');
 });
@@ -271,9 +269,9 @@ test('navigation fragments reject malformed roots, active markup and unsafe link
 test('home wall source stays distinct from a missing source on translated pages',()=>{
   const directory=fixture(),home='/base/zh/',article=home+'article/';
   write(directory,'index.html','<html><head><link rel=canonical href="https://example.test/base/"></head></html>');
-  const navigation={home,resources:'/base/columns/by-path-',columns:{'/':columnHash},default:''};
+  const navigation={home,columns:['/'],default:''};
   const content=fragment({logicalPath:'/',href:home,sortVariant:'all',rows:[{href:article+'#from=/',text:'一'}]});
-  write(directory,'columns/by-path-'+columnHash+'.json',content);
+  write(directory,'zh/column.json',content);
   const page=()=>navigationHtml(navigation).replace('lang=en','lang=zh').replace('https://example.test/article/','https://example.test'+article);
   const data=readBreadcrumbData(page(),{directory});
   assert.equal(data.error,'');
@@ -287,8 +285,8 @@ test('home wall source stays distinct from a missing source on translated pages'
   assert.equal(self.error,'');
   assert.deepEqual(self.sources,[]);
   navigation.default='/shared/';
-  navigation.columns['/shared/']='b'.repeat(64);
-  write(directory,'columns/by-path-'+navigation.columns['/shared/']+'.json',fragment({href:home+'shared/',rows:[{href:article,text:'一'}]}));
+  navigation.columns.push('/shared/');
+  write(directory,'zh/shared/column.json',fragment({href:home+'shared/',rows:[{href:article,text:'一'}]}));
   const both=readBreadcrumbData(page(),{directory});
   assert.equal(both.error,'');
   assert.deepEqual(both.defaultColumns.map(c=>c.source.logicalPath),['/shared/']);
@@ -302,13 +300,13 @@ test('breadcrumb readers resolve the published root behind Hugo language redirec
     '<title>https://example.test/base/en/</title>\n<link rel="canonical" href="https://example.test/base/en/">\n'+
     '<meta charset="utf-8">\n<meta http-equiv="refresh" content="0; url=https://example.test/base/en/">\n</head>\n</html>');
   for(const lang of ['en','zh']) {
-    const hash=(lang==='en'?'a':'b').repeat(64),content=fragment({href:'/base/'+lang+'/shared/',rows:[{href:'/base/'+lang+'/one/',text:lang==='en'?'One':'一'}]});
-    write(directory,'columns/by-path-'+hash+'.json',content);
-    const navigation=fixtureNavigation('/base/columns/by-path-','/base/'+lang+'/');navigation.columns['/shared/']=hash;
+    const content=fragment({href:'/base/'+lang+'/shared/',rows:[{href:'/base/'+lang+'/one/',text:lang==='en'?'One':'一'}]});
+    write(directory,lang+'/shared/column.json',content);
+    const navigation=fixtureNavigation('/base/'+lang+'/');
     const html=navigationHtml(navigation).replace('lang=en','lang="'+lang+'"').replace('https://example.test/article/','https://example.test/base/'+lang+'/article/');
     write(directory,lang+'/article/index.html',html);
     const data=readBreadcrumbData(html,{directory});assert.equal(data.error,'');assert.deepEqual(data.columns['/shared/'],readNavigationFragment(content));
-    assert.match(readBreadcrumbData(html.replace('/base/columns/by-path-','/outside/columns/by-path-'),{directory}).error,/leaves the published site/);
+    assert.match(readBreadcrumbData(html.replace('/base/','/outside/'),{directory}).error,/leaves the published site/);
   }
   assert.deepEqual((await inspectBreadcrumb(directory)).issues,[]);
 });

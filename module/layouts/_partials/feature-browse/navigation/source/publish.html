@@ -1,4 +1,7 @@
-{{- $target := partial "./target.html" (dict "lang" .page.Language.Lang "path" .source.logicalPath) -}}
+{{- /* Use the actual published directory. Hugo writes decoded filenames below the deployment prefix. */ -}}
+{{- $base := strings.TrimSuffix "/" (urls.Parse .page.Site.BaseURL).Path -}}
+{{- $dir := strings.TrimPrefix "/" (strings.TrimPrefix $base (urls.Parse .source.href).Path) -}}
+{{- $target := print $dir "column.json" -}}
 {{- $html := partial "./fragment.html" . -}}
 {{- $content := (resources.FromString (printf "navigation/%s.html" (sha256 $html)) $html | minify).Content -}}
 {{- /* Use a content-specific source for Hugo, but publish one stable URL per site language and column. */ -}}

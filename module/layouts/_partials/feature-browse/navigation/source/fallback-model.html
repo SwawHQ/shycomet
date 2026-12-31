@@ -11,7 +11,7 @@
 {{- $source := dict "provider" "collection"
   "omitFrom" (ne ($page.Params.aggregate | default "") "")
   "logicalPath" $logicalPath
-  "href" $page.RelPermalink "label" ($page.LinkTitle | default $page.Title)
+  "href" (urls.Parse $page.Permalink).EscapedPath "label" ($page.LinkTitle | default $page.Title)
   "sortVariant" "" "defaultSort" "" -}}
 {{- $config := dict "view" "name" "sort_variant" "" "sort_fields" (slice "name") "default_sort" "" -}}
 {{- return (partial "./publish.html" (dict "page" $page "source" $source "config" $config "rows" $decorated)) -}}

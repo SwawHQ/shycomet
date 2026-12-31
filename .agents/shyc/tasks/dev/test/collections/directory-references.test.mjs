@@ -917,8 +917,8 @@ test('dotted and Unicode references retain encoded source URLs on a site subpath
       const logicalPath=Object.keys(data.columnURLs).find(value=>decodeURIComponent(value)==='/library/'+name+'/');
       assert.ok(logicalPath,'Unicode ordinary and fallback columns publish resource URLs.');
       const url=data.columnURLs[logicalPath],relative=decodeURIComponent(new URL(url,'https://example.test').pathname).slice('/base/'.length);
-      assert.match(relative,/^columns\/by-path-[a-f0-9]{64}\.json$/,'Unicode columns use the same flat path-based namespace.');
-      assert.doesNotMatch(url,/%/,'Resource paths do not contain encoded language or column names.');
+      assert.equal(relative,'library/'+name+'/column.json');
+      assert.equal(url,'/base'+logicalPath+'column.json');
       const payload=readNavigationResource(fs.readFileSync(path.join(destination,relative),'utf8'));
       assert.equal(payload.logicalPath,logicalPath,'Decoded URL paths name the actual fragment file.');
     }
@@ -1108,7 +1108,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
     for(const route of [first,'/p/second/']) {
       const data=readBreadcrumbData(await text(route));
       assert.equal(data.error,'',route);
-      assert.equal(Object.hasOwn(data.navigation.columns,'/library/second/'),route===target,
+      assert.equal(data.navigation.columns.includes('/library/second/'),route===target,
         route+' must track the current /library/second/ reference.');
     }
     return true;
@@ -1126,7 +1126,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
       for(const [key,slug] of [['item','translated-item'],['second','second']]){
         const html=await text('/zh/p/'+slug+'/'),data=readBreadcrumbData(html);
         assert.equal(data.error,'',slug);
-        assert.equal(Object.hasOwn(data.navigation.columns,owner+'/'),key===target,slug);
+        assert.equal(data.navigation.columns.includes(owner+'/'),key===target,slug);
         assert.equal(html.includes('data-directory-reference="'+owner+'"'),key===target,slug);
       }
       return true;
@@ -1180,7 +1180,7 @@ test('preview updates mapped dates, references and target URLs and reloads renam
       const listing=await text('/'+lang+'/library/second/');
       assert.ok(listing.includes('/'+lang+'/p/second/#from=library/second'));
       const translatedSource=readBreadcrumbData(await text('/'+lang+'/p/second/'));
-      assert.ok(Object.hasOwn(translatedSource.navigation.columns,'/library/second/'));
+      assert.ok(translatedSource.navigation.columns.includes('/library/second/'));
     }
     const feed=await text('/library/second/index.xml');
     assert.ok(feed.includes('/p/second/'));assert.ok(!feed.includes('/p/item/'));

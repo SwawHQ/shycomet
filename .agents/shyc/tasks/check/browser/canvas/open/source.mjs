@@ -24,7 +24,7 @@ export async function readOpeningSource(page,canvas) {
 export async function checkOpeningSource(page,source) {
   const url=new URL(page.url()),from=source.logicalPath.replace(/^\/+|\/+$/g,'');
   const state=await page.evaluate(logicalPath=>({
-    source:(()=>{const navigation=JSON.parse(document.documentElement.dataset.navigation);return Object.hasOwn(navigation.columns,logicalPath)
+    source:(()=>{const navigation=JSON.parse(document.documentElement.dataset.navigation);return navigation.columns.includes(logicalPath)
       ?{root:navigation.home+logicalPath.replace(/^\/+/, '').split('/')[0]+'/',default:navigation.default}:null;})(),
     selections:[...document.querySelectorAll('[data-breadcrumb-column]')].map(column=>({
       selected:[...column.querySelectorAll('[data-list-entry].is-current')].map(link=>new URL(link.href).pathname),

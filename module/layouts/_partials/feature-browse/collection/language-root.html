@@ -1,0 +1,3 @@
+{{- /* Home.Permalink can name a feed when the home page only publishes RSS. */ -}}
+{{- $prefix := cond hugo.IsMultihost "" .LanguagePrefix -}}
+{{- return urls.Parse (printf "%s%s/" (strings.TrimSuffix "/" .BaseURL) $prefix) -}}

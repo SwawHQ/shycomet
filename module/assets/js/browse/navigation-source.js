@@ -1,18 +1,23 @@
 import { normalizeFromPath, readCurrentFromPath } from './navigation-state.js';
 
+function directory(path) {
+    return typeof path === 'string' && path.startsWith('/') && path.endsWith('/')
+        && !/%2f/i.test(path) && !/[\\?#\x00-\x1f\x7f]|\/\/|\/\.{1,2}\//.test(decodeURIComponent(path));
+}
+
 export function parseNavigation(rawValue) {
     try {
         const value = JSON.parse(rawValue);
-        if (!value || typeof value !== 'object' || Array.isArray(value)
-            || !value.columns || typeof value.columns !== 'object' || Array.isArray(value.columns)
-            || typeof value.home !== 'string' || !value.home.startsWith('/') || value.home.startsWith('//')
-            || !value.home.endsWith('/') || typeof value.resources !== 'string' || typeof value.default !== 'string') return null;
-        const columns = Object.fromEntries(Object.entries(value.columns).flatMap(([path, hash]) => {
+        if (!Array.isArray(value?.columns) || !directory(value.home) || typeof value.default !== 'string') return null;
+        const columns = Object.create(null);
+        for (const [index, path] of value.columns.entries()) {
+            if (!directory(path)) return null;
             const key = normalizeFromPath(path);
-            return key ? [[key, { hash, href: value.home + path.replace(/^\/+/, '') }]] : [];
-        }));
+            if (columns[key]) return null;
+            columns[key] = { index, href: value.home + path.slice(1) };
+        }
         return {
-            home: value.home, resources: value.resources, columns,
+            home: value.home, columns,
             default: normalizeFromPath(value.default), listed: value.listed === true,
             error: typeof value.error === 'string' ? value.error : '',
         };

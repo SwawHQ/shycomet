@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 
 const entry = fileURLToPath(new URL('../../../_cli/main.mjs',import.meta.url));
 const parent = path.join(fs.realpathSync.native(os.tmpdir()),'swaw','shycomet','html-checks');
-const html = '<html lang=en data-navigation=\'{"columns":{},"home":"/","resources":"","default":""}\'><head><title>Home</title><meta name=description content="Home description"><link rel=canonical href="https://example.test/"></head><body><h1>Home</h1><script src="/js/main.0123456789abcdef.js"></script></body></html>';
+const html = '<html lang=en data-navigation=\'{"columns":[],"home":"/","default":""}\'><head><title>Home</title><meta name=description content="Home description"><link rel=canonical href="https://example.test/"></head><body><h1>Home</h1><script src="/js/main.0123456789abcdef.js"></script></body></html>';
 let site;
 
 before(() => {

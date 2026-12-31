@@ -145,7 +145,8 @@ test('default policy generates explicit Cloudflare overrides and independent Edg
   for(const [url,expected] of [['/','public, max-age=900, must-revalidate'],
     ['/js/main.hash.js','public, max-age=31536000, immutable'],
     ['/site/app.hash.webmanifest','public, max-age=31536000, immutable'],
-    ['/columns/by-path-'+'0'.repeat(64)+'.json','no-cache, max-age=0, must-revalidate'],
+    ['/column.json','no-cache, max-age=0, must-revalidate'],
+    ['/articles/column.json','no-cache, max-age=0, must-revalidate'],
     ['/favicon.ico','public, max-age=86400, must-revalidate'],
     ['/sw.js','no-cache, max-age=0, must-revalidate'],['/sw-version.json','no-cache, max-age=0, must-revalidate']]) {
     assert.equal(cloudflareHeaders(rules,url)['cache-control'],expected,url);
@@ -180,7 +181,8 @@ test('default cache routes reserve only the asset directories below baseURL',()=
       ...['js/app.hash.js','css/main.hash.css','site/logo.hash.svg','site/site.hash.webmanifest','media/content/p/cover.hash.png',
         'site/extra.hash.avif','media/content/p/clip.hash.webm','media/content/p/manual.hash.zip']
         .map(file=>[file,'fingerprinted',immutable]),
-      ['columns/by-path-1.json','versioned','no-cache, max-age=0, must-revalidate'],
+      ['column.json','versioned','no-cache, max-age=0, must-revalidate'],
+      ['articles/tools/column.json','versioned','no-cache, max-age=0, must-revalidate'],
       ['pagefind/pagefind.js','versioned','no-cache, must-revalidate'],
       ['sw-version.json','off','no-cache, max-age=0, must-revalidate'],['sw.js','off','no-cache, max-age=0, must-revalidate'],
       ['favicon.ico','off','public, max-age=86400, must-revalidate']
@@ -503,7 +505,7 @@ test('bucket caching preserves query keys, validates versioned responses and war
 
 test('column cache retries HTML fallbacks, truncated JSON and invalid payload types',async()=>{
   const output=contentOutput??=passed(build('content-version'));
-  const url='/columns/by-path-'+'a'.repeat(64)+'.json';
+  const url='/articles/column.json';
   let attempts=0;
   const runtime=cachedWorker(output,()=>++attempts===1
     ?new Response('<html>Unavailable</html>',{headers:{'Content-Type':'text/html'}})
@@ -520,7 +522,7 @@ test('column cache retries HTML fallbacks, truncated JSON and invalid payload ty
 
 test('timed out column downloads release readers and cannot overwrite a successful retry',async()=>{
   const output=contentOutput??=passed(build('content-version')),clock=fakeClock();
-  const url='/columns/by-path-'+'c'.repeat(64)+'.json';
+  const url='/articles/column.json';
   let release;
   // Simulate a transport that delivers the old response even after cancellation.
   const late=new Promise(resolve=>{release=resolve;});
@@ -544,7 +546,7 @@ test('timed out column downloads release readers and cannot overwrite a successf
 
 test('a late page rejection cannot evict an updated column or another asset',async()=>{
   const output=contentOutput??=passed(build('content-version'));
-  const url='/columns/by-path-'+'d'.repeat(64)+'.json';
+  const url='/articles/column.json';
   let html='invalid';
   const runtime=cachedWorker(output,()=>Response.json(html));
   const get=(path,reload=false)=>dispatch(runtime.listeners,new Request('https://example.test'+path,{cache:reload?'reload':'no-cache'}));
@@ -565,11 +567,11 @@ test('a late page rejection cannot evict an updated column or another asset',asy
 test('visited navigation fragments stay offline in their own content version',async()=>{
   const output=contentOutput??=passed(build('content-version'));
   const urls={
-    '/articles/':'/columns/by-path-'+'0'.repeat(64)+'.json',
-    '/articles/tools/':'/columns/by-path-'+'1'.repeat(64)+'.json',
-    '/articles-all/':'/columns/by-path-'+'2'.repeat(64)+'.json',
+    '/articles/':'/articles/column.json',
+    '/articles/tools/':'/articles/tools/column.json',
+    '/articles-all/':'/articles-all/column.json',
   };
-  const encoded=JSON.stringify({home:'/',resources:'/columns/by-path-',columns:Object.fromEntries(Object.keys(urls).map((key,index)=>[key,String(index).repeat(64)])),
+  const encoded=JSON.stringify({home:'/',columns:Object.keys(urls),
     default:'/articles/tools/'}).replaceAll('"','&quot;');
   const html='<html data-navigation="'+encoded+'"><body>'+
     '<script src="/js/shared.hash.js"></script><p>Article</p></body></html>';

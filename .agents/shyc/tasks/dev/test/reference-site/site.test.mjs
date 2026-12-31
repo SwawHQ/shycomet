@@ -347,8 +347,8 @@ test('content links resolve pages and attachments across deployment and language
     assert.deepEqual(inspectInternalLinks(pages.filter(page=>targets.has(page.relativePath)),{siteURL,files}),[]);
     for(const page of pages.filter(page=>targets.has(page.relativePath))) {
       const navigation=JSON.parse(extractTagAttribute(extractStartTags(page.text,'html')[0],'data-navigation'));
-      for(const href of [navigation.home,navigation.resources].filter(Boolean))
-        assert.ok(new URL(href,siteURL).pathname.startsWith(new URL(siteURL).pathname),'Navigation data must retain the encoded deployment prefix: '+href);
+      assert.ok(new URL(navigation.home,siteURL).pathname.startsWith(new URL(siteURL).pathname),
+        'Navigation data must retain the encoded deployment prefix: '+navigation.home);
       for(const tag of extractStartTags(page.text,'a').filter(tag=>extractTagAttribute(tag,'data-root-href')))
         assert.equal(new URL(extractTagAttribute(tag,'data-root-href'),siteURL).pathname,
           new URL(extractTagAttribute(tag,'href'),siteURL).pathname,'Root selection data must match its native link.');
@@ -418,7 +418,7 @@ test('settings sections use choice controls without article collection capabilit
     assert.doesNotMatch(main,/\bdata-sortable\b/,'Choices keep their declared order.');
     assert.doesNotMatch(html,/\/js\/browse\/collection-sort\./,'Choices do not load article sorting.');
     assert.equal(extractTagAttribute(body,'data-collection-path'),'');
-    assert.deepEqual(JSON.parse(extractTagAttribute(body,'data-navigation')).columns,{});
+    assert.deepEqual(JSON.parse(extractTagAttribute(body,'data-navigation')).columns,[]);
     const schemas=extractBlocks(html,'script',tag=>extractTagAttribute(tag,'type')==='application/ld+json').map(block=>JSON.parse(block.inner));
     assert.ok(schemas.every(schema=>!['ItemList','BlogPosting'].includes(schema['@type'])),'Choices do not publish article collection schema.');
     const links=extractStartTags(main,'a'),back=links.filter(tag=>extractTagAttribute(tag,'data-page-action')==='back');

@@ -246,7 +246,7 @@ async function updateNavigationCache(request, cache, route, waitForAssetWarmup =
 }
 
 function isColumnPath(pathname) {
-    return /\/columns\/by-path-[a-f0-9]{64}\.json$/.test(pathname);
+    return pathname.endsWith('/column.json');
 }
 
 async function isColumnResponse(response) {

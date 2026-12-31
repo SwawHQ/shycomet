@@ -31,6 +31,30 @@ test('template metrics are opt-in and preserve the Hugo destination and base URL
   assert.deepEqual(buildArguments({...options,templateMetrics:true}).args,[...args,'--templateMetrics']);
 });
 
+test('static mounts reserve column.json before publishing or starting the preview',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'shyc-static-columns-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const check=mount=>buildArguments({destination:'public'},root,{module:{mounts:[mount]}});
+  const source='assets-for-copy',target='static',directory=path.join(root,source,'docs');
+  fs.mkdirSync(directory,{recursive:true});
+  fs.writeFileSync(path.join(directory,'index.json'),'{}');
+  check({source,target});
+  fs.writeFileSync(path.join(directory,'column.json'),'{}');
+  assert.throws(()=>check({source,target}),/column\.json.*reserved for navigation/);
+  assert.throws(()=>check({source,target:'static\\zh'}),/column\.json.*reserved for navigation/);
+  assert.throws(()=>check({source:source+'/docs/index.json',target:'static/docs/column.json'}),/reserved for navigation/);
+  check({source,target:'assets'});
+  check({source,target,files:['**/index.json']});
+  check({source,target,files:['! **/column.json']});
+  fs.writeFileSync(path.join(root,source,'column.json'),'{}');
+  assert.throws(()=>check({source,target,files:['! **/column.json']}),/reserved for navigation/);
+  check({source,target,files:['! column.json','! **/column.json']});
+  const nested=path.join(directory,'guides','COLUMN.JSON');
+  fs.mkdirSync(nested,{recursive:true});
+  assert.throws(()=>check({source,target,files:['docs/guides/**']}),/reserved for navigation/);
+  check({source,target,files:['! docs/guides','docs/guides/**']});
+});
+
 test('build passes search settings through pagefind.json and stops on failure',async t=>{
   const override=process.env.PAGEFIND_MAX_FRAGMENTS;
   if(override!==undefined) {

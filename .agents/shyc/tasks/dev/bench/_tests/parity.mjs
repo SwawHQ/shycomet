@@ -14,7 +14,7 @@ function outputs(root){
     if(!file.isFile())continue;
     const absolute=path.join(file.parentPath,file.name);
     const key=path.relative(root,absolute).split(path.sep).join('/');
-    if(/\.(html|xml)$|(^|\/)llms\.txt$|^columns\/.*\.json$/.test(key)){
+    if(/\.(html|xml)$|(^|\/)llms\.txt$|(?:^|\/)column\.json$/.test(key)){
       let content=fs.readFileSync(absolute,'utf8');
       // The three powered-by pages print the process start time.
       if(key.endsWith('powered-by/index.html'))content=content.replace(
@@ -23,7 +23,7 @@ function outputs(root){
       files.set(key,createHash('sha256').update(content).digest('hex'));
     }
   }
-  for(const pattern of [/\.html$/, /^columns\/.*\.json$/, /sitemap\.xml$/, /\/index\.xml$/, /llms\.txt$/]){
+  for(const pattern of [/\.html$/, /(?:^|\/)column\.json$/, /sitemap\.xml$/, /\/index\.xml$/, /llms\.txt$/]){
     assert([...files.keys()].some(key=>pattern.test(key)),'No outputs matching '+pattern);
   }
   return files;
