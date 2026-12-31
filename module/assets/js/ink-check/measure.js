@@ -140,10 +140,13 @@ export function designGaps(article, pairs) {
 
     try {
         const edge = value(article, '--prose-edge-compensation');
+        const paragraph = block => !block.framed && block.node.matches('p:not(.md-caption)');
         return pairs.map(([a, b, spacers]) => {
-            if (a.node === b.node) {
-                const style = getComputedStyle(a.node);
-                return parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+            // Adjacent text paragraphs use their own line height, including inside quotes.
+            if (a.node === b.node || (!spacers.length && paragraph(a) && paragraph(b))) {
+                const style = getComputedStyle(b.node);
+                const leading = parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+                return a.node === b.node ? leading : leading + value(b.node);
             }
             if (b.node.matches('.md-caption')) return edge;
             // A definition or section can expose the margins of its nested blocks.

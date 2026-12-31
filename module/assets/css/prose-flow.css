@@ -45,6 +45,13 @@
     --flow-gap: var(--prose-compact-gap);
 }
 
+/* 引用中相邻文字段落的紧凑段距随引用字号缩放。 */
+.prose :where(blockquote > p:not(.md-caption, :has(img:not(.md-inline-image)))) {
+    & + & {
+        --flow-gap: calc(var(--prose-compact-gap) * var(--quote-scale));
+    }
+}
+
 .prose :where(:is(ul, ol):has(> li > p) > li + li) {
     --flow-gap: var(--paragraph-gap);
 }

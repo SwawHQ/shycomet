@@ -675,7 +675,7 @@ test('spacing controls stay centered on the column and leave the last line clear
       await page.waitForSelector('.ink-overlay span');
       await clickVisible(page,page.locator('.ink-tools [data-mode=compare]'),mobile);
       // Measure specific pairs, so an unrelated gap with the right number cannot pass.
-      const gaps=()=>page.evaluate(()=>{
+      const gaps=(selectors)=>page.evaluate(selectors=>{
         const bands=[...document.querySelectorAll('.ink-overlay > div > div')];
         const between=(left,right)=>{
           const a=document.querySelector(left).getBoundingClientRect();
@@ -685,24 +685,40 @@ test('spacing controls stay centered on the column and leave the last line clear
             return center>a.top+a.height/2&&center<b.top+b.height/2;
           }).map(band=>band.textContent);
         };
-        return [
-          between('li > img','li > .md-caption'),
-          between('dd > img','dd > .md-caption'),
-          between('dd > .highlight','dd > .md-spacer + p'),
-          between('dd > table','dd:has(> table) + dt')
-        ];
-      });
-      const initial=await gaps();
+        return selectors.map(([left,right])=>between(left,right));
+      },selectors);
+      const listGaps=()=>gaps([
+        ['li > img','li > .md-caption'],
+        ['dd > img','dd > .md-caption'],
+        ['dd > .highlight','dd > .md-spacer + p'],
+        ['dd > table','dd:has(> table) + dt']
+      ]);
+      const initial=await listGaps();
       assert.deepEqual(initial.map(pair=>pair.map(label=>label.split(' → ')[0])),[['6'],['6'],['36'],['24']]);
       // Changing an actual margin must not move the target along with it.
       await page.locator('dd > .md-caption').evaluate(el=>el.style.marginBlockStart='21px');
       await afterPaint(page);
-      const [changed]=(await gaps())[1];
+      const [changed]=(await listGaps())[1];
       assert.match(changed,/^6 → ≈/);
       assert.ok(parseFloat(changed.split('≈')[1])-parseFloat(initial[1][0].split('≈')[1])>=18);
       await page.locator('html').evaluate(el=>el.style.fontSize='20px');
       await afterPaint(page);
-      assert.deepEqual((await gaps()).map(pair=>pair.map(label=>label.split(' → ')[0])),[['8'],['8'],['48'],['32']]);
+      assert.deepEqual((await listGaps()).map(pair=>pair.map(label=>label.split(' → ')[0])),[['8'],['8'],['48'],['32']]);
+
+      await page.goto(server.getBaseUrl()+route+'headings/');
+      await page.waitForSelector('.ink-overlay span');
+      await clickVisible(page,page.locator('.ink-tools [data-mode=compare]'),mobile);
+      const quote=page.locator('article blockquote').first();
+      const [line,padding,shadow,height,gap]=await quote.evaluate(el=>{
+        const css=getComputedStyle(el),p=el.querySelector('p');
+        return [css.borderInlineStartWidth,css.padding,css.boxShadow,parseFloat(getComputedStyle(p).lineHeight),
+          p.nextElementSibling.getBoundingClientRect().top-p.getBoundingClientRect().bottom];
+      });
+      assert.deepEqual([line,padding,shadow],['1px','0px 6px','none']);
+      assert.ok(Math.abs(height-25.2)<.01&&Math.abs(gap-8*14/15)<.05,
+        'Quote line height and paragraph spacing scale together.');
+      const [quoteGap]=await gaps([['blockquote > p:first-child','blockquote > p + p']]);
+      assert.match(quoteGap[0],/^18\.7 → ≈/);
       await page.close();
     }
   } finally {await browser?.close();await server.stop();}
