@@ -4,7 +4,7 @@
 }
 
 .prose code {
-    font-family: Operator Mono, Consolas, Monaco, Menlo, monospace;
+    font-family: var(--font-family-code, Operator Mono, Consolas, Monaco, Menlo, monospace);
     direction: ltr;
     unicode-bidi: isolate;
 }

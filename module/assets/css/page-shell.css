@@ -1,11 +1,15 @@
+/* 配色文件先加载，列宽默认值让位于配色中的 :root。 */
+:where(:root) {
+    --navigation-column-inline: 15rem;
+    --reading-inline: 88ch;
+}
+
 :root {
     --page-edge-inline: 8px;
     --page-edge-block-start: 12px;
     --page-edge-block-end: 6rem;
-    --navigation-column-inline: 15rem;
     --document-aside-inline: min(30rem, 100cqi);
     --page-shell-gap-inline: 1rem;
-    --reading-inline: 88ch;
     --main-column-inline: min(var(--reading-inline), 100cqi);
     --collection-column-inline: max(20rem, var(--main-column-inline));
 }

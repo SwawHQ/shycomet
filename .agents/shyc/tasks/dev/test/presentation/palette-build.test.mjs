@@ -73,7 +73,12 @@ try {
     const overlay = path.join(work, 'assets');
     const customPath = `__palette-test/${path.basename(work)}.css`;
     write(path.join(overlay, palettePath), paletteCss.replace(/--accent:\s*[^;]+;/, '--accent: #123456;')
-        .replace(/--font-size-base:\s*[^;]+;/, '--font-size-base: 16px;')
+        .replace(/--font-size-base:\s*[^;]+;/, `--font-size-base: 16px;
+            --font-family-base: serif;
+            --font-family-code: sans-serif;
+            --navigation-column-inline: 17rem;
+            --reading-inline: 36rem;
+            --item-row-gap: 3px;`)
         .replace(/--prose-heading-border:\s*[^;]+;/, '--prose-heading-border: 2px dotted #31547a;'));
     write(path.join(overlay, customPath), paletteCss.replace(/--accent:\s*[^;]+;/, '--accent: #234567;')
         .replace(/--font-size-base:\s*[^;]+;/, '')
@@ -167,6 +172,16 @@ try {
                     await page.goto(server.getBaseUrl()+article,{waitUntil:'load'});
                     for (const mode of ['light','dark']) {
                         await page.evaluate(mode=>document.documentElement.dataset.theme=mode,mode);
+                        if (name === 'site-override') {
+                            const layout = await page.evaluate(() => {
+                                const rail = getComputedStyle(document.querySelector('.page-rail'));
+                                const prose = document.querySelector('article.prose');
+                                return [rail.width, rail.rowGap, getComputedStyle(prose).width,
+                                    getComputedStyle(prose).fontFamily, getComputedStyle(prose.querySelector('code')).fontFamily];
+                            });
+                            assert.deepEqual(layout, ['272px', '3px', '576px', 'serif', 'sans-serif'],
+                                `${engine.name()} ${mode}: site palette controls column widths, row gaps and fonts.`);
+                        }
                         const heading=await page.locator('.document-heading').evaluate(node=>({
                             line:getComputedStyle(node).borderBottomWidth,style:getComputedStyle(node).borderBottomStyle,
                             titleLine:getComputedStyle(node.querySelector('h1')).borderBottomWidth

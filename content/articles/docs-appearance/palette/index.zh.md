@@ -3,7 +3,7 @@ title: 06 怎么修改配色？
 date: 2026-11-17
 lastmod: 2026-12-30
 url: p/palette/
-description: 选择配色文件，修改颜色并检查两种外观模式。
+description: 选择配色文件，调整颜色、字体和列宽，检查浅色与深色外观。
 ---
 
 先完成[站点设置](/zh/p/site-configuration/)，再选择或复制一套配色。
@@ -23,13 +23,34 @@ Module 在 `assets/site/` 提供三套完整配色。
 自定义文件如 `assets/site/theme-custom.css`，配置为 `palette = "site/theme-custom.css"`。
 修改后重新构建并部署；外观页继续在所选配色中切换跟随系统、浅色和深色。
 
+### 字体与列宽
+
+复制完整配色文件，将 `palette` 指向副本。同路径文件会整体替换。在副本的 `:root` 中修改或添加以下变量。
+
+| 变量 | 用途 | 默认值 |
+| --- | --- | --- |
+| `--font-size-base` | 全站基础字号 | `15px` |
+| `--font-family-base` | 正文和界面字体 | 系统界面字体 |
+| `--font-family-code` | 行内代码和代码块字体 | 等宽字体 |
+| `--reading-inline` | 正文最大宽度 | `88ch` |
+| `--navigation-column-inline` | 导航列、面包屑列和单字段列表宽度 | `15rem` |
+| `--item-row-gap` | 列表条目之间的额外间距 | `0` |
+
+例如，把基础字号调到 `16px`，缩短正文行长，给导航名称留出更多空间。
+
+```css
+:root {
+    --font-size-base: 16px;
+    --reading-inline: 72ch;
+    --navigation-column-inline: 17rem;
+}
+```
+
+行高与段落间距跟随基础字号缩放。`ch` 取决于字体中数字 0 的宽度，换字体后请一并检查正文行长。
+
 ### 自定义配色
 
-复制完整配色文件后修改颜色，并将 `palette` 指向该文件。
-同路径文件整体替换，不按 CSS 声明合并。配色文件维护颜色角色及其浅色、深色值，条目圆角使用 `--item-radius`，表头线可指定颜色及是否占位；列表结构、动画和交互规则保留在组件中。
-默认配色在 `.item-control--navigation` 中设置 `--item-current-marker`，控制导航和栏目当前项的起始边线颜色。设为 `transparent` 可隐藏边线并保留宽度。
-
-在 `:root` 中设置全站基础字号 `--font-size-base`，默认为 `15px`。改为 `16px` 后，正文、列表及段落间距会按比例放大。
+在 `.item-control` 中设置条目圆角 `--item-radius` 和当前项起始边线颜色 `--item-current-marker`。将边线颜色设为 `transparent` 可隐藏边线并保留宽度。
 
 在 `:root` 中设置 `--list-header-border`，控制所有列表的表头下边框。默认值为 `none`。要单独调整某个表头，可在对应的 `.list-header` 上设置该变量。
 
@@ -41,7 +62,7 @@ Module 在 `assets/site/` 提供三套完整配色。
 | --- | --- |
 | `:root` | 页面背景、正文、弱化文字、边框、表头线、强调色、链接和焦点 |
 | `.icon` | 彩色图标的强调色和阴影；线条图标仍使用 `currentColor` |
-| `.item-control` | 普通、已访问、悬停、焦点和当前项的文字、背景及边框 |
+| `.item-control` | 普通、悬停、焦点和当前项的文字、背景及边框 |
 | `.prose` | 标题、分隔线、删除文字、代码、引用、图片、表格和语法高亮 |
 | `.home-art-wind` | 风场短代码中的锚点、地平线、信号和风向袋 |
 
