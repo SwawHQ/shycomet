@@ -19,6 +19,7 @@ const pairs=[
 ];
 const {paragraph,pre,table}=blocks;
 const spacer='<div class="md-spacer" aria-hidden="true"></div>';
+const inlineCode='<p>Text <code>gyp</code></p>';
 const caption='<p class="md-caption">Caption</p>';
 const mixed=paragraph+blocks.linked+caption+'<h3>Heading</h3>'+pre+'<hr>'+table;
 const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`)+blocks[right]).join('')
@@ -33,7 +34,8 @@ const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`
   +'<ol><li>'+paragraph+paragraph+'</li><li>'+paragraph+'</li></ol>'
   +'<dl><dt>Term</dt><dd>'+mixed+'</dd><dt>Next</dt><dd>Text</dd></dl>'
   +'<section>'+mixed+'</section>'+paragraph
-  +'<a>'+image+'</a><a>Link</a>';
+  +'<a>'+image+'</a><a>Link</a>'
+  +inlineCode+'<table><tbody><tr><td>'+inlineCode+'</td></tr></tbody></table>';
 
 function measureFlow(original,{kind,size,html,pairs}) {
   const root=document.documentElement,rootSize=root.style.fontSize;
@@ -94,6 +96,10 @@ function measureFlow(original,{kind,size,html,pairs}) {
       const pre=prose.querySelector(selector);
       return {selector,height:pre.clientHeight,line:parseFloat(getComputedStyle(pre.querySelector('code')).lineHeight)};
     });
+    const inlineLines=[':scope > p:has(> code)','td > p'].map(selector=>{
+      const p=prose.querySelector(selector);
+      return {selector,height:p.getBoundingClientRect().height,line:parseFloat(getComputedStyle(p).lineHeight)};
+    });
     const common={
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
       quote:gap(prose.querySelector('blockquote > pre')),
@@ -107,7 +113,7 @@ function measureFlow(original,{kind,size,html,pairs}) {
       sublist:parseFloat(getComputedStyle(prose.querySelector('li > ul')).marginBlockStart),
       linkedImage:parseFloat(getComputedStyle(prose.querySelector(':scope > a > img')).marginBlockEnd)
     };
-    return {kind,size,spacing,gaps,adjacent,codeLines,common,intro,mixedGaps,captionGap:gap(caption.previousElementSibling),
+    return {kind,size,spacing,gaps,adjacent,codeLines,inlineLines,common,intro,mixedGaps,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
         margin:getComputedStyle(image).marginBlock,
         offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
@@ -128,6 +134,8 @@ export async function checkFlow(page) {
       const {edge,paragraph,section,compact}=spacing;
       for(const {selector,height,line} of state.codeLines)assert.ok(Math.abs(height-line)<1,
         'Single-line code blocks must fit one line without extra baseline space: '+JSON.stringify({kind,size,selector,height,line}));
+      for(const {selector,height,line} of state.inlineLines)assert.ok(Math.abs(height-line)<.1,
+        'Inline code must not increase the paragraph or table line height: '+JSON.stringify({kind,size,selector,height,line}));
       for(const image of state.images)assert.deepEqual(image,state.images[0],
         'Responsive and ordinary images must share their paragraph spacing.');
       const captionGap=edge*(1-state.fonts['p.md-caption']/size);
