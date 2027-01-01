@@ -17,18 +17,18 @@
 }
 
 .prose :is(th, td):where(:not(.chroma, .chroma *)) {
-    padding-block: 4px;
-    padding-inline: 4px 1px;
+    padding: 2px 4px;
     text-align: start;
     vertical-align: top;
-    font-size: 0.8rem;
+    font-size: calc(13rem / 15);
     color: var(--table-text);
-    word-break: keep-all;
+    word-break: normal;
     border: 1px solid var(--table-border);
 }
 
 .prose :is(th, td):where(:not(.chroma, .chroma *)) code:not(pre code) {
     font-size: inherit;
+    overflow-wrap: anywhere;
 }
 
 .prose tr:where(:not(.chroma, .chroma *)):nth-child(even) {
@@ -47,7 +47,6 @@
     }
 
     .prose :is(th, td):where(:not(.chroma, .chroma *)) {
-        word-break: normal;
         overflow-wrap: anywhere;
     }
 }
