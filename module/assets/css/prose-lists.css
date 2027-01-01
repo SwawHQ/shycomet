@@ -101,8 +101,8 @@
     }
 }
 
-.article.prose dd {
-    margin-inline-start: 1.4em;
+.prose dd {
+    margin-inline-start: 0.8rem;
 }
 
 /* 任务框替换圆点。多段列表的任务框在首段内。 */

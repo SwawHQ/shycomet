@@ -111,6 +111,7 @@ function measureFlow(original,{kind,size,html,pairs}) {
     const start=node=>node.getBoundingClientRect()[rtl?'right':'left'];
     const levels=prose.querySelector('ul[data-levels]');
     const offsets=[...levels.querySelectorAll('li, input')].map(node=>(start(node)-start(levels))*(rtl?-1:1));
+    const term=prose.querySelector('dl:last-of-type > dt:last-of-type');
     const quote=getComputedStyle(prose.querySelector('blockquote'));
     // 最后一项可能刚好进位，比较文字起点和实际字体下的序号宽度。
     const indents=[...prose.querySelectorAll(':scope > ol')].map(ol=>{
@@ -129,7 +130,8 @@ function measureFlow(original,{kind,size,html,pairs}) {
       detailsText:gap(prose.querySelector('details > h3')),
       detailsCode:gap(prose.querySelector('details > h3:last-of-type')),
       spacer:acrossSpacer(spacer),codeSpacer:acrossSpacer(codeSpacer),
-      definitionSpacer:acrossSpacer(definitionSpacer),
+      definitionIndent:(start(term.nextElementSibling)-start(term))*(rtl?-1:1),
+      definitionGap:gap(term),definitionSpacer:acrossSpacer(definitionSpacer),
       headings:gap(prose.querySelector('h4').previousElementSibling),
       tightItems:gap(prose.querySelector('ul > li')),
       looseItems:gap(prose.querySelector('ol > li')),
@@ -180,7 +182,8 @@ export async function checkFlow(page) {
       const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
         quoteStart:.4*size,quoteEnd:.4*size,
         detailsText:spacing.step,detailsCode:spacing.step+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
-        definitionSpacer:2*paragraph+edge,headings:section,tightItems:compact,looseItems:paragraph,
+        definitionIndent:.8*size,definitionGap:0,definitionSpacer:2*paragraph+edge,
+        headings:section,tightItems:compact,looseItems:paragraph,
         sublist:compact,linkedImage:paragraph+edge};
       for(const [sample,actual] of Object.entries(common))assert.ok(Math.abs(actual-expected[sample])<1,
         'Prose spacing must preserve block and line-box gaps: '+JSON.stringify({sample,actual,expected:expected[sample],kind,size}));
