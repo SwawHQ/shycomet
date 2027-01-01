@@ -1,6 +1,6 @@
 .prose blockquote {
     --quote-scale: calc(14 / 15);
-    padding: 0 6px;
+    padding: 0 0.4rem;
     border-inline-start: 1px solid var(--quote-border);
     background: var(--quote-bg);
 }

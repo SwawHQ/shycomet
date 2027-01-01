@@ -1,51 +1,127 @@
-.prose ul {
-    padding-inline-start: 1.4em;
-    list-style-type: disc;
+/* 在父项上算好宽度。子列表继承长度，避免按自己的兄弟数量重新计算序号位数。 */
+@property --prose-list-prefix {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
 }
 
+.prose :is(ul, ol) {
+    padding-inline-start: 0;
+}
+
+/* 标记从本层起点排起，续行与文字对齐。子列表只从上层标记起点缩进。 */
+.prose li {
+    position: relative;
+    padding-inline-start: var(--prose-list-prefix);
+
+    &::marker {
+        content: "";
+    }
+
+    &::before {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-start: 0;
+    }
+
+    & > :is(ul, ol) {
+        margin-inline-start: calc(0.8rem - var(--prose-list-prefix));
+    }
+}
+
+.prose ul > li {
+    --bullet-size: calc(1rem / 3);
+    --prose-list-prefix: calc(var(--bullet-size) + 0.4rem);
+
+    &::before {
+        content: "";
+        box-sizing: border-box;
+        inset-block-start: calc((1lh - var(--bullet-size)) / 2);
+        inline-size: var(--bullet-size);
+        block-size: var(--bullet-size);
+        border-radius: 50%;
+        background: currentColor;
+        print-color-adjust: exact;
+    }
+}
+
+.prose ul ul > li::before {
+    border: 1px solid currentColor;
+    background: transparent;
+}
+
+.prose ul ul ul > li::before {
+    border-radius: 0;
+    background: currentColor;
+}
+
+/* 计数交给原生列表。每组按末项位数留宽，旧浏览器为指定起点和长列表保守留位。 */
 .prose ol {
-    padding-inline-start: 1.6em;
-    list-style-type: decimal;
+    --number-style: decimal;
+    --number-width: 1ch;
+
+    &:where(:has(> li:nth-child(10))) {
+        --number-width: 2ch;
+    }
+
+    &:where([start], :has(> li:nth-child(100))) {
+        --number-width: 4ch;
+    }
 }
 
-.prose ul ul {
-    list-style-type: circle;
-}
-
-.prose ul ul ul {
-    list-style-type: square;
+@supports (width: calc(attr(start type(<integer>), 1) * sibling-count() * 1px)) {
+    .prose ol {
+        --first-number: attr(start type(<integer>), 1);
+        /* 用末项与下一整数的中点，避开 10、100、1000 等进位处的舍入误差。 */
+        --last-midpoint: max(2, var(--first-number) + sibling-count() - 0.5);
+        --number-width: calc(round(up, log(var(--last-midpoint), 10), 1) * 1ch);
+    }
 }
 
 .prose ol ol {
-    list-style-type: lower-alpha;
+    --number-style: lower-alpha;
 }
 
 .prose ol ol ol {
-    list-style-type: lower-roman;
+    --number-style: lower-roman;
+    --number-width: 1ch;
+
+    &:is([start], :has(> li:nth-child(3))) {
+        --number-width: 2em;
+    }
+}
+
+.prose ol > li {
+    --prose-list-prefix: calc(var(--number-width) + 0.25em + 0.4rem);
+
+    &::before {
+        content: counter(list-item, var(--number-style)) ".";
+        white-space: nowrap;
+        unicode-bidi: plaintext;
+    }
 }
 
 .article.prose dd {
     margin-inline-start: 1.4em;
 }
 
-/* 复选框占用圆点的位置。多段列表会把首行包在 p 中。 */
-.prose ul > li:has(> input[type="checkbox"]:first-child, > p:first-child > input[type="checkbox"]:first-child)::marker {
-    color: transparent;
+/* 任务框替换圆点。多段列表的任务框在首段内。 */
+.prose ul > li:has(> input[type="checkbox"]:first-child, > p:first-child > input[type="checkbox"]:first-child) {
+    --prose-list-prefix: calc(0.95em + 0.4rem);
+
+    &::before {
+        content: none;
+    }
 }
 
 .prose :is(ul > li, ul > li > p:first-child) > input[type="checkbox"]:first-child {
     font-size: inherit;
     margin: 0;
-    margin-inline: -1.4em 0.15em;
+    margin-inline: calc(-1 * var(--prose-list-prefix)) calc(0.4rem - 0.25em);
     inline-size: 0.95em;
     block-size: 0.95em;
     vertical-align: -0.1em;
     outline: 1px solid var(--muted);
     outline-offset: -1px;
     border-radius: 3px;
-}
-
-/* 嵌套列表缩进 */
-.prose :is(ul, ol) :is(ul, ol) {
-    padding-inline-start: 1.2em;
 }

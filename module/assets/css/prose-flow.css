@@ -39,6 +39,13 @@
     }
 }
 
+/* 末块与下一项或列表外的段落不相邻。补在项内，避免与下一块的上外距折叠。 */
+.prose :where(li:has(> :is(pre, .highlight, table, blockquote, figure, hr):last-child,
+                     > img:last-child:not(.md-inline-image),
+                     > p:last-child img:not(.md-inline-image))) {
+    padding-block-end: var(--prose-edge-compensation);
+}
+
 /* 紧凑间距、松散列表、标题和分节依次覆盖默认值。 */
 .prose > :where(:first-child, .column-heading + *),
 .prose :where(li + li, li > ul, li > ol, blockquote > * + *) {
