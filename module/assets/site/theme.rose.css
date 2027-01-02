@@ -69,7 +69,6 @@
     --quote-text: var(--fg);
     --quote-bg: color-mix(in srgb, var(--accent) 7%, var(--bg));
     --quote-border: color-mix(in srgb, var(--accent) 72%, var(--fg));
-    --quote-ring: color-mix(in srgb, var(--quote-border) 14%, transparent);
 
     --image-frame-bg: color-mix(in srgb, var(--accent) 3%, var(--bg));
     --image-frame-border: color-mix(in srgb, var(--accent) 16%, var(--prose-border-neutral));

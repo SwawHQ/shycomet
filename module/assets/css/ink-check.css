@@ -52,7 +52,7 @@
     font: inherit;
     cursor: pointer;
     border-radius: 4px;
-    padding: 5px 9px;
+    padding: 5px 6px;
 }
 
 .ink-tools button[aria-pressed=true] {
@@ -110,6 +110,7 @@
     top: 50%;
     transform: translateY(-50%);
     direction: ltr;
+    white-space: nowrap;
     font: 11px/14px ui-monospace, Consolas, monospace;
     color: var(--ink-accent);
     background: var(--ink-chip);
@@ -123,7 +124,7 @@
 }
 
 @media (max-width: 560px) {
-    .ink-tools button { padding: 6px 8px; }
+    .ink-tools button { padding: 6px; }
 }
 
 @media print {

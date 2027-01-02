@@ -1,6 +1,10 @@
 {{ $options := dict "targetPath" (cond hugo.IsServer "css/prose.css" "css/prose.min.css") "minify" (not hugo.IsServer) }}
 {{ $bundle := resources.Get "css/prose.css" | css.Build $options | fingerprint }}
 <link rel="stylesheet" href="{{ $bundle.RelPermalink }}">
+{{- /* Powered by 的诊断区直接使用 details，不经过正文短代码。 */ -}}
+{{- if or (eq .Layout "page-powered-by") (.HasShortcode "details-start") -}}
+  {{- partial "system-assets/script.html" (dict "path" "js/document/details.js") -}}
+{{- end -}}
 {{- if .HasShortcode "ink-check" -}}
   {{- with partial "system-assets/process-css.html" (dict "resource" (resources.Get "css/ink-check.css")) }}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">

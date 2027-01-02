@@ -7,9 +7,18 @@
     overflow-wrap: anywhere;
 }
 
+/* 保留浏览器的上标位置，避免脚注标记撑高正文行。 */
+.prose sup:has(> .footnote-ref) {
+    line-height: 1;
+}
+
 .prose code:not(pre code) {
-    padding: 0.065rem 0.33rem 0;
+    /* 字形和边框一起上移，保持混排行的占位不变。 */
+    position: relative;
+    top: -1px;
+    padding: 0.065rem 0.25rem;
     font-size: 0.9em;
+    line-height: 1.55;
     color: var(--code-inline-text);
     background: var(--code-inline-bg);
     border: 1px solid var(--code-inline-border);

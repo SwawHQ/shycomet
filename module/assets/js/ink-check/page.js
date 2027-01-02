@@ -1,5 +1,5 @@
 import {collectPairs} from './boxes.js';
-import {measureInk} from './measure.js';
+import {designGaps, measureInk} from './measure.js';
 
 function init(article, template) {
     const main = article.closest('main');
@@ -52,8 +52,10 @@ function init(article, template) {
         sheet.replaceChildren();
         if (layer.hidden) return;
         const origin = heading.getBoundingClientRect().top;
-        const pairs = collectPairs(article, heading, origin);
-        const ink = mode === 'ink' ? measureInk(pairs, origin) : [];
+        const boxes = collectPairs(article, heading, origin);
+        const targets = mode === 'compare' ? designGaps(article, boxes) : null;
+        const pairs = mode === 'box' ? boxes : boxes.map(([a, b]) => [a.last || a, b.first || b]);
+        const ink = mode === 'box' ? [] : measureInk(pairs, origin);
         const fragment = document.createDocumentFragment();
         let last = -Infinity;
         pairs.forEach(([a, b], i) => {
@@ -63,12 +65,13 @@ function init(article, template) {
             if (center - last < 15) return;
             last = center;
             const distance = Math.round((end - start) * 100) / 100;
-            const estimate = mode === 'ink' && !(a.framed && b.framed);
+            const estimate = mode !== 'box' && !(a.framed && b.framed);
             const band = document.createElement('div'), label = document.createElement('span');
             band.style.top = start + 'px';
             band.style.height = (end - start) + 'px';
             band.style.insetInlineStart = Math.min(a.inset, b.inset) + 'px';
-            label.textContent = (estimate ? '≈' : '') + distance;
+            const target = targets ? Math.round(targets[i] * 10) / 10 + ' → ' : '';
+            label.textContent = target + (estimate ? '≈' : '') + distance;
             band.append(label);
             fragment.append(band);
         });
@@ -106,11 +109,12 @@ function init(article, template) {
     }
     main.addEventListener('scroll', position);
     window.addEventListener('resize', schedule);
-    article.addEventListener('toggle', schedule, true);
     article.addEventListener('load', schedule, true);
     const observer = new ResizeObserver(schedule);
     observer.observe(article);
     observer.observe(heading);
+    // 页尾补位会固定正文总高度，需要直接跟踪折叠项的尺寸。
+    for (const details of article.querySelectorAll('details')) observer.observe(details);
     document.fonts.ready.then(schedule);
     select(mode);
 }

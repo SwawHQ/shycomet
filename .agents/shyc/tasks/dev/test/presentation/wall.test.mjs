@@ -132,8 +132,10 @@ for(const engineName of ['chromium','webkit'])test(engineName+' wall layouts, RT
     if(direction==='horizontal')assert.ok(state.rows.every(r=>r.bottom<=state.view+1),`${layout}: bottom overflow`);
     if(sizes[layout].width!=='auto'&&sizes[layout].height!=='auto')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-sizes[layout].width/sizes[layout].height)<.03,'configured crop ratio');
     if(layout==='equal-height'||layout==='masonry')for(const img of state.images)assert.ok(Math.abs(img.width/img.height-img.ratio)<.03,'original ratio');
-    if(layout==='masonry'&&direction==='vertical'&&width===1440) {
+    if(width===1440&&((layout==='masonry'&&direction==='vertical')||(layout==='equal-height'&&direction==='horizontal'))) {
      await page.emulateMedia({media:'print'});
+     assert.equal(await page.locator('.wall-grid').evaluate(el=>getComputedStyle(el).display),'grid');
+     assert.equal(await page.locator('.wall-card').first().evaluate(el=>getComputedStyle(el).position),'static');
      const cards=await page.locator('.wall-card').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
      for(let i=3;i<cards.length;i++)assert.ok(cards[i].top>=cards[i-3].bottom-1,'Printed wall rows must not overlap.');
      await page.emulateMedia({media:'screen'});

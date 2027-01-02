@@ -1,11 +1,8 @@
-.prose :is(pre, .highlight) {
+.prose .highlight,
+.prose pre {
     direction: ltr;
     text-align: start;
     unicode-bidi: isolate;
-}
-
-.prose .highlight,
-.prose pre {
     max-width: 100%;
     color: var(--code-block-text);
     background: var(--code-block-bg);
@@ -20,7 +17,6 @@
 .prose pre {
     overflow: auto hidden;
     box-sizing: border-box;
-    padding: 2px;
     line-height: 1.55;
     overscroll-behavior-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -28,17 +24,28 @@
     scrollbar-color: var(--code-scrollbar-thumb) var(--code-scrollbar-track);
 }
 
+.prose pre:not(:has(> code)) {
+    padding: 2px;
+}
+
 .prose .highlight pre {
     margin: 0;
     border: 0;
 }
 
-.prose pre code {
-    display: inline-block;
-    min-width: 100%;
+.prose pre > code {
+    display: block;
     box-sizing: border-box;
-    padding: 0.065rem 0.33rem 0;
+    padding: 0 0.4rem;
     font-size: calc(14rem / 15);
+}
+
+@media screen {
+    /* 让横向滚动范围包含最长一行末尾的内边距。 */
+    .prose pre > code {
+        inline-size: max-content;
+        min-inline-size: 100%;
+    }
 }
 
 .prose .chroma {
@@ -120,11 +127,6 @@
     .prose pre {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-    }
-
-    .prose pre code {
-        display: block;
-        min-inline-size: 0;
     }
 
     .prose .chroma .cl {
