@@ -3,7 +3,7 @@
     --prose-edge-compensation: calc((var(--column-line-height) - 1) * 0.5rem);
 }
 
-/* 每个块只算自己上方的间距。嵌套块从默认值重新计算。 */
+/* 每个块只算上方间距。先清零前块和当前块的补偿，避免继承外层数值。 */
 .prose :where(p, h2, h3, h4, h5, h6, ul, ol, li, dl, figure, pre, .highlight,
               table:not(.chroma, .chroma *), blockquote, hr, details, .footnotes,
               img:not(.md-inline-image), .md-spacer) {
@@ -24,14 +24,14 @@
     margin-inline: 0;
 }
 
-.prose :where(p:first-child, ul:first-child, ol:first-child, li:first-child) {
+/* 开头的文字和列表不另加段距，图片段落按独立块处理。 */
+.prose :where(p:first-child:not(:has(img:not(.md-inline-image))),
+              :is(ul, ol, li):first-child) {
     --flow-gap: 0rem;
 }
 
-/* 图片段落和独立块一样，即使在开头也要补足行框。 */
 .prose :where(pre, .highlight, table, blockquote, figure, hr, .footnotes,
               img:not(.md-inline-image), p:has(img:not(.md-inline-image))) {
-    --flow-gap: var(--paragraph-gap);
     --flow-current-edge: var(--prose-edge-compensation);
 
     &:not(.footnotes) + * {
@@ -65,6 +65,7 @@
     --flow-gap: var(--paragraph-gap);
 }
 
+/* 后距用于末块或下一个相邻块。连续标题优先取下一标题的前距。 */
 .prose :where(h3, h4, h5, h6) {
     --flow-tail: var(--space-step);
 
@@ -75,9 +76,12 @@
 
 .prose :where(h2, hr) {
     --flow-tail: var(--section-gap);
+
+    & + * {
+        --flow-gap: var(--section-gap);
+    }
 }
 
-.prose :where(h2, hr) + *,
 .prose :where(h2, h3, h4, h5, h6, hr, .footnotes) {
     --flow-gap: var(--section-gap);
 }
@@ -92,6 +96,7 @@
     block-size: var(--flow-space);
 }
 
+/* 列表项的首段、引用和脚注的首块贴顶，连同图片等块的补偿一起取消。 */
 .prose li > p:first-child,
 .prose :is(blockquote, .footnotes) > :first-child {
     margin-block-start: 0;
@@ -104,12 +109,4 @@
 
 .prose.preferences-body > :first-child {
     --flow-gap: 0rem;
-}
-
-.prose h1 {
-    margin: 0 0 calc(52rem / 15);
-}
-
-.prose.collection-body > h1.column-heading {
-    margin-block-end: 0;
 }

@@ -25,7 +25,7 @@
     }
 
     & > :is(ul, ol) {
-        margin-inline-start: calc(0.8rem - var(--prose-list-prefix));
+        margin-inline-start: calc(var(--prose-indent) - var(--prose-list-prefix));
     }
 }
 
@@ -102,7 +102,7 @@
 }
 
 .prose dd {
-    margin-inline-start: 0.8rem;
+    margin-inline-start: var(--prose-indent);
 }
 
 /* 任务框替换圆点。多段列表的任务框在首段内。 */

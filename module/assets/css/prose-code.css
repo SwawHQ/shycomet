@@ -1,11 +1,8 @@
-.prose :is(pre, .highlight) {
+.prose .highlight,
+.prose pre {
     direction: ltr;
     text-align: start;
     unicode-bidi: isolate;
-}
-
-.prose .highlight,
-.prose pre {
     max-width: 100%;
     color: var(--code-block-text);
     background: var(--code-block-bg);

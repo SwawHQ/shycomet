@@ -1,4 +1,5 @@
 .prose {
+    --prose-indent: 0.8rem;
     max-inline-size: min(100%, var(--reading-inline));
     overflow-wrap: break-word;
 }
@@ -28,9 +29,18 @@
     font-weight: bold;
 }
 
-.prose h1 {
+.prose :is(h1, h4, h5, h6) {
     font-weight: normal;
+}
+
+.prose h1,
+.document-heading {
     border-bottom: var(--prose-heading-border);
+}
+
+.prose h1,
+.document-heading > h1 {
+    margin: 0;
 }
 
 .prose h1.column-heading,
@@ -44,18 +54,11 @@
     align-items: flex-start;
     gap: 0.5rem;
     overflow-wrap: break-word;
-    border-bottom: var(--prose-heading-border);
 }
 
 .document-heading > h1 {
     flex: 1;
     min-inline-size: 0;
-    margin: 0;
-}
-
-.prose:is(.article, .collection-body, .preferences-body) h4,
-.prose :is(h5, h6) {
-    font-weight: normal;
 }
 
 .prose .md-caption {

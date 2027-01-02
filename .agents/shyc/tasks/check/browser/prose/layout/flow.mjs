@@ -25,7 +25,7 @@ const mixed=paragraph+blocks.linked+caption+'<h3>Heading</h3>'+pre+'<hr>'+table;
 const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`)+blocks[right]).join('')
   +blocks.image+caption
   +paragraph+'<hr>'+paragraph
-  +'<blockquote>'+pre+table+'</blockquote>'
+  +'<blockquote>'+pre+table+'<h3>Heading</h3>'+paragraph+'</blockquote>'
   +'<details open><summary>Details</summary><h3>Heading</h3>'+paragraph+'<h3>Heading</h3>'+pre+'</details>'
   +paragraph+spacer+paragraph+pre+spacer+paragraph
   +'<h3>Definition</h3><dl><dt>Term</dt><dd>'+pre+spacer+paragraph+'</dd></dl>'
@@ -37,6 +37,8 @@ const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`
   +framed.map(name=>'<ul data-tail="'+name+'"><li>'+paragraph+blocks[name]+'</li><li>'+paragraph+blocks[name]+'</li></ul>'+paragraph).join('')
   +'<dl><dt>Term</dt><dd>'+mixed+'</dd><dt>Next</dt><dd>Text</dd></dl>'
   +'<section>'+mixed+'</section>'+paragraph
+  +'<div data-first-images><ul><li>First</li><li>'+blocks.image+'</li></ul>'
+  +'<dl><dt>Term</dt><dd>'+blocks.image+'</dd><dt>Inline</dt><dd>'+blocks.inline+'</dd></dl></div>'
   +'<a>'+image+'</a><a>Link</a>'
   +'<p>Text<sup><a class="footnote-ref" href="#fn:1">1</a></sup></p>'
   +inlineCode+'<table><tbody><tr><td>'+inlineCode+'</td></tr></tbody></table>';
@@ -125,9 +127,11 @@ function measureFlow(original,{kind,size,html,pairs}) {
         nested:nested&&(start(nested)-start(ol))*(rtl?-1:1)};
     });
     const details=prose.querySelector('details');
+    const firstImages=prose.querySelector('[data-first-images]');
+    const h4=prose.querySelector('h4');
     const common={
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
-      quote:gap(prose.querySelector('blockquote > pre')),
+      quote:gap(prose.querySelector('blockquote > pre')),quoteText:gap(prose.querySelector('blockquote > h3')),
       quoteStart:parseFloat(quote.paddingInlineStart),quoteEnd:parseFloat(quote.paddingInlineEnd),
       summaryIndent:start(details.firstElementChild)-start(details),
       detailsIndent:(start(details.querySelector('h3'))-start(details))*(rtl?-1:1),
@@ -137,7 +141,10 @@ function measureFlow(original,{kind,size,html,pairs}) {
       spacer:acrossSpacer(spacer),codeSpacer:acrossSpacer(codeSpacer),
       definitionIndent:(start(term.nextElementSibling)-start(term))*(rtl?-1:1),
       definitionGap:gap(term),definitionSpacer:acrossSpacer(definitionSpacer),
-      headings:gap(prose.querySelector('h4').previousElementSibling),
+      listFirstImage:gap(firstImages.querySelector('li'),firstImages.querySelector('li img')),
+      definitionFirstImage:gap(firstImages.querySelector('dt'),firstImages.querySelector('dd img')),
+      definitionInline:gap(firstImages.querySelector('dt:last-of-type'),firstImages.querySelector('dd:last-of-type p')),
+      headings:gap(h4.previousElementSibling),
       tightItems:gap(prose.querySelector('ul > li')),
       looseItems:gap(prose.querySelector('ol > li')),
       sublist:parseFloat(getComputedStyle(prose.querySelector('li > ul')).marginBlockStart),
@@ -145,7 +152,8 @@ function measureFlow(original,{kind,size,html,pairs}) {
     };
     details.open=false;
     common.closedTail=gap(details.firstElementChild,details.nextElementSibling);
-    return {kind,size,spacing,gaps,adjacent,codeLines,inlineLines,common,intro,mixedGaps,listTails,offsets,indents,captionGap:gap(caption.previousElementSibling),
+    return {kind,size,spacing,gaps,adjacent,codeLines,inlineLines,common,intro,mixedGaps,listTails,offsets,indents,
+      h4Weight:getComputedStyle(h4).fontWeight,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
         margin:getComputedStyle(image).marginBlock,
         offset:image.getBoundingClientRect().top-image.closest('p').getBoundingClientRect().top
@@ -164,6 +172,7 @@ export async function checkFlow(page) {
       const state=await page.locator('.prose').evaluate(measureFlow,{kind,size,html,pairs});
       const {spacing,common,intro}=state;
       const {edge,paragraph,section,compact}=spacing;
+      assert.equal(state.h4Weight,'400','H4 must use regular weight in '+kind+' prose.');
       for(const {selector,height,line} of state.codeLines)assert.ok(Math.abs(height-line)<1,
         'Single-line code blocks must fit one line without extra baseline space: '+JSON.stringify({kind,size,selector,height,line}));
       for(const {selector,height,line} of state.inlineLines)assert.ok(Math.abs(height-line)<.1,
@@ -187,11 +196,12 @@ export async function checkFlow(page) {
           'Paragraph and block spacing must match equivalent pairs: '+JSON.stringify({...pair,expected,kind,size}));
       }
       const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
-        quoteStart:.4*size,quoteEnd:.4*size,
+        quoteStart:.4*size,quoteEnd:.4*size,quoteText:spacing.step,
         summaryIndent:0,detailsIndent:.8*size,
         detailsText:spacing.step,detailsCode:spacing.step+edge,detailsTail:paragraph+edge,closedTail:paragraph,
         spacer:2*paragraph,codeSpacer:2*paragraph+edge,
         definitionIndent:.8*size,definitionGap:0,definitionSpacer:2*paragraph+edge,
+        listFirstImage:paragraph,definitionFirstImage:paragraph+edge,definitionInline:0,
         headings:section,tightItems:compact,looseItems:paragraph,
         sublist:compact,linkedImage:paragraph+edge};
       for(const [sample,actual] of Object.entries(common))assert.ok(Math.abs(actual-expected[sample])<1,
