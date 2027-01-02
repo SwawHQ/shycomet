@@ -109,11 +109,12 @@ function init(article, template) {
     }
     main.addEventListener('scroll', position);
     window.addEventListener('resize', schedule);
-    article.addEventListener('toggle', schedule, true);
     article.addEventListener('load', schedule, true);
     const observer = new ResizeObserver(schedule);
     observer.observe(article);
     observer.observe(heading);
+    // 页尾补位会固定正文总高度，需要直接跟踪折叠项的尺寸。
+    for (const details of article.querySelectorAll('details')) observer.observe(details);
     document.fonts.ready.then(schedule);
     select(mode);
 }

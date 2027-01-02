@@ -38,6 +38,7 @@ const html=pairs.map(([left,right])=>(blocks[left]??`<${left}>Heading</${left}>`
   +'<dl><dt>Term</dt><dd>'+mixed+'</dd><dt>Next</dt><dd>Text</dd></dl>'
   +'<section>'+mixed+'</section>'+paragraph
   +'<a>'+image+'</a><a>Link</a>'
+  +'<p>Text<sup><a class="footnote-ref" href="#fn:1">1</a></sup></p>'
   +inlineCode+'<table><tbody><tr><td>'+inlineCode+'</td></tr></tbody></table>';
 
 function measureFlow(original,{kind,size,html,pairs}) {
@@ -99,7 +100,7 @@ function measureFlow(original,{kind,size,html,pairs}) {
       const pre=prose.querySelector(selector);
       return {selector,height:pre.clientHeight,line:parseFloat(getComputedStyle(pre.querySelector('code')).lineHeight)};
     });
-    const inlineLines=[':scope > p:has(> code)','td > p'].map(selector=>{
+    const inlineLines=[':scope > p:has(> code)','td > p','p:has(> sup)'].map(selector=>{
       const p=prose.querySelector(selector);
       return {selector,height:p.getBoundingClientRect().height,line:parseFloat(getComputedStyle(p).lineHeight)};
     });
@@ -123,12 +124,16 @@ function measureFlow(original,{kind,size,html,pairs}) {
       return {number,marker:probe.getBoundingClientRect().width,offset:Math.abs(start(range)-start(ol)),
         nested:nested&&(start(nested)-start(ol))*(rtl?-1:1)};
     });
+    const details=prose.querySelector('details');
     const common={
       beforeRule:gap(hr.previousElementSibling),afterRule:gap(hr),
       quote:gap(prose.querySelector('blockquote > pre')),
       quoteStart:parseFloat(quote.paddingInlineStart),quoteEnd:parseFloat(quote.paddingInlineEnd),
+      summaryIndent:start(details.firstElementChild)-start(details),
+      detailsIndent:(start(details.querySelector('h3'))-start(details))*(rtl?-1:1),
       detailsText:gap(prose.querySelector('details > h3')),
       detailsCode:gap(prose.querySelector('details > h3:last-of-type')),
+      detailsTail:gap(details.lastElementChild,details.nextElementSibling),
       spacer:acrossSpacer(spacer),codeSpacer:acrossSpacer(codeSpacer),
       definitionIndent:(start(term.nextElementSibling)-start(term))*(rtl?-1:1),
       definitionGap:gap(term),definitionSpacer:acrossSpacer(definitionSpacer),
@@ -138,6 +143,8 @@ function measureFlow(original,{kind,size,html,pairs}) {
       sublist:parseFloat(getComputedStyle(prose.querySelector('li > ul')).marginBlockStart),
       linkedImage:parseFloat(getComputedStyle(prose.querySelector(':scope > a > img')).marginBlockEnd)
     };
+    details.open=false;
+    common.closedTail=gap(details.firstElementChild,details.nextElementSibling);
     return {kind,size,spacing,gaps,adjacent,codeLines,inlineLines,common,intro,mixedGaps,listTails,offsets,indents,captionGap:gap(caption.previousElementSibling),
       images:[...prose.querySelectorAll(':is(h2,h3) + p img:not(.md-inline-image)')].map(image=>({
         margin:getComputedStyle(image).marginBlock,
@@ -160,7 +167,7 @@ export async function checkFlow(page) {
       for(const {selector,height,line} of state.codeLines)assert.ok(Math.abs(height-line)<1,
         'Single-line code blocks must fit one line without extra baseline space: '+JSON.stringify({kind,size,selector,height,line}));
       for(const {selector,height,line} of state.inlineLines)assert.ok(Math.abs(height-line)<.1,
-        'Inline code must not increase the paragraph or table line height: '+JSON.stringify({kind,size,selector,height,line}));
+        'Inline code and footnote references must not increase line height: '+JSON.stringify({kind,size,selector,height,line}));
       for(const image of state.images)assert.deepEqual(image,state.images[0],
         'Responsive and ordinary images must share their paragraph spacing.');
       const captionGap=edge*(1-state.fonts['p.md-caption']/size);
@@ -181,7 +188,9 @@ export async function checkFlow(page) {
       }
       const expected={beforeRule:section+edge,afterRule:section+edge,quote:compact+2*edge,
         quoteStart:.4*size,quoteEnd:.4*size,
-        detailsText:spacing.step,detailsCode:spacing.step+edge,spacer:2*paragraph,codeSpacer:2*paragraph+edge,
+        summaryIndent:0,detailsIndent:.8*size,
+        detailsText:spacing.step,detailsCode:spacing.step+edge,detailsTail:paragraph+edge,closedTail:paragraph,
+        spacer:2*paragraph,codeSpacer:2*paragraph+edge,
         definitionIndent:.8*size,definitionGap:0,definitionSpacer:2*paragraph+edge,
         headings:section,tightItems:compact,looseItems:paragraph,
         sublist:compact,linkedImage:paragraph+edge};

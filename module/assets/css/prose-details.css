@@ -1,0 +1,71 @@
+/* 摘要与正文列齐头，展开的内容和短尾线一起缩进。 */
+.prose details {
+    --details-indent: 0.8rem;
+    position: relative;
+    padding-inline-start: var(--details-indent);
+
+    & > summary {
+        margin-inline-start: calc(-1 * var(--details-indent));
+    }
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset-inline-start: var(--details-indent);
+        inset-block-end: 0;
+        inline-size: 2rem;
+        block-size: 1px;
+        background: color-mix(in srgb, var(--fg) 30%, transparent);
+        pointer-events: none;
+        opacity: 0;
+    }
+
+    &[open]::after {
+        opacity: 1;
+    }
+}
+
+@media screen {
+    .page-content:has(.prose details) {
+        overflow-anchor: none;
+    }
+
+    .prose:has(details) {
+        min-block-size: var(--details-floor, auto);
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    @supports selector(details::details-content) and (transition-behavior: allow-discrete) {
+        .prose details {
+            --details-duration: 220ms;
+            --details-transition: var(--details-duration) cubic-bezier(.22, .7, .28, 1);
+            display: grid;
+            /* 避免过渡期间的剩余高度拉伸摘要行，带动首行文字上下移动。 */
+            align-content: start;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, 0fr);
+            /* 保留页内查找。用父级变量延后隐藏，避免 WebKit 在收起之初就丢掉内容高度。 */
+            --details-visibility: hidden;
+            transition: grid-template-rows var(--details-transition),
+                padding-block-end var(--details-transition),
+                --details-visibility 0s var(--details-duration) allow-discrete;
+
+            &[open] {
+                grid-template-rows: auto minmax(0, 1fr);
+                --details-visibility: visible;
+                transition-delay: 0s;
+            }
+
+            &::details-content {
+                overflow: clip;
+                min-block-size: 0;
+                content-visibility: var(--details-visibility);
+            }
+
+            &[open]::after {
+                transition: opacity 0s var(--details-duration);
+            }
+        }
+    }
+}

@@ -7,6 +7,11 @@
     overflow-wrap: anywhere;
 }
 
+/* 保留浏览器的上标位置，避免脚注标记撑高正文行。 */
+.prose sup:has(> .footnote-ref) {
+    line-height: 1;
+}
+
 .prose code:not(pre code) {
     /* 字形和边框一起上移，保持混排行的占位不变。 */
     position: relative;

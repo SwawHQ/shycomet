@@ -39,10 +39,12 @@
     }
 }
 
-/* 末块与下一项或列表外的段落不相邻。补在项内，避免与下一块的上外距折叠。 */
-.prose :where(li:has(> :is(pre, .highlight, table, blockquote, figure, hr):last-child,
-                     > img:last-child:not(.md-inline-image),
-                     > p:last-child img:not(.md-inline-image))) {
+/* 容器的末块与后续内容不相邻，在容器内补足边缘留白。收起时只显示摘要。 */
+.prose :where(:is(li, details[open]):has(
+    > :is(pre, .highlight, table, blockquote, figure, hr):last-child,
+    > img:last-child:not(.md-inline-image),
+    > p:last-child img:not(.md-inline-image)
+)) {
     padding-block-end: var(--prose-edge-compensation);
 }
 
